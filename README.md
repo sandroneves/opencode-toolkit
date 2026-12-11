@@ -4,10 +4,8 @@ OpenCode plugin adding useful tools and features for session management and prod
 
 ## Features
 
-- Move the current session to another project from the project menu.
+- Move the current session to another project from a submenu of projects known to its OpenCode server.
 - Use the OpenCode interface language: English, Portuguese, or Spanish. English is the fallback.
-- Choose a folder with the native directory picker in OpenCode Desktop when connected to a local server. For browser
-  sessions or remote servers, enter the absolute path visible to the server.
 
 ## Requirements
 
@@ -43,9 +41,10 @@ npx vite build --watch
 
 ## Move a session
 
-With a session open, open the current project's location menu in the session header and choose **Move session to another
-project**. Select an existing project folder. OpenCode moves the session at a safe delivery boundary; if it is running,
-the move may wait until that boundary.
+With a session open, open the current project's location menu in the session header and select **Move session to another
+project**. Choose a destination from the submenu. It lists projects known to the same OpenCode server and omits the
+current project. OpenCode moves the session at a safe delivery boundary; if it is running, the move may wait until that
+boundary.
 
 The move changes the session's project directory; it does not move project files.
 
