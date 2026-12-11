@@ -84,7 +84,9 @@ export default Plugin.define({
       render: (input) => (
         <Show when={input.active}>
           <ctx.ui.Menu
-            label={t("menu.moreSessionActions")}
+            label={t("menu.sessionActions")}
+            trigger={input.compact ? "icon" : "button"}
+            icon="menu"
             items={[
               {
                 label: t("menu.moveSession"),

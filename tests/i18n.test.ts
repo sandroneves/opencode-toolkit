@@ -7,7 +7,7 @@ describe("translate", () => {
   })
 
   it("translates the session actions menu label", () => {
-    expect(translate("pt-BR", "menu.moreSessionActions")).toBe("Mais opções da sessão")
+    expect(translate("pt-BR", "menu.sessionActions")).toBe("Ações")
   })
 
   it("resolves regional locales through their base language", () => {
