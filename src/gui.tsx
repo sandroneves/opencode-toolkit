@@ -1,10 +1,8 @@
-import { Command, Plugin } from "@opencode/plugin/gui"
+import { Plugin, Slot } from "@opencode/plugin/gui"
 import { moveSession } from "./session-move"
 
 const english = {
-  "command.moveSession": "Move session to another project",
-  "command.moveSession.description": "Choose a project folder for this session",
-  "command.group": "OpenCode Toolkit",
+  "menu.moveSession": "Move session to another project",
   "dialog.title": "Move session to another project",
   "dialog.description": "Enter the absolute path of an existing project folder.",
   "dialog.placeholder": "Absolute project folder path",
@@ -14,9 +12,7 @@ const english = {
 }
 
 const portuguese = {
-  "command.moveSession": "Mover sessão para outro projeto",
-  "command.moveSession.description": "Escolha uma pasta de projeto para esta sessão",
-  "command.group": "OpenCode Toolkit",
+  "menu.moveSession": "Mover sessão para outro projeto",
   "dialog.title": "Mover sessão para outro projeto",
   "dialog.description": "Informe o caminho absoluto de uma pasta de projeto existente.",
   "dialog.placeholder": "Caminho absoluto da pasta do projeto",
@@ -26,9 +22,7 @@ const portuguese = {
 }
 
 const spanish = {
-  "command.moveSession": "Mover la sesión a otro proyecto",
-  "command.moveSession.description": "Elige una carpeta de proyecto para esta sesión",
-  "command.group": "OpenCode Toolkit",
+  "menu.moveSession": "Mover la sesión a otro proyecto",
   "dialog.title": "Mover la sesión a otro proyecto",
   "dialog.description": "Introduce la ruta absoluta de una carpeta de proyecto existente.",
   "dialog.placeholder": "Ruta absoluta de la carpeta del proyecto",
@@ -47,45 +41,46 @@ export default Plugin.define({
     "es-MX": spanish,
   },
   setup(ctx) {
-    ctx.add(Command, (): Command => ({
-      id: "move-session",
-      title: ctx.t("command.moveSession"),
-      description: ctx.t("command.moveSession.description"),
-      group: ctx.t("command.group"),
-      section: "session",
-      enabled: !!ctx.sessions.current(),
-      run: async () => {
-        const session = ctx.sessions.current()
-        if (!session) return
+    ctx.add(Slot, {
+      at: "session.location.menu",
+      render: (input) => (
+        <ctx.ui.MenuItem
+          label={ctx.t("menu.moveSession")}
+          icon="folder"
+          onSelect={() => {
+            void (async () => {
+              const session = input.session
+              const targetDirectory = ctx.desktop && session.server.local
+                ? (await ctx.desktop.pick({
+                    directory: true,
+                    title: ctx.t("dialog.title"),
+                  }))[0]
+                : await ctx.dialogs.prompt({
+                    title: ctx.t("dialog.title"),
+                    description: ctx.t("dialog.description"),
+                    placeholder: ctx.t("dialog.placeholder"),
+                  })
 
-        const targetDirectory = ctx.desktop && session.server.local
-          ? (await ctx.desktop.pick({
-              directory: true,
-              title: ctx.t("dialog.title"),
-            }))[0]
-          : await ctx.dialogs.prompt({
-              title: ctx.t("dialog.title"),
-              description: ctx.t("dialog.description"),
-              placeholder: ctx.t("dialog.placeholder"),
-            })
+              if (!targetDirectory) return
 
-        if (!targetDirectory) return
+              const moving = ctx.toast.show({
+                variant: "loading",
+                title: ctx.t("status.moving"),
+                persistent: true,
+              })
 
-        const moving = ctx.toast.show({
-          variant: "loading",
-          title: ctx.t("status.moving"),
-          persistent: true,
-        })
-
-        try {
-          await moveSession(session.server.client, session.id, targetDirectory)
-          ctx.toast.show({ variant: "success", title: ctx.t("status.moved") })
-        } catch {
-          ctx.toast.show({ variant: "error", title: ctx.t("status.failed") })
-        } finally {
-          moving.dismiss()
-        }
-      },
-    }))
+              try {
+                await moveSession(session.server.client, session.id, targetDirectory)
+                ctx.toast.show({ variant: "success", title: ctx.t("status.moved") })
+              } catch {
+                ctx.toast.show({ variant: "error", title: ctx.t("status.failed") })
+              } finally {
+                moving.dismiss()
+              }
+            })()
+          }}
+        />
+      ),
+    })
   },
 })
