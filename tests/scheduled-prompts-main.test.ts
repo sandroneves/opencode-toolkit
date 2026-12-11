@@ -1,0 +1,398 @@
+import { describe, expect, it, vi } from "vitest"
+import { normalizeTask } from "../src/scheduled-prompts/core"
+import { createScheduledPromptsMain, resolveServerClient } from "../src/scheduled-prompts/main"
+
+describe("scheduled prompt main lifecycle", () => {
+  const runIdleOnlyTask = async (options: {
+    running?: Record<string, unknown>
+    children?: Record<string, string[]>
+    inboxes?: Record<string, unknown[]>
+  } = {}) => {
+    const storage = { value: [] as any[], set(next: any[]) { this.value = next } }
+    const sent: string[] = []
+    const client = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+        active: async () => options.running ?? {},
+        list: async ({ parentID }: { parentID?: string } = {}) =>
+          (options.children?.[parentID ?? ""] ?? []).map((id) => ({ id })),
+        inbox: { list: async ({ sessionID }: { sessionID: string }) => options.inboxes?.[sessionID] ?? [] },
+        fork: async () => ({ id: "child" }),
+        prompt: async ({ sessionID }: { sessionID: string }) => { sent.push(sessionID); return {} },
+        message: { list: async () => [] },
+      },
+    }
+    const provider = createScheduledPromptsMain({
+      storage,
+      endpoints: new Map([["selected-server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} },
+      now: () => 8_000,
+    })
+    await provider.add({
+      id: "idle-task", title: "Idle task", prompt: "hello", serverID: "selected-server",
+      targetSessionID: "target", schedule: { type: "interval", minutes: 60 },
+      nextDueAt: 7_000, status: "active", destination: "target", busyPolicy: "idle-only", history: [],
+    })
+    await provider.tick(8_000)
+    const task = provider.list()[0]
+    provider.dispose()
+    return { sent, task }
+  }
+
+  it("sends idle-only tasks when every session on the selected endpoint is idle", async () => {
+    const { sent, task } = await runIdleOnlyTask()
+    expect(sent).toEqual(["target"])
+    expect(task.history.at(-1)).toMatchObject({ status: "queued" })
+  })
+
+  it.each(["target", "descendant"])("skips idle-only tasks when the %s session is running", async (runningID) => {
+    const { sent, task } = await runIdleOnlyTask({
+      children: { target: ["descendant"] },
+      running: { [runningID]: { type: "running" } },
+    })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)).toMatchObject({ status: "skipped", reason: "session-not-idle" })
+  })
+
+  it("fails closed when an active-map key has an unknown status shape", async () => {
+    const { sent, task } = await runIdleOnlyTask({ running: { target: { type: "unknown" } } })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)).toMatchObject({ status: "failed" })
+  })
+
+  it("reschedules interval runNow, completes one-time runNow, and notifies outcomes once", async () => {
+    const tasks = [
+      {
+        id: "interval", title: "Interval", prompt: "hello", serverID: "server", targetSessionID: "s",
+        destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+        status: "active", nextDueAt: 1_000, history: [],
+      },
+      {
+        id: "once", title: "Once", prompt: "hello", serverID: "server", targetSessionID: "s",
+        destination: "target", busyPolicy: "queue", schedule: { type: "once", at: 9_000 },
+        status: "active", nextDueAt: 9_000, history: [],
+      },
+      {
+        id: "failed", title: "Failed", prompt: "hello", serverID: "server", targetSessionID: "s",
+        destination: "target", busyPolicy: "queue", schedule: { type: "once", at: 9_000 },
+        status: "active", nextDueAt: 9_000, history: [],
+      },
+    ] as any[]
+    const storage = { value: tasks, set(next: any[]) { this.value = next } }
+    const events: Array<{
+      taskID: string; title: string; status: string; reason: string; sessionID?: string
+    }> = []
+    let promptCount = 0
+    const client = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+        active: async () => ({}), list: async () => [],
+        inbox: { list: async () => [] },
+        fork: async () => ({ id: "child" }),
+        prompt: async () => {
+          if (++promptCount === 3) throw new Error("dispatch failed")
+          return {}
+        },
+        message: { list: async () => [] },
+      },
+    }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+      onRun: (event) => events.push(event),
+    })
+    await provider.runNow({ id: "interval" })
+    await provider.runNow({ id: "once" })
+    await provider.runNow({ id: "failed" })
+    expect(provider.list().find((task) => task.id === "interval")?.nextDueAt).toBe(608_000)
+    expect(provider.list().find((task) => task.id === "once")?.status).toBe("done")
+    expect(events).toEqual([
+      { taskID: "interval", title: "Interval", status: "queued", reason: "accepted-by-session", sessionID: "s" },
+      { taskID: "once", title: "Once", status: "queued", reason: "accepted-by-session", sessionID: "s" },
+      { taskID: "failed", title: "Failed", status: "failed", reason: "execution-error", sessionID: "s" },
+    ])
+    expect(JSON.stringify(events)).not.toMatch(/prompt|transcript/i)
+    provider.dispose()
+  })
+
+  it("rejects runNow while the same task has an in-progress scheduled execution", async () => {
+    const storage = { value: [{
+      id: "overlap", title: "Overlap", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "active", nextDueAt: 8_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    let enteredPrompt!: () => void
+    let resolvePrompt!: (value: unknown) => void
+    const entered = new Promise<void>((resolve) => { enteredPrompt = resolve })
+    const client = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+        active: async () => ({}), list: async () => [],
+        inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
+        prompt: async () => {
+          enteredPrompt()
+          return new Promise((resolve) => { resolvePrompt = resolve })
+        },
+        message: { list: async () => [] },
+      },
+    }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 0,
+    })
+    const scheduled = provider.tick(8_000)
+    await entered
+    await expect(provider.runNow({ id: "overlap" })).rejects.toThrow()
+    resolvePrompt({})
+    await scheduled
+    provider.dispose()
+  })
+
+  it("updates the original queued history entry only after the endpoint wait resolves", async () => {
+    const storage = { value: [{
+      id: "completion", title: "Completion", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "once", at: 9_000 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    let resolveWait!: () => void
+    let waitStarted!: () => void
+    const started = new Promise<void>((resolve) => { waitStarted = resolve })
+    const events: Array<{
+      taskID: string; title: string; status: string; reason: string; sessionID?: string
+    }> = []
+    const client = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+        active: async () => ({}), list: async () => [],
+        inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
+        prompt: async () => ({}), message: { list: async () => [] },
+      },
+      experimental: {
+        session: {
+          wait: async ({ sessionID }: { sessionID: string }) => {
+            expect(sessionID).toBe("s")
+            waitStarted()
+            await new Promise<void>((resolve) => { resolveWait = resolve })
+          },
+        },
+      },
+    }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+      onRun: (event) => events.push(event),
+    })
+    await provider.runNow({ id: "completion" })
+    await started
+    expect(provider.list()[0].history).toHaveLength(1)
+    expect(provider.list()[0].history[0].status).toBe("queued")
+    expect(events).toEqual([{
+      taskID: "completion", title: "Completion", status: "queued",
+      reason: "accepted-by-session", sessionID: "s",
+    }])
+    resolveWait()
+    await vi.waitFor(() => expect(provider.list()[0].history[0]).toMatchObject({
+      status: "completed", reason: "session-completed",
+    }))
+    expect(provider.list()[0].history).toHaveLength(1)
+    expect(events).toEqual([
+      {
+        taskID: "completion", title: "Completion", status: "queued",
+        reason: "accepted-by-session", sessionID: "s",
+      },
+      {
+        taskID: "completion", title: "Completion", status: "completed",
+        reason: "session-completed", sessionID: "s",
+      },
+    ])
+    provider.dispose()
+  })
+
+  it("keeps a paused task paused when editing it", async () => {
+    const storage = { value: [{
+      id: "paused", title: "Paused", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "paused", nextDueAt: 9_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    const client = { session: { get: async () => ({ id: "s" }) } }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    await provider.update({
+      id: "paused", title: "Edited", prompt: "hello", serverID: "server", targetSessionID: "s",
+      schedule: { type: "interval", minutes: 10 },
+    })
+    expect(provider.list()[0]).toMatchObject({ title: "Edited", status: "paused", nextDueAt: 9_000 })
+    provider.dispose()
+  })
+
+  it("rejects edits, removal, pause and runNow while a task is in flight", async () => {
+    const storage = { value: [{
+      id: "locked", title: "Locked", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    let enteredPrompt!: () => void
+    let releasePrompt!: (value: unknown) => void
+    const entered = new Promise<void>((resolve) => { enteredPrompt = resolve })
+    const client = {
+      session: {
+        get: async () => ({ id: "s" }), active: async () => ({}), list: async () => [],
+        inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
+        prompt: async () => {
+          enteredPrompt()
+          return new Promise((resolve) => { releasePrompt = resolve })
+        },
+      },
+    }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    const running = provider.runNow({ id: "locked" })
+    await entered
+    const changed = {
+      id: "locked", title: "Changed", prompt: "hello", serverID: "server",
+      targetSessionID: "s", schedule: { type: "interval", minutes: 10 },
+    }
+    await expect(provider.add(changed)).rejects.toThrow(/in flight/)
+    await expect(provider.update(changed)).rejects.toThrow(/in flight/)
+    expect(() => provider.remove({ id: "locked" })).toThrow(/in flight/)
+    expect(() => provider.pause({ id: "locked", paused: true })).toThrow(/in flight/)
+    await expect(provider.runNow({ id: "locked" })).rejects.toThrow(/in flight/)
+    releasePrompt({})
+    await running
+    provider.dispose()
+  })
+
+  it.each(["paused", "done"])("rejects runNow for a %s task", async (status) => {
+    const storage = { value: [{
+      id: status, title: status, prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status, nextDueAt: 9_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map() as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    await expect(provider.runNow({ id: status })).rejects.toThrow(/active task/)
+    provider.dispose()
+  })
+
+  it("rejects adding an ID that already belongs to a stored task", async () => {
+    const existing = {
+      id: "duplicate", title: "Original", prompt: "original prompt", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }
+    const storage = { value: [existing] as any[], set(next: any[]) { this.value = next } }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map([["server", { session: { get: async () => ({ id: "s" }) } }]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    await expect(provider.add({
+      ...existing, title: "Replacement", prompt: "replacement prompt",
+    })).rejects.toThrow(/already exists/)
+    expect(provider.list()).toHaveLength(1)
+    expect(provider.list()[0].title).toBe("Original")
+    provider.dispose()
+  })
+
+  it("does not resume a completed task", () => {
+    const storage = { value: [{
+      id: "done", title: "Done", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "once", at: 9_000 },
+      status: "done", nextDueAt: 9_000, history: [],
+    }] as any[], set(next: any[]) { this.value = next } }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map() as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    expect(() => provider.pause({ id: "done", paused: false })).toThrow(/completed task/)
+    expect(provider.list()[0].status).toBe("done")
+    provider.dispose()
+  })
+
+  it("resolves the current endpoint reference for each client request", () => {
+    let current = { url: "http://first", headers: { authorization: "first-secret" } }
+    const created: string[] = []
+    const resolve = () => resolveServerClient("remote", () => current, (endpoint) => {
+      created.push(endpoint.url)
+      return { url: endpoint.url }
+    })
+    expect(resolve()).toEqual({ url: "http://first" })
+    current = { url: "http://replaced", headers: { authorization: "second-secret" } }
+    expect(resolve()).toEqual({ url: "http://replaced" })
+    expect(created).toEqual(["http://first", "http://replaced"])
+  })
+
+  it("requires and preserves the endpoint id when normalizing a task", () => {
+    const task = normalizeTask({
+      id: "task-1",
+      title: "Daily",
+      prompt: "hello",
+      targetSessionID: "session-1",
+      serverID: "remote",
+      schedule: { type: "interval", minutes: 30 },
+    }, 1)
+    expect(task.serverID).toBe("remote")
+    expect(() => normalizeTask({
+      title: "Daily",
+      prompt: "hello",
+      targetSessionID: "session-1",
+      schedule: { type: "interval", minutes: 30 },
+    }, 1)).toThrow()
+    expect(() => normalizeTask({
+      title: "Daily",
+      prompt: "hello",
+      targetSessionID: "session-1",
+      serverID: "x".repeat(257),
+      schedule: { type: "interval", minutes: 30 },
+    }, 1)).toThrow()
+  })
+
+  it("dispatches and inspects through the task's endpoint and clears its timer on disposal", async () => {
+    const storage = { value: [] as any[], set(next: any[]) { this.value = next } }
+    const calls: string[] = []
+    const client = (serverID: string) => ({
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => {
+          calls.push(`${serverID}:get:${sessionID}`)
+          return { id: sessionID }
+        },
+        active: async () => ({}),
+        inbox: { list: async () => [] },
+        list: async () => [],
+        fork: async () => ({ id: "child" }),
+        message: { list: async () => [] },
+        messages: async () => ({ data: [] }),
+        children: async () => ({ data: [] }),
+        prompt: async ({ sessionID }: { sessionID: string }) => {
+          calls.push(`${serverID}:prompt:${sessionID}`)
+          return { info: { id: "response" } }
+        },
+      },
+      event: { subscribe: async function* () {} },
+    })
+    const timers = { setInterval: vi.fn(() => 42), clearInterval: vi.fn() }
+    const provider = createScheduledPromptsMain({
+      storage,
+      endpoints: new Map([["remote", client("remote")], ["local", client("local")]]) as never,
+      timers,
+      now: () => 8_000,
+    })
+    await provider.add({
+      id: "task-1", title: "Daily", prompt: "secret prompt", targetSessionID: "s1",
+      serverID: "remote", destination: "target", busyPolicy: "queue",
+      schedule: { type: "once", at: 9_000 }, status: "active", nextDueAt: 9_000, history: [],
+    })
+    await provider.tick(10_000)
+    expect(calls).toContain("remote:get:s1")
+    expect(calls).toContain("remote:prompt:s1")
+    expect(calls.some((call) => call.startsWith("local:"))).toBe(false)
+    expect(JSON.stringify(storage.value[0].history)).not.toContain("secret prompt")
+    provider.dispose()
+    expect(timers.clearInterval).toHaveBeenCalledWith(42)
+  })
+})

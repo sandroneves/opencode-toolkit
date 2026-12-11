@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/brand/open-code-toolkit-mark.svg" alt="OpenCode Toolkit mark" width="64" height="64">
+</p>
+
 # OpenCode Toolkit
 
 OpenCode plugin adding useful tools and features for session management and productivity.

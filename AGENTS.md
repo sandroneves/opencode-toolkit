@@ -2,7 +2,8 @@
 
 ## Delivery format
 
-After completing a task in this repository, end the response with these four sections in the language of the conversation.
+After completing the user's overall request in this repository, end the final response with these four sections in the language of the conversation.
+Do not use this delivery template for intermediate progress updates, delegated subtasks, or checkpoints while the overall request is still underway. Keep those updates minimal and omit commit title/description until the overall request is complete. An explicit user instruction to defer or omit a section takes precedence over this template.
 Put the content of each section in its own fenced code block so it has a separate copy button:
 
 1. **O que foi feito** — concise outcome and relevant changed paths.

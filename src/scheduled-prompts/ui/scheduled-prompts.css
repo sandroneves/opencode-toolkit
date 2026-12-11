@@ -1,0 +1,402 @@
+.scheduled-prompts-panel {
+  --scheduled-accent: var(--v2-text-text-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px;
+  color: var(--v2-text-text-base);
+  font-size: 12px;
+  line-height: 1.45;
+  container-type: inline-size;
+}
+
+.scheduled-prompts-panel button,
+.scheduled-prompts-form input,
+.scheduled-prompts-form select,
+.scheduled-prompts-form textarea {
+  font: inherit;
+}
+
+.scheduled-prompts-panel button {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.scheduled-prompts-panel button:hover:not(:disabled) {
+  border-color: var(--v2-border-border-strong);
+  background: var(--v2-background-bg-layer-03);
+}
+
+.scheduled-prompts-panel button:focus-visible,
+.scheduled-prompts-form input:focus-visible,
+.scheduled-prompts-form select:focus-visible,
+.scheduled-prompts-form textarea:focus-visible,
+.scheduled-prompts-prompt summary:focus-visible,
+.scheduled-prompts-history summary:focus-visible {
+  outline: 2px solid var(--scheduled-accent);
+  outline-offset: 2px;
+}
+
+.scheduled-prompts-panel button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.scheduled-prompts-header,
+.scheduled-prompts-editor-head,
+.scheduled-prompts-toolbar,
+.scheduled-prompts-card-head,
+.scheduled-prompts-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.scheduled-prompts-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--v2-border-border-muted);
+}
+
+.scheduled-prompts-header h1,
+.scheduled-prompts-editor h2,
+.scheduled-prompts-card h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scheduled-prompts-header p,
+.scheduled-prompts-editor-head p {
+  margin: 3px 0 0;
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+}
+
+.scheduled-prompts-toolbar {
+  justify-content: flex-end;
+}
+
+.scheduled-prompts-count {
+  margin-right: auto;
+  color: var(--v2-text-text-muted);
+  font-size: 10.5px;
+}
+
+.scheduled-prompts-primary {
+  border-color: var(--scheduled-accent) !important;
+  background: color-mix(in srgb, var(--scheduled-accent) 13%, var(--v2-background-bg-layer-02)) !important;
+  color: var(--scheduled-accent) !important;
+  font-weight: 600 !important;
+}
+
+.scheduled-prompts-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scheduled-prompts-card,
+.scheduled-prompts-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 9px;
+  background: var(--v2-background-bg-layer-02);
+}
+
+.scheduled-prompts-card {
+  box-shadow: inset 2px 0 0 var(--scheduled-accent);
+}
+
+.scheduled-prompts-paused {
+  box-shadow: inset 2px 0 0 var(--v2-text-text-faint);
+}
+
+.scheduled-prompts-done {
+  opacity: 0.74;
+}
+
+.scheduled-prompts-card-head {
+  align-items: flex-start;
+}
+
+.scheduled-prompts-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scheduled-prompts-card-title h2 {
+  overflow-wrap: anywhere;
+}
+
+.scheduled-prompts-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--scheduled-accent);
+}
+
+.scheduled-prompts-dot-paused { background: var(--v2-text-text-faint); }
+.scheduled-prompts-dot-done { background: var(--v2-state-fg-success); }
+
+.scheduled-prompts-status {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--v2-text-text-muted);
+  font-size: 10px;
+}
+
+.scheduled-prompts-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--v2-text-text-muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.scheduled-prompts-next strong {
+  color: var(--v2-text-text-base);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.scheduled-prompts-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.scheduled-prompts-pills span {
+  max-width: 100%;
+  padding: 2px 7px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 999px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-muted);
+  font-size: 9.5px;
+}
+
+.scheduled-prompts-destination {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 5px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--v2-text-text-weak);
+  font-size: 10.5px;
+}
+
+.scheduled-prompts-server {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  color: var(--v2-text-text-muted);
+  font-size: 9px;
+}
+
+.scheduled-prompts-prompt,
+.scheduled-prompts-history {
+  min-width: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 10.5px;
+}
+
+.scheduled-prompts-prompt summary,
+.scheduled-prompts-history summary {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.scheduled-prompts-prompt pre {
+  max-height: 220px;
+  margin: 8px 0 0;
+  padding: 9px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scheduled-prompts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scheduled-prompts-actions button {
+  min-height: 28px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
+
+.scheduled-prompts-danger-action {
+  color: var(--v2-state-fg-danger) !important;
+}
+
+.scheduled-prompts-history {
+  padding-top: 8px;
+  border-top: 1px solid var(--v2-border-border-muted);
+}
+
+.scheduled-prompts-history ol {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.scheduled-prompts-history li {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
+.scheduled-prompts-run-status {
+  color: var(--v2-text-text-base);
+  font-weight: 600;
+}
+
+.scheduled-prompts-history code {
+  overflow-wrap: anywhere;
+}
+
+.scheduled-prompts-editor {
+  border-color: var(--v2-border-border-strong);
+  box-shadow: inset 3px 0 0 var(--scheduled-accent);
+}
+
+.scheduled-prompts-form {
+  display: grid;
+  gap: 10px;
+}
+
+.scheduled-prompts-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.scheduled-prompts-form input,
+.scheduled-prompts-form select,
+.scheduled-prompts-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 8px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.scheduled-prompts-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.scheduled-prompts-form fieldset {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 7px;
+}
+
+.scheduled-prompts-form legend {
+  padding: 0 5px;
+  color: var(--v2-text-text-base);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.scheduled-prompts-form-actions {
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.scheduled-prompts-error {
+  margin: 0;
+  color: var(--v2-state-fg-danger);
+  font-size: 11px;
+}
+
+.scheduled-prompts-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 22px 12px;
+  border: 1px dashed var(--v2-border-border-muted);
+  border-radius: 9px;
+  color: var(--v2-text-text-muted);
+  text-align: center;
+}
+
+.scheduled-prompts-empty p,
+.scheduled-prompts-loading {
+  margin: 0;
+  font-size: 11px;
+}
+
+.scheduled-prompts-empty-mark {
+  color: var(--scheduled-accent);
+  font-size: 23px;
+  line-height: 1;
+}
+
+@container (max-width: 420px) {
+  .scheduled-prompts-header,
+  .scheduled-prompts-card-head {
+    align-items: flex-start;
+  }
+
+  .scheduled-prompts-card-head {
+    flex-direction: column;
+  }
+
+  .scheduled-prompts-next {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scheduled-prompts-panel *,
+  .scheduled-prompts-panel *::before,
+  .scheduled-prompts-panel *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

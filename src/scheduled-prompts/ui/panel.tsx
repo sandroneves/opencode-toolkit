@@ -1,0 +1,299 @@
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import type { ScheduledTask } from "../types"
+import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
+
+export interface ScheduledPromptsApi {
+  list: () => Promise<ScheduledTask[]>
+  sessions: (input: { serverID: string }) => Promise<ScheduledPromptSession[]>
+  add: (input: ScheduledPromptInput) => Promise<ScheduledTask>
+  update: (input: ScheduledPromptInput & { id: string }) => Promise<ScheduledTask>
+  remove: (input: { id: string }) => Promise<unknown>
+  runNow: (input: { id: string }) => Promise<{ status: string; reason?: string }>
+  pause: (input: { id: string; paused: boolean }) => Promise<unknown>
+  on?: (event: "run", listener: (
+    event: { taskID: string; title: string; status: string; reason: string; sessionID?: string },
+  ) => void) => unknown
+}
+
+function formatTime(epoch: number, locale: string): string {
+  if (!Number.isFinite(epoch)) return "—"
+  return new Intl.DateTimeFormat(locale || undefined, { dateStyle: "medium", timeStyle: "short" }).format(epoch)
+}
+
+const reasonKeys: Record<string, string> = {
+  "already-running": "reason.already-running",
+  "accepted-by-session": "reason.accepted-by-session",
+  "session-became-idle": "reason.session-became-idle",
+  "activity-unverifiable": "reason.activity-unverifiable",
+  "session-not-idle": "reason.session-not-idle",
+  "session-unavailable": "reason.session-unavailable",
+  "execution-error": "reason.execution-error",
+  "missed-while-offline": "reason.missed-while-offline",
+  unknown: "reason.unknown",
+}
+
+export function ScheduledPromptsPanel(props: {
+  api: ScheduledPromptsApi
+  currentServerID: () => string | undefined
+  locale: string
+  t: TranslateText
+  confirm: (message: string) => boolean
+}) {
+  const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
+  const [sessions, setSessions] = createSignal<ScheduledPromptSession[]>([])
+  const [loading, setLoading] = createSignal(false)
+  const [saving, setSaving] = createSignal(false)
+  const [workingID, setWorkingID] = createSignal("")
+  const [error, setError] = createSignal("")
+  const [formError, setFormError] = createSignal("")
+  const [editing, setEditing] = createSignal<ScheduledTask>()
+  const [editorOpen, setEditorOpen] = createSignal(false)
+  let refreshID = 0
+
+  const orderedTasks = createMemo(() => tasks().slice().sort((a, b) =>
+    (a.status === "active" ? 0 : a.status === "paused" ? 1 : 2) -
+    (b.status === "active" ? 0 : b.status === "paused" ? 1 : 2) ||
+    a.nextDueAt - b.nextDueAt))
+
+  const refreshSessions = async (items: readonly ScheduledTask[]) => {
+    const serverIDs = [...new Set([
+      props.currentServerID() ?? "",
+      ...items.map((task) => task.serverID),
+    ].filter(Boolean))]
+    const results = await Promise.all(serverIDs.map(async (serverID) => {
+      const rows = await props.api.sessions({ serverID })
+      return rows.map((session) => ({ ...session, serverID }))
+    }))
+    setSessions(results.flat())
+  }
+
+  const refresh = async () => {
+    const currentRefresh = ++refreshID
+    setLoading(true)
+    setError("")
+    try {
+      const result = await props.api.list()
+      if (currentRefresh !== refreshID) return
+      setTasks(result)
+      try {
+        await refreshSessions(result)
+      } catch {
+        if (currentRefresh === refreshID) setError(props.t("error.sessions"))
+      }
+    } catch {
+      if (currentRefresh === refreshID) setError(props.t("error.refresh"))
+    } finally {
+      if (currentRefresh === refreshID) setLoading(false)
+    }
+  }
+
+  onMount(() => {
+    void refresh()
+    const unsubscribe = props.api.on?.("run", () => void refresh())
+    if (typeof unsubscribe === "function") onCleanup(() => unsubscribe())
+  })
+
+  const openCreate = async () => {
+    setEditing(undefined)
+    setFormError("")
+    setError("")
+    try {
+      await refreshSessions(tasks())
+    } catch {
+      setError(props.t("error.sessions"))
+      return
+    }
+    setEditorOpen(true)
+  }
+
+  const openEdit = async (task: ScheduledTask) => {
+    setEditing(task)
+    setFormError("")
+    setError("")
+    try {
+      await refreshSessions(tasks())
+    } catch {
+      setError(props.t("error.sessions"))
+      return
+    }
+    setEditorOpen(true)
+  }
+
+  const save = async (input: ScheduledPromptInput) => {
+    const task = editing()
+    if (!input.title.trim() || !input.prompt.trim() || !input.serverID || !input.targetSessionID) {
+      setFormError(props.t("error.save"))
+      return
+    }
+    setSaving(true)
+    setFormError("")
+    try {
+      if (task) await props.api.update({ ...input, id: task.id })
+      else await props.api.add(input)
+      setEditorOpen(false)
+      await refresh()
+    } catch {
+      setFormError(props.t("error.save"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const changeStatus = async (task: ScheduledTask) => {
+    setWorkingID(task.id)
+    setError("")
+    try {
+      await props.api.pause({ id: task.id, paused: task.status !== "paused" })
+      await refresh()
+    } catch {
+      setError(props.t("error.status"))
+    } finally {
+      setWorkingID("")
+    }
+  }
+
+  const runNow = async (task: ScheduledTask) => {
+    setWorkingID(task.id)
+    setError("")
+    try {
+      await props.api.runNow({ id: task.id })
+      await refresh()
+    } catch {
+      setError(props.t("error.run"))
+      await refresh()
+    } finally {
+      setWorkingID("")
+    }
+  }
+
+  const remove = async (task: ScheduledTask) => {
+    if (!props.confirm(props.t("task.deleteConfirm", { title: task.title }))) return
+    setWorkingID(task.id)
+    setError("")
+    try {
+      await props.api.remove({ id: task.id })
+      await refresh()
+    } catch {
+      setError(props.t("error.delete"))
+    } finally {
+      setWorkingID("")
+    }
+  }
+
+  const sessionLabel = (serverID: string, sessionID: string) => {
+    const session = sessions().find((item) => item.serverID === serverID && item.id === sessionID)
+    return session?.title ? `${session.title} (${sessionID})` : sessionID
+  }
+
+  const destinationDescription = (task: ScheduledTask) => {
+    const parent = sessionLabel(task.serverID, task.targetSessionID)
+    if (task.destination === "target") return props.t("destination.selected", { chat: parent })
+    if (task.destination === "task") {
+      return task.taskSessionID
+        ? props.t("destination.persistent", { chat: parent, child: sessionLabel(task.serverID, task.taskSessionID) })
+        : props.t("destination.persistentNew", { chat: parent })
+    }
+    const lastDestination = [...task.history].reverse().find((run) => run.sessionID)?.sessionID
+    return `${props.t("destination.new", { chat: parent })}${lastDestination ? props.t("destination.last", { chat: sessionLabel(task.serverID, lastDestination) }) : ""}`
+  }
+
+  const scheduleDescription = (task: ScheduledTask) => task.schedule.type === "interval"
+    ? props.t("schedule.interval", { minutes: task.schedule.minutes })
+    : props.t("schedule.once")
+
+  return (
+    <section class="scheduled-prompts-panel" aria-label={props.t("panel.aria")} aria-busy={loading()}>
+      <header class="scheduled-prompts-header">
+        <div>
+          <h1>{props.t("panel.title")}</h1>
+          <p>{props.t("panel.description")}</p>
+        </div>
+        <button type="button" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</button>
+      </header>
+      <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
+      <div class="scheduled-prompts-toolbar">
+        <span class="scheduled-prompts-count">{props.t("panel.count", { count: tasks().length })}</span>
+        <button type="button" class="scheduled-prompts-primary" onClick={() => void openCreate()} disabled={editorOpen()}>
+          {props.t("panel.create")}
+        </button>
+      </div>
+      <Show when={editorOpen()}>
+        <TaskEditor
+          task={editing()}
+          sessions={sessions()}
+          saving={saving()}
+          error={formError()}
+          t={props.t}
+          onCancel={() => {
+            setEditorOpen(false)
+            setFormError("")
+          }}
+          onSave={(input) => void save(input)}
+        />
+      </Show>
+      <Show when={!loading() && tasks().length === 0 && !editorOpen()}>
+        <div class="scheduled-prompts-empty">
+          <span class="scheduled-prompts-empty-mark" aria-hidden="true">◷</span>
+          <p>{props.t("panel.empty")}</p>
+          <button type="button" onClick={() => void openCreate()}>{props.t("panel.create")}</button>
+        </div>
+      </Show>
+      <ol class="scheduled-prompts-list">
+        <For each={orderedTasks()}>{(task) => (
+          <li class={`scheduled-prompts-card scheduled-prompts-${task.status}`}>
+            <div class="scheduled-prompts-card-head">
+              <div class="scheduled-prompts-card-title">
+                <span class={`scheduled-prompts-status-dot scheduled-prompts-dot-${task.status}`} aria-hidden="true" />
+                <div>
+                  <h2>{task.title}</h2>
+                  <span class="scheduled-prompts-status">{props.t(`task.${task.status}`)}</span>
+                </div>
+              </div>
+              <div class="scheduled-prompts-next">
+                <span>{props.t("task.next")}</span>
+                <strong>{task.status === "done" ? "—" : formatTime(task.nextDueAt, props.locale)}</strong>
+              </div>
+            </div>
+            <div class="scheduled-prompts-pills">
+              <span>{scheduleDescription(task)}</span>
+              <span>{props.t(`form.destination${task.destination === "target" ? "Target" : task.destination === "task" ? "Task" : "New"}`)}</span>
+              <span>{task.busyPolicy === "queue" ? props.t("busy.queue") : props.t("busy.skip")}</span>
+            </div>
+            <p class="scheduled-prompts-destination">
+              <strong>{props.t("form.chat")}:</strong> {destinationDescription(task)}
+              <span class="scheduled-prompts-server">{task.serverID}</span>
+            </p>
+            <details class="scheduled-prompts-prompt">
+              <summary>{props.t("message.label", { prompt: task.prompt.length > 160 ? `${task.prompt.slice(0, 160)}…` : task.prompt })}</summary>
+              <pre>{task.prompt}</pre>
+            </details>
+            <div class="scheduled-prompts-actions" aria-label={props.t("task.actions", { title: task.title })}>
+              <button type="button" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
+                {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
+              </button>
+              <button type="button" disabled={workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</button>
+              <button type="button" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</button>
+              <button type="button" class="scheduled-prompts-danger-action" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</button>
+            </div>
+            <Show when={task.history?.length}>
+              <details class="scheduled-prompts-history">
+                <summary>{props.t("history.title", { count: task.history.length })}</summary>
+                <ol>
+                  <For each={[...task.history].reverse()}>{(run) => (
+                    <li>
+                      <time datetime={new Date(run.at).toISOString()}>{formatTime(run.at, props.locale)}</time>
+                      <span class="scheduled-prompts-run-status">{run.status === "queued" ? props.t("history.queued") : run.status === "completed" ? props.t("history.completed") : run.status}</span>
+                      <span>{reasonKeys[run.reason] ? props.t(reasonKeys[run.reason]) : run.reason || props.t("reason.unknown")}</span>
+                      <Show when={run.sessionID}><span>{props.t("history.destination")}<code>{run.sessionID}</code></span></Show>
+                    </li>
+                  )}</For>
+                </ol>
+              </details>
+            </Show>
+          </li>
+        )}</For>
+      </ol>
+      <Show when={loading() && tasks().length === 0}><p class="scheduled-prompts-loading" role="status">{props.t("panel.loading")}</p></Show>
+    </section>
+  )
+}

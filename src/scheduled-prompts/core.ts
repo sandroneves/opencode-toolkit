@@ -1,0 +1,282 @@
+import type {
+  ActivitySnapshot,
+  Destination,
+  RunRecord,
+  ScheduledTask,
+  TaskInput,
+  TaskForExecution,
+  TaskRunDependencies,
+} from "./types"
+
+export const MAX_INTERVAL_MINUTES = 43_200
+export const MAX_HISTORY_PER_TASK = 100
+
+type UnknownRecord = Record<string, unknown>
+
+function sanitizeRun(run: unknown): RunRecord | null {
+  if (!run || typeof run !== "object") return null
+  const value = run as UnknownRecord
+  return {
+    at: typeof value.at === "number" && Number.isFinite(value.at) ? value.at : Date.now(),
+    status: typeof value.status === "string" ? value.status.slice(0, 40) : "unknown",
+    reason: typeof value.reason === "string" ? value.reason.slice(0, 80) : "unknown",
+    ...(typeof value.responseID === "string" ? { responseID: value.responseID.slice(0, 200) } : {}),
+    ...(typeof value.sessionID === "string" ? { sessionID: value.sessionID.slice(0, 200) } : {}),
+  }
+}
+
+export function normalizeTask(input: TaskInput | null | undefined, now = Date.now()): ScheduledTask {
+  if (!input || typeof input !== "object") throw new TypeError("task")
+  const raw = input as UnknownRecord
+  const title = typeof raw.title === "string" ? raw.title.trim() : ""
+  if (!title || title.length > 120) throw new TypeError("title")
+  const prompt = typeof raw.prompt === "string" ? raw.prompt.trim() : ""
+  if (!prompt || prompt.length > 20_000) throw new TypeError("prompt")
+  const serverID = typeof raw.serverID === "string" ? raw.serverID.trim() : ""
+  if (!serverID || serverID.length > 256) throw new TypeError("server id")
+  const scheduleInput = raw.schedule as UnknownRecord | undefined
+  if (!scheduleInput || !["once", "interval"].includes(String(scheduleInput.type))) throw new TypeError("schedule")
+
+  const schedule = scheduleInput.type === "once"
+    ? { type: "once" as const, at: new Date(scheduleInput.at as string | number).getTime() }
+    : { type: "interval" as const, minutes: scheduleInput.minutes as number }
+  if (schedule.type === "once" && (!Number.isFinite(schedule.at) || schedule.at <= now)) throw new TypeError("schedule")
+  if (schedule.type === "interval" &&
+      (!Number.isInteger(schedule.minutes) || schedule.minutes < 1 || schedule.minutes > MAX_INTERVAL_MINUTES)) {
+    throw new TypeError("interval")
+  }
+  if (!raw.targetSessionID || typeof raw.targetSessionID !== "string") throw new TypeError("target session")
+  const destination = (raw.destination ?? "target") as Destination
+  if (!["target", "task", "new"].includes(destination)) throw new TypeError("destination")
+  const busyPolicy = raw.busyPolicy ?? "queue"
+  if (!["queue", "idle-only"].includes(busyPolicy as string)) throw new TypeError("busy policy")
+  const status = ["active", "paused", "done"].includes(raw.status as string) ? raw.status as ScheduledTask["status"] : "active"
+  const createdAt = typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : now
+  const id = typeof raw.id === "string" && raw.id ? raw.id : crypto.randomUUID()
+  return {
+    id, title, prompt, serverID, targetSessionID: raw.targetSessionID,
+    destination, busyPolicy: busyPolicy as ScheduledTask["busyPolicy"], schedule, status,
+    nextDueAt: typeof raw.nextDueAt === "number" && Number.isFinite(raw.nextDueAt)
+      ? raw.nextDueAt
+      : schedule.type === "once" ? schedule.at : createdAt + schedule.minutes * 60_000,
+    ...(typeof raw.createdAt === "number" ? { createdAt: raw.createdAt } : {}),
+    taskSessionID: typeof raw.taskSessionID === "string" ? raw.taskSessionID : undefined,
+    history: Array.isArray(raw.history)
+      ? raw.history.slice(-MAX_HISTORY_PER_TASK).map(sanitizeRun).filter((run): run is RunRecord => Boolean(run))
+      : [],
+  }
+}
+
+export function intervalDueAt(previousDueAt: number, intervalMs: number, now: number): number {
+  if (![previousDueAt, intervalMs, now].every(Number.isFinite) || intervalMs <= 0) {
+    throw new TypeError("interval")
+  }
+  if (previousDueAt > now) return previousDueAt
+  return previousDueAt + (Math.floor((now - previousDueAt) / intervalMs) + 1) * intervalMs
+}
+
+export async function collectSessionIDs(
+  targetID: string,
+  listChildren: (parentID: string) => Promise<Array<{ id?: unknown }>>,
+  limit = 10_000,
+): Promise<string[]> {
+  if (typeof targetID !== "string" || !targetID) throw new TypeError("target session")
+  const result = [targetID]
+  const seen = new Set(result)
+  const pending = [targetID]
+  while (pending.length) {
+    const parentID = pending.shift()!
+    const children = await listChildren(parentID)
+    for (const child of children) {
+      if (!child || typeof child.id !== "string" || !child.id || seen.has(child.id)) continue
+      seen.add(child.id)
+      result.push(child.id)
+      pending.push(child.id)
+      if (result.length > limit) throw new RangeError("too many descendant sessions")
+    }
+  }
+  return result
+}
+
+export async function collectPages<T>(
+  fetchPage: (cursor?: string) => Promise<{ data: T[]; cursor?: { next?: unknown } }>,
+  maxPages = 100,
+): Promise<T[]> {
+  const items: T[] = []
+  let cursor: string | undefined
+  for (let pageNumber = 0; pageNumber < maxPages; pageNumber++) {
+    const page = await fetchPage(cursor)
+    if (!page || !Array.isArray(page.data)) throw new TypeError("invalid page")
+    items.push(...page.data)
+    cursor = typeof page.cursor?.next === "string" ? page.cursor.next : undefined
+    if (!cursor) return items
+  }
+  throw new RangeError("page limit exceeded")
+}
+
+export async function dispatchTask<T>(
+  api: {
+    session: {
+      fork: (input: { sessionID: string }) => Promise<{ id: string }>
+      prompt: (input: { sessionID: string; text: string; delivery: string }) => Promise<T>
+    }
+  },
+  task: Pick<ScheduledTask, "targetSessionID"> & { taskSessionID?: string },
+  message: string,
+  options: { destination: Destination; delivery: string },
+  persist: (task: Pick<ScheduledTask, "targetSessionID"> & { taskSessionID?: string }) => Promise<void> = async () => {},
+): Promise<{ result: T; sessionID: string }> {
+  let destinationID = task.targetSessionID
+  if (options.destination === "task") {
+    if (task.taskSessionID) destinationID = task.taskSessionID
+    else {
+      const child = await api.session.fork({ sessionID: task.targetSessionID })
+      task.taskSessionID = child.id
+      await persist(task)
+      destinationID = child.id
+    }
+  } else if (options.destination === "new") {
+    const child = await api.session.fork({ sessionID: task.targetSessionID })
+    destinationID = child.id
+  }
+  const result = await api.session.prompt({ sessionID: destinationID, text: message, delivery: options.delivery })
+  return { result, sessionID: destinationID }
+}
+
+export function preservedTaskSession(
+  existing: { serverID?: string; targetSessionID?: string; taskSessionID?: string } | null | undefined,
+  serverID: string,
+  targetSessionID: string,
+): string | undefined {
+  return existing?.serverID === serverID && existing.targetSessionID === targetSessionID &&
+    typeof existing.taskSessionID === "string"
+    ? existing.taskSessionID
+    : undefined
+}
+
+export function canEvaluate(snapshot: ActivitySnapshot | null | undefined): boolean {
+  const { active, background, pending } = snapshot ?? {}
+  return active === false && Array.isArray(background) && background.length === 0 &&
+    pending === false && snapshot?.activityVerified === true
+}
+
+export function appendRun(task: { history?: RunRecord[] }, run: unknown): void {
+  const safeRun = sanitizeRun(run)
+  if (!safeRun) return
+  task.history = [...(Array.isArray(task.history) ? task.history : []), safeRun].slice(-MAX_HISTORY_PER_TASK)
+}
+
+export async function runTask(
+  task: TaskForExecution,
+  deps: TaskRunDependencies,
+  options: { busyPolicy?: ScheduledTask["busyPolicy"]; now?: number; message?: string } = {},
+): Promise<{ status: string; reason?: string; result?: unknown; sessionID?: string; error?: unknown }> {
+  const busyPolicy = options.busyPolicy ?? task.busyPolicy ?? "queue"
+  const now = Number.isFinite(options.now) ? options.now! : Date.now()
+  try {
+    const snapshot = await deps.inspect(task.targetSessionID)
+    if (!snapshot || snapshot.activityVerified !== true || !Array.isArray(snapshot.background) ||
+        typeof snapshot.active !== "boolean" || typeof snapshot.pending !== "boolean") {
+      appendRun(task, { at: now, status: "failed", reason: "activity-unverifiable", sessionID: task.targetSessionID })
+      await deps.persist(task)
+      return { status: "failed", reason: "activity-unverifiable" }
+    }
+    const idle = canEvaluate(snapshot)
+    if (!idle && busyPolicy === "idle-only") {
+      appendRun(task, { at: now, status: "skipped", reason: "session-not-idle", sessionID: task.targetSessionID })
+      await deps.persist(task)
+      return { status: "skipped-busy" }
+    }
+    if (deps.validateTarget) {
+      const valid = await deps.validateTarget(task.targetSessionID)
+      if (!valid) throw Object.assign(new Error("target session unavailable"), { code: "session-unavailable" })
+    }
+    const result = await deps.send(task, options.message ?? task.prompt, {
+      delivery: !idle && busyPolicy === "queue" ? "queue" : "steer",
+      destination: task.destination ?? "target",
+    })
+    appendRun(task, {
+      at: now, status: "queued", reason: "accepted-by-session",
+      sessionID: result?.sessionID ?? task.targetSessionID,
+    })
+    await deps.persist(task)
+    return { status: "queued", result, sessionID: result?.sessionID ?? task.targetSessionID }
+  } catch (error) {
+    const unavailable = (error as { code?: unknown } | null)?.code === "session-unavailable"
+    appendRun(task, {
+      at: now, status: "failed", reason: unavailable ? "session-unavailable" : "execution-error",
+      sessionID: task.targetSessionID,
+    })
+    await Promise.resolve(deps.persist(task)).catch(() => {})
+    return { status: "failed", reason: unavailable ? "session-unavailable" : "execution-error", error }
+  }
+}
+
+export function recoverTasks<T extends {
+  status: string
+  nextDueAt: number
+  schedule?: { type?: string; minutes?: number }
+  history?: RunRecord[]
+}>(tasks: T[], now = Date.now()): T[] {
+  for (const task of tasks) {
+    if (task.status !== "active" || !Number.isFinite(task.nextDueAt) || task.nextDueAt > now) continue
+    if (task.schedule?.type === "once") {
+      task.status = "done"
+      appendRun(task, { at: now, status: "skipped", reason: "missed-while-offline" })
+    } else if (task.schedule?.type === "interval" && Number.isInteger(task.schedule.minutes)) {
+      task.nextDueAt = intervalDueAt(task.nextDueAt, task.schedule.minutes! * 60_000, now)
+    }
+  }
+  return tasks
+}
+
+export function createTaskRunner<T extends {
+  id: string
+  status: string
+  nextDueAt: number
+  schedule?: { type?: string; minutes?: number }
+}>({
+  read,
+  write,
+  execute,
+  notify,
+}: {
+  read: () => T[]
+  write: (tasks: T[]) => void
+  execute: (task: T) => Promise<{ status?: string } | null | undefined>
+  notify: (task: T, result: { status?: string } | null | undefined) => void
+}): { tick(now?: number): Promise<void>; isBusy(): boolean } {
+  const inflight = new Set<string>()
+  let tickRunning = false
+  async function tick(now = Date.now()): Promise<void> {
+    if (tickRunning) return
+    tickRunning = true
+    try {
+      const tasks = read()
+      let changed = false
+      for (const task of tasks) {
+        if (task.status !== "active" || !Number.isFinite(task.nextDueAt) || task.nextDueAt > now || inflight.has(task.id)) continue
+        inflight.add(task.id)
+        changed = true
+        if (task.schedule?.type === "interval") {
+          task.nextDueAt = intervalDueAt(task.nextDueAt, task.schedule.minutes! * 60_000, now)
+        }
+      }
+      if (changed) write(tasks)
+      for (const task of tasks) {
+        if (!inflight.has(task.id)) continue
+        try {
+          const result = await execute(task)
+          if (task.schedule?.type === "once") task.status = "done"
+          if (result?.status === "queued" || result?.status === "failed") notify(task, result)
+          write(tasks)
+        } finally {
+          inflight.delete(task.id)
+        }
+      }
+    } finally {
+      tickRunning = false
+    }
+  }
+  return { tick, isBusy: () => tickRunning || inflight.size > 0 }
+}

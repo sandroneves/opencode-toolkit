@@ -1,5 +1,43 @@
 import { describe, expect, it } from "vitest"
-import { translate } from "../src/i18n"
+import { catalogs, providerUsageKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
+
+const canonicalScheduledPromptKeys = [
+  "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
+  "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save",
+  "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
+  "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
+  "form.prompt", "form.schedule", "form.scheduleType", "form.interval", "form.once",
+  "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
+  "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
+  "form.busyPolicy", "form.queue", "form.skip", "session.server", "destination.selected",
+  "destination.persistent", "destination.persistentNew", "destination.new", "destination.last",
+  "schedule.interval", "schedule.once", "busy.queue", "busy.skip", "message.label",
+  "task.active", "task.paused", "task.done", "task.next", "task.pause", "task.resume",
+  "task.edit", "task.runNow", "task.delete", "task.deleteConfirm", "task.actions",
+  "history.title", "history.queued", "history.completed", "history.destination",
+  "reason.already-running", "reason.accepted-by-session", "reason.session-became-idle",
+  "reason.activity-unverifiable", "reason.session-not-idle", "reason.session-unavailable",
+  "reason.execution-error", "reason.missed-while-offline", "reason.unknown",
+  "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
+  "settings.description", "settings.body", "command.description", "command.slash",
+] as const
+const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromptKeys[number], readonly string[]>> = {
+  "panel.count": ["count"],
+  "session.server": ["server"],
+  "destination.selected": ["chat"],
+  "destination.persistent": ["chat", "child"],
+  "destination.persistentNew": ["chat"],
+  "destination.new": ["chat"],
+  "destination.last": ["chat"],
+  "schedule.interval": ["minutes"],
+  "message.label": ["prompt"],
+  "task.deleteConfirm": ["title"],
+  "task.actions": ["title"],
+  "history.title": ["count"],
+  "toast.failed": ["title"],
+  "toast.completed": ["title"],
+  "toast.queued": ["title"],
+}
 
 describe("translate", () => {
   it("uses European Portuguese for the pt-PT locale", () => {
@@ -20,5 +58,77 @@ describe("translate", () => {
 
   it("falls back to English for unsupported locales", () => {
     expect(translate("nl-NL", "menu.moveSession")).toBe("Move session to another project")
+  })
+
+  it("keeps the provider-usage message keys in every distinct catalog", () => {
+    const requiredKeys = [
+      "usage.quotasAndUsage",
+      "usage.providerQuotas",
+      "usage.refreshing",
+      "usage.authenticationExpired",
+      "usage.windowFiveHours",
+      "usage.windowWeekly",
+      "usage.resetPending",
+    ]
+    const distinctCatalogs = [...new Set(Object.values(catalogs))]
+    for (const catalog of distinctCatalogs) {
+      for (const key of requiredKeys) {
+        expect(catalog).toHaveProperty(key)
+        expect(catalog[key as keyof typeof catalog]).not.toBe("")
+      }
+    }
+  })
+
+  it("preserves localized window names and regional locale fallbacks", () => {
+    expect(translate("pt-BR", "usage.windowFiveHours")).toBe("janela de 5 horas")
+    expect(translate("pt-PT", "usage.windowWeekly")).toBe("janela semanal")
+    expect(translate("pt-AO", "usage.windowFiveHours")).toBe("janela de 5 horas")
+    expect(translate("zh-Hant-HK", "usage.windowFiveHours")).toBe("5 小時視窗")
+    expect(translateText("pt-AO", "janela de 5 horas")).toBe("janela de 5 horas")
+    expect(translateText("zh-Hant-HK", "janela semanal")).toBe("每週視窗")
+  })
+
+  it("passes unknown dynamic strings through unchanged", () => {
+    expect(translateText("fr", "Custom provider model")).toBe("Custom provider model")
+    expect(translateText("fr", "Provider error: {detail}", { detail: "custom" })).toBe("Provider error: {detail}")
+  })
+
+  it("interpolates known messages while preserving missing placeholders", () => {
+    expect(translateText("en", "Limite {count}", { count: 3 })).toBe("Limit 3")
+    expect(translateText("en", "Limite {count}")).toBe("Limit {count}")
+  })
+
+  it("includes every provider-usage phrase in every distinct catalog", () => {
+    const distinctCatalogs = [...new Set(Object.values(catalogs))]
+    expect(providerUsageKeys.length).toBeGreaterThan(100)
+    for (const catalog of distinctCatalogs) {
+      for (const key of providerUsageKeys) {
+        expect(Object.hasOwn(catalog, key), key).toBe(true)
+        expect(catalog[key as keyof typeof catalog], key).toEqual(expect.any(String))
+        expect(catalog[key as keyof typeof catalog], key).not.toBe("")
+        const placeholders = (key.match(/\{[^{}]+\}/g) ?? []).sort()
+        expect((String(catalog[key as keyof typeof catalog]).match(/\{[^{}]+\}/g) ?? []).sort(), key).toEqual(placeholders)
+      }
+    }
+  })
+
+  it("includes every scheduled-prompts UI key in every distinct catalog", () => {
+    expect(scheduledPromptKeys).toEqual(canonicalScheduledPromptKeys)
+    const distinctCatalogs = [...new Set(Object.values(catalogs))]
+    for (const catalog of distinctCatalogs) {
+      for (const key of canonicalScheduledPromptKeys) {
+        expect(Object.hasOwn(catalog, key), key).toBe(true)
+        expect(catalog[key as keyof typeof catalog], key).toEqual(expect.any(String))
+        expect(catalog[key as keyof typeof catalog], key).not.toBe("")
+        const placeholders = (scheduledPromptPlaceholders[key] ?? []).map((name) => `{${name}}`).sort()
+        expect((String(catalog[key as keyof typeof catalog]).match(/\{[^{}]+\}/g) ?? []).sort(), key).toEqual(placeholders)
+      }
+    }
+  })
+
+  it("translates scheduled-prompts messages with variables", () => {
+    expect(translateText("en", "schedule.interval", { minutes: 15 })).toBe("Every 15 minutes")
+    expect(translateText("pt-BR", "toast.completed", { title: "Review" })).toBe("Agendamento concluído: Review")
+    expect(translateText("fr", "panel.count", { count: 2 })).toBe("2 tâches planifiées")
   })
 })

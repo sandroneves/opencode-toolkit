@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>OpenCode Toolkit mark</title>
+  <style>
+    .line { stroke: #20211F; }
+    .toolbox { stroke: #E9785C; }
+    .toolbox-body { fill: #E9785C; stroke: #E9785C; }
+    .toolbox-detail { stroke: #F5F5F2; }
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #F5F5F2; }
+    }
+  </style>
+  <g class="line" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 9 10 24l7 15"/>
+    <path d="m31 9 7 15-7 15"/>
+  </g>
+  <g class="toolbox" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="none" d="M19.5 21v-2a4.5 4.5 0 0 1 4.5-4.5h0a4.5 4.5 0 0 1 4.5 4.5v2"/>
+  </g>
+  <rect class="toolbox-body" x="16.5" y="20" width="15" height="14" rx="2.5"/>
+  <g class="toolbox-detail" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 25h14"/>
+    <path d="M22.5 25v2h3v-2"/>
+  </g>
+</svg>

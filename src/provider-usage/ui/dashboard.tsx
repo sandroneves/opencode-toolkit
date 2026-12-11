@@ -1,0 +1,459 @@
+import { For, Show, createMemo } from "solid-js"
+import type { IconName, Ui } from "@opencode/plugin/gui"
+import type { ProviderUsageAccount as AccountUsage, ProviderUsageResult as UsageResult, ProviderUsageWindow as UsageWindow } from "../rpc"
+import type { AppLocaleSource } from "../format"
+import { usageText } from "../format"
+const translate = usageText
+import {
+  accountEmail,
+  authLabel,
+  availabilityFor,
+  formatAccountTimestamp,
+  formatCountdown,
+  formatLastUpdate,
+  formatPercent,
+  formatPlan,
+  formatReset,
+  knownPercent,
+  sortAccounts,
+  usageWindowLabel,
+  windowLevel,
+} from "../format"
+
+export interface DashboardProps {
+  ui: Ui
+  locale: AppLocaleSource
+  icon: IconName
+  providerIcon: IconName
+  data: () => UsageResult | undefined
+  error: () => string | undefined
+  refreshing: () => boolean
+  switching: () => string | undefined
+  now: () => number
+  stale: (account: AccountUsage) => boolean
+  bestID: () => string | undefined
+  activate: (account: AccountUsage) => void
+  refresh: () => void
+  openUsage: () => void
+  openConnections: () => void
+}
+
+function countLabel(count: number, locale: AppLocaleSource): string {
+  return `${count} ${translate(locale, count === 1 ? "conta" : "contas")}`
+}
+
+function headerSubtitle(
+  data: UsageResult | undefined,
+  error: string | undefined,
+  locale: AppLocaleSource,
+): string {
+  if (!data) return error ? translate(locale, "Não foi possível consultar as contas") : translate(locale, "Carregando contas…")
+  if (data.accounts.length === 0) return translate(locale, "Nenhum provedor vinculado")
+  return countLabel(data.accounts.length, locale)
+}
+
+function needsAuth(account: AccountUsage): boolean {
+  return account.authStatus === "required" || account.authStatus === "expired"
+}
+
+function accountWindows(account: AccountUsage, locale: AppLocaleSource): Array<{ title: string; window: UsageWindow }> {
+  if (account.windows?.length) {
+    return account.windows.map((window, index) => ({
+      title: usageWindowLabel(window, index, locale),
+      window,
+    }))
+  }
+  return [
+    ...(account.primary ? [{ title: usageWindowLabel(account.primary, 0, locale), window: account.primary }] : []),
+    ...(account.secondary ? [{ title: usageWindowLabel(account.secondary, 1, locale), window: account.secondary }] : []),
+  ]
+}
+
+export function Dashboard(props: DashboardProps) {
+  const accounts = createMemo(() => sortAccounts(props.data()?.accounts ?? []))
+  const subtitle = createMemo(() => headerSubtitle(props.data(), props.error(), props.locale))
+  const hasError = createMemo(() => Boolean(props.error()))
+  const anyStale = createMemo(() => accounts().some((account) => props.stale(account)))
+  const hasAccountIssue = createMemo(() => accounts().some((account) => !account.ok))
+
+  const footerState = createMemo<{ label: string; tone: "success" | "warning" | "muted" }>(() => {
+    if (props.refreshing()) return { label: translate(props.locale, "Consultando…"), tone: "muted" }
+    if (hasError()) return { label: translate(props.locale, "Falha na última consulta"), tone: "warning" }
+    if (anyStale()) return { label: translate(props.locale, "Dados desatualizados"), tone: "warning" }
+    if (hasAccountIssue()) return { label: translate(props.locale, "Consulta parcial"), tone: "warning" }
+    if (props.data()) return { label: "", tone: "success" }
+    return { label: translate(props.locale, "Aguardando consulta"), tone: "muted" }
+  })
+
+  const lastUpdate = createMemo(() => {
+    const data = props.data()
+    if (!data) {
+      return translate(props.locale, hasError() ? "Nenhuma consulta bem-sucedida ainda" : "Ainda não consultado")
+    }
+    const text = formatLastUpdate(data.fetchedAt, props.now(), props.locale)
+    return hasError() ? `${text} · ${translate(props.locale, "última tentativa falhou")}` : text
+  })
+
+  return (
+    <div class="codex-usage">
+      <div class="codex-header">
+        <div class="codex-header-main">
+          <div class="codex-header-icon">
+            <props.ui.Icon name={props.icon} size="large" />
+          </div>
+          <div class="codex-header-copy">
+            <div class="codex-title">{translate(props.locale, "Cotas por provedor")}</div>
+            <div class="codex-subtitle">{subtitle()}</div>
+          </div>
+        </div>
+        <div class="codex-header-state">
+          <Show
+            when={props.refreshing()}
+            fallback={
+              <Show
+                when={hasError() || anyStale()}
+                fallback={
+                  <Show when={hasAccountIssue()}>
+                    <props.ui.Icon name="warning" size="small" class="codex-level-yellow" />
+                    <span>{translate(props.locale, "Parcial")}</span>
+                  </Show>
+                }
+              >
+                <props.ui.Icon name="warning" size="small" class="codex-level-yellow" />
+                <span>{translate(props.locale, "Desatualizado")}</span>
+              </Show>
+            }
+          >
+            <props.ui.Loader size="small" />
+            <span>{translate(props.locale, "Atualizando…")}</span>
+          </Show>
+        </div>
+      </div>
+
+      <div class="codex-body">
+        <Show
+          when={props.data()}
+          fallback={
+            <Show
+              when={props.refreshing()}
+              fallback={
+                <div class="codex-empty">
+                  <props.ui.Icon name="circle-exclamation" size="large" class="codex-level-yellow" />
+                    <div class="codex-empty-title">{translate(props.locale, "Não foi possível carregar as cotas")}</div>
+                  <div class="codex-empty-text">
+                    {props.error() ?? translate(props.locale, "Tente novamente em instantes.")}
+                  </div>
+                  <props.ui.Button
+                    size="small"
+                    variant="neutral"
+                    icon="refresh"
+                    onClick={props.refresh}
+                  >
+                    {translate(props.locale, "Tentar novamente")}
+                  </props.ui.Button>
+                </div>
+              }
+            >
+              <div class="codex-skeleton" aria-label={translate(props.locale, "Consultando limites")}>
+                <div class="codex-skeleton-line" />
+                <div class="codex-skeleton-line" />
+                <div class="codex-skeleton-line" />
+              </div>
+            </Show>
+          }
+        >
+          {(data) => (
+            <>
+              <Show when={hasError()}>
+                <div class="codex-banner codex-banner-warning">
+                  <props.ui.Icon name="warning" size="small" />
+                  <span>{translate(props.locale, "Não foi possível atualizar. Exibindo os últimos dados válidos.")}</span>
+                </div>
+              </Show>
+
+              <Show
+                when={accounts().length > 0}
+                fallback={
+                  <div class="codex-empty">
+                    <props.ui.Icon name={props.icon} size="large" />
+                    <div class="codex-empty-title">{translate(props.locale, "Nenhuma conta de provedor vinculada")}</div>
+                    <div class="codex-empty-text">
+                      {translate(props.locale, "Conecte uma conta em Provedores para acompanhar as cotas disponíveis.")}
+                    </div>
+                    <props.ui.Button
+                      size="small"
+                      variant="neutral"
+                      icon="providers"
+                      onClick={props.openConnections}
+                    >
+                      {translate(props.locale, "Gerenciar contas")}
+                    </props.ui.Button>
+                  </div>
+                }
+              >
+                <For each={accounts()}>
+                  {(account) => (
+                    <AccountCard
+                      ui={props.ui}
+                      locale={props.locale}
+                      icon={props.providerIcon}
+                      account={account}
+                      best={props.bestID() === account.id}
+                      switching={props.switching()}
+                      now={props.now()}
+                      stale={props.stale(account)}
+                      activate={props.activate}
+                      openConnections={props.openConnections}
+                    />
+                  )}
+                </For>
+              </Show>
+
+              <Show when={data().accounts.length === 0 && !data().ok}>
+                <div class="codex-banner codex-banner-danger">
+                  <props.ui.Icon name="circle-exclamation" size="small" />
+                  <span>{data().error ?? translate(props.locale, "Erro ao consultar as contas")}</span>
+                </div>
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
+
+      <div class="codex-footer">
+        <div class="codex-footer-row">
+          <div class="codex-footer-leading">
+            <button
+              class="codex-footer-action"
+              type="button"
+              aria-label="Uso no site"
+              title="Uso no site"
+              onClick={props.openUsage}
+            >
+              <props.ui.Icon name="square-arrow-top-right" size="small" />
+            </button>
+            <button
+              class="codex-footer-action"
+              type="button"
+              aria-label="Adicionar provedores"
+              title="Adicionar provedores"
+              onClick={props.openConnections}
+            >
+              <props.ui.Icon name="providers" size="small" />
+            </button>
+            <Show when={footerState().tone !== "success"}>
+              <span class={`codex-state codex-state-${footerState().tone}`}>
+                <span class="codex-dot" />
+                {footerState().label}
+              </span>
+            </Show>
+          </div>
+          <span class={`codex-updated ${hasError() ? "codex-updated-error" : ""}`}>
+            {lastUpdate()}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AccountCard(props: {
+  ui: Ui
+  locale: AppLocaleSource
+  icon: IconName
+  account: AccountUsage
+  best: boolean
+  switching: string | undefined
+  now: number
+  stale: boolean
+  activate: (account: AccountUsage) => void
+  openConnections: () => void
+}) {
+  const availability = createMemo(() => availabilityFor(props.account, props.locale))
+  const email = createMemo(() => accountEmail(props.account) || translate(props.locale, "E-mail não informado"))
+  const auth = createMemo(() => authLabel(props.account, props.locale))
+  const switchingThis = createMemo(() => props.switching === props.account.id)
+  const windows = createMemo(() => accountWindows(props.account, props.locale))
+  const hasWindows = createMemo(() => windows().length > 0)
+  const authRequired = createMemo(() => needsAuth(props.account))
+  const showError = createMemo(() => !props.account.ok && !authRequired())
+
+  const authHelp = createMemo(() =>
+    props.account.authStatus === "expired"
+      ? translate(props.locale, "A autenticação desta conta expirou. Reconecte para voltar a consultar os limites.")
+      : translate(props.locale, "Esta conta precisa ser autenticada para consultar os limites."),
+  )
+
+  return (
+    <div class={`codex-card ${props.account.active ? "codex-card-active" : ""}`}>
+      <div class="codex-card-head">
+        <div class="codex-card-id">
+          <div class="codex-account-identity">
+            <props.ui.Icon
+              name={props.account.providerID === "openai" ? props.icon : "providers"}
+              size="small"
+              class="codex-provider-icon"
+            />
+            <span class="codex-provider-name">{props.account.providerName || "OpenAI"}</span>
+            <span class="codex-email-separator">—</span>
+            <span class="codex-email" title={email()}>{email()}</span>
+          </div>
+          <div class="codex-badges">
+            <Show when={props.account.active}>
+              <span class="codex-badge codex-badge-active">
+                <props.ui.Icon name="circle-check" size="small" /> {translate(props.locale, "Em uso")}
+              </span>
+            </Show>
+            <Show when={props.best}>
+              <span
+                class="codex-badge codex-badge-best"
+                title={translate(props.locale, "Apenas informativo; a conta ativa não muda automaticamente.")}
+              >
+                {translate(props.locale, "Melhor disponibilidade")}
+              </span>
+            </Show>
+            <span class={`codex-badge codex-auth-${props.account.authStatus}`}>{auth()}</span>
+            <Show when={props.account.planType}>
+              <span class="codex-badge">{formatPlan(props.account.planType)}</span>
+            </Show>
+            <Show when={props.stale}>
+              <span class="codex-badge codex-badge-warning">{translate(props.locale, "Desatualizado")}</span>
+            </Show>
+            <Show when={availability().partial && !availability().exhausted}>
+              <span class="codex-badge codex-badge-warning">{translate(props.locale, "Dados parciais")}</span>
+            </Show>
+          </div>
+        </div>
+        <div class="codex-card-action">
+          <Show
+            when={props.account.providerID === "openai" && !props.account.active}
+            fallback={
+              <Show when={props.account.providerID === "openai" && props.account.active}>
+                <span class="codex-active-check" title={translate(props.locale, "Conta em uso")}>
+                  <props.ui.Icon name="circle-check" size="normal" />
+                </span>
+              </Show>
+            }
+          >
+            <props.ui.Button
+              size="small"
+              variant="neutral"
+              icon="key"
+              busy={switchingThis()}
+              disabled={Boolean(props.switching)}
+              onClick={() => props.activate(props.account)}
+            >
+              {translate(props.locale, "Usar")}
+            </props.ui.Button>
+          </Show>
+        </div>
+      </div>
+
+      <Show when={props.stale && props.account.fetchedAt}>
+        <div class="codex-status-line">{formatAccountTimestamp(props.account.fetchedAt, props.now, props.locale)}</div>
+      </Show>
+
+      <Show when={authRequired()}>
+        <div class="codex-callout">
+          <span>{authHelp()}</span>
+          <props.ui.Button
+            size="small"
+            variant="neutral"
+            icon="key"
+            onClick={props.openConnections}
+          >
+            {translate(props.locale, "Gerenciar contas")}
+          </props.ui.Button>
+        </div>
+      </Show>
+
+      <Show when={showError()}>
+        <div class="codex-callout">
+          <props.ui.Icon name="warning" size="small" class="codex-level-yellow" />
+          <span>{props.account.error ? translate(props.locale, props.account.error) : translate(props.locale, "Não foi possível consultar os limites desta conta.")}</span>
+        </div>
+      </Show>
+
+      <Show
+        when={hasWindows()}
+        fallback={
+          <Show when={!authRequired() && !showError()}>
+            <div class="codex-callout">
+              <span>{translate(props.locale, "Limites indisponíveis para esta conta.")}</span>
+            </div>
+          </Show>
+        }
+      >
+        <div class="codex-windows">
+          <For each={windows()}>
+            {(item, index) => (
+              <WindowCard
+                ui={props.ui}
+                locale={props.locale}
+                title={item.title}
+                icon={index() === 0 ? "clock" : "calendar"}
+                window={item.window}
+                now={props.now}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  )
+}
+
+function WindowCard(props: {
+  ui: Ui
+  locale: AppLocaleSource
+  title: string
+  icon: IconName
+  window: UsageWindow | undefined
+  now: number
+}) {
+  const percent = createMemo(() => knownPercent(props.window))
+  const level = createMemo(() => windowLevel(percent()))
+  const resetAt = createMemo(() => props.window?.resetAt)
+
+  const percentLabel = createMemo(() =>
+    (props.window?.text ? translate(props.locale, props.window.text) : undefined) ??
+      (percent() === undefined
+        ? translate(props.locale, "Indisponível")
+        : `${formatPercent(percent())}${translate(props.locale, " restante")}`),
+  )
+  const countdown = createMemo(() => formatCountdown(resetAt(), props.now))
+
+  return (
+    <div class={`codex-window ${percent() === undefined ? "codex-window-unknown" : ""}`}>
+      <div class="codex-window-head">
+        <span class="codex-window-title">
+          <props.ui.Icon name={props.icon} size="small" /> {props.title}
+        </span>
+        <span class={`codex-window-percent codex-level-${level()}`}>{percentLabel()}</span>
+      </div>
+      <div
+        class={`codex-bar ${percent() === undefined ? "codex-bar-unknown" : ""}`}
+        role="progressbar"
+        aria-label={props.title}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent() === undefined ? undefined : Math.round(percent()!)}
+        aria-valuetext={percentLabel()}
+      >
+        <div
+          class={`codex-bar-fill codex-fill-${level()}`}
+          style={{ width: `${percent() ?? 0}%` }}
+        />
+      </div>
+      <div class="codex-reset">
+        <span class="codex-reset-info">
+          <props.ui.Icon name="calendar" size="small" />
+          <span>{formatReset(resetAt(), props.now, props.locale)}</span>
+        </span>
+        <Show when={countdown()}>
+          <span class="codex-countdown">({countdown()})</span>
+        </Show>
+      </div>
+    </div>
+  )
+}
