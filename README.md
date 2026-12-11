@@ -16,7 +16,44 @@ OpenCode plugin adding useful tools and features for session management and prod
 
 The OpenCode GUI plugin API is experimental and may change between releases.
 
+## Install from GitHub
+
+The built GUI bundle, `dist/gui-experimental.cjs`, is included in this repository
+so OpenCode can load the plugin from Git without building it during installation.
+For a CLI-managed installation, run:
+
+```sh
+opencode plugin add github:sandroneves/opencode-toolkit#main
+```
+
+Update this installation with:
+
+```sh
+opencode plugin update opencode-toolkit
+```
+
+If Git-based installation fails during repository preparation, clone the
+repository into a global plugin directory and configure that clone explicitly.
+For example, in PowerShell:
+
+```powershell
+$pluginDir = "$env:USERPROFILE\.config\opencode\plugins\opencode-toolkit"
+git clone https://github.com/sandroneves/opencode-toolkit.git $pluginDir
+```
+
+Then add the clone's absolute path to the global `opencode.json(c)`, for example
+`file:///C:/Users/your-name/.config/opencode/plugins/opencode-toolkit` (replace
+`your-name` with the Windows profile folder). A local-path installation is not
+updated by `opencode plugin update`; update that clone with:
+
+```powershell
+git -C "$env:USERPROFILE\.config\opencode\plugins\opencode-toolkit" pull --ff-only origin main
+```
+
 ## Local development
+
+The local plugin path below is for developing from a source checkout. It is not
+needed when installing the plugin with `opencode plugin add` above.
 
 Install dependencies and build the GUI bundle:
 
@@ -27,7 +64,9 @@ npm test
 npm run typecheck
 ```
 
-Add the absolute path to this repository to the `plugins` array in your global `opencode.json`:
+Add the absolute path to this source checkout to the `plugins` array in your
+global `opencode.json`. Replace the example path with the repository's actual
+location; on Windows, forward slashes are valid:
 
 ```json
 {
@@ -51,17 +90,3 @@ current project. OpenCode moves the session at a safe delivery boundary; if it i
 boundary.
 
 The move changes the session's project directory; it does not move project files.
-
-## Install from GitHub
-
-Build the GUI bundle and commit `dist/gui-experimental.cjs` along with the source. The bundle is included in this repository
-so OpenCode can load the plugin from Git without running a build during installation.
-
-After pushing the repository, install it with the OpenCode CLI:
-
-```sh
-opencode plugin add github:OWNER/opencode-toolkit#main
-```
-
-Replace `OWNER` with the GitHub account or organization that owns the repository. The `main` branch target can receive
-updates; review changes before running `opencode plugin update opencode-toolkit`.

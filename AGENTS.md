@@ -8,11 +8,35 @@ Put the content of each section in its own fenced code block so it has a separat
 1. **O que foi feito** — concise outcome and relevant changed paths.
 2. **Testes e casos de teste** — tests or checks actually run, exact commands, outcomes, and exit status. Include important
    behavioral cases covered. If no tests apply or none were run, say so and explain briefly.
-3. **Título do commit** — a proposed commit title, not a claim that a commit was created.
-4. **Descrição do commit** — a concise proposed commit body, not a claim that a commit was created.
+3. **Título do commit** — follow the commit-state rules below.
+4. **Descrição do commit** — follow the commit-state rules below.
+
+### Copy-block line wrapping
+
+- Do not insert manual line breaks just to fit the width of a code block. Let
+  OpenCode wrap long lines automatically when **Settings → General → Timeline →
+  Wrap code blocks** is enabled.
+- Keep separate bullets or test commands on separate lines, but let prose wrap
+  naturally within each item.
+- Keep a Git commit title on one line, as required by the commit format.
+- Format a substantive commit description as a short paragraph or bullets;
+  do not hard-wrap the text to a fixed character count.
 
 Use a short, accurate placeholder such as `Não se aplica — nenhuma alteração de arquivo.` when a section does not apply.
 Do not omit a section merely because its value is not applicable.
+
+### Commit-state rules
+
+- If task changes are still uncommitted, label the title and description as **suggestions, not yet committed**. Keep the
+  copyable code blocks themselves to only the proposed title or body.
+- If the user says a commit is done, inspect Git and report the **actual** commit hash, title, and body. Do not offer the
+  same title/body as if the commit were still pending. Distinguish committed from pushed; never infer a push.
+- If the actual commit has no body, state that no description was recorded. Do not invent one or amend the commit unless
+  the user explicitly asks.
+- If there are no version-controlled changes or a commit is not relevant, mark both commit fields not applicable and
+  briefly explain why.
+- When discussing an existing commit, show its actual title/body. When proposing a new commit, label that state outside
+  the copyable block so the block stays ready to paste.
 
 ## Evidence and safety
 
