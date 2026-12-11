@@ -1,4 +1,5 @@
 const english = {
+  "menu.moreSessionActions": "More session actions",
   "menu.moveSession": "Move session to another project",
   "menu.loadingProjects": "Loading projects…",
   "menu.noProjects": "No other projects found.",
@@ -13,6 +14,7 @@ type MessageKey = keyof typeof english
 type Messages = Readonly<Record<MessageKey, string>>
 
 const portuguese = {
+  "menu.moreSessionActions": "Mais opções da sessão",
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.loadingProjects": "Carregando projetos…",
   "menu.noProjects": "Nenhum outro projeto encontrado.",
@@ -24,6 +26,7 @@ const portuguese = {
 } satisfies Messages
 
 const portuguesePortugal = {
+  "menu.moreSessionActions": "Mais opções da sessão",
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.loadingProjects": "A carregar projetos…",
   "menu.noProjects": "Não foram encontrados outros projetos.",
@@ -35,6 +38,7 @@ const portuguesePortugal = {
 } satisfies Messages
 
 const spanish = {
+  "menu.moreSessionActions": "Más acciones de la sesión",
   "menu.moveSession": "Mover la sesión a otro proyecto",
   "menu.loadingProjects": "Cargando proyectos…",
   "menu.noProjects": "No se encontraron otros proyectos.",
@@ -46,6 +50,7 @@ const spanish = {
 } satisfies Messages
 
 const italian = {
+  "menu.moreSessionActions": "Altre azioni della sessione",
   "menu.moveSession": "Sposta la sessione in un altro progetto",
   "menu.loadingProjects": "Caricamento dei progetti…",
   "menu.noProjects": "Nessun altro progetto trovato.",
@@ -57,6 +62,7 @@ const italian = {
 } satisfies Messages
 
 const french = {
+  "menu.moreSessionActions": "Autres actions de la session",
   "menu.moveSession": "Déplacer la session vers un autre projet",
   "menu.loadingProjects": "Chargement des projets…",
   "menu.noProjects": "Aucun autre projet trouvé.",
@@ -68,6 +74,7 @@ const french = {
 } satisfies Messages
 
 const german = {
+  "menu.moreSessionActions": "Weitere Sitzungsaktionen",
   "menu.moveSession": "Sitzung in ein anderes Projekt verschieben",
   "menu.loadingProjects": "Projekte werden geladen…",
   "menu.noProjects": "Keine weiteren Projekte gefunden.",
@@ -79,6 +86,7 @@ const german = {
 } satisfies Messages
 
 const chineseSimplified = {
+  "menu.moreSessionActions": "更多会话操作",
   "menu.moveSession": "将会话移动到另一个项目",
   "menu.loadingProjects": "正在加载项目…",
   "menu.noProjects": "未找到其他项目。",
@@ -90,6 +98,7 @@ const chineseSimplified = {
 } satisfies Messages
 
 const chineseTraditional = {
+  "menu.moreSessionActions": "更多工作階段操作",
   "menu.moveSession": "將工作階段移至另一個專案",
   "menu.loadingProjects": "正在載入專案…",
   "menu.noProjects": "找不到其他專案。",

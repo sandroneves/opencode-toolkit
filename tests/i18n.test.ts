@@ -6,6 +6,10 @@ describe("translate", () => {
     expect(translate("pt-PT", "status.moving")).toBe("A mover a sessão…")
   })
 
+  it("translates the session actions menu label", () => {
+    expect(translate("pt-BR", "menu.moreSessionActions")).toBe("Mais opções da sessão")
+  })
+
   it("resolves regional locales through their base language", () => {
     expect(translate("pt-AO", "menu.moveSession")).toBe("Mover sessão para outro projeto")
   })

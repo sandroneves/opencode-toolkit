@@ -44,7 +44,8 @@ npx vite build --watch
 ## Move a session
 
 With a session open, select **Move session to another project** from the current project's location menu, the session
-header button, or the command palette. The default `mod+shift+m` shortcut can be changed in **Settings > Shortcuts**.
+header's **More session actions** menu, or the command palette. The default `mod+shift+m` shortcut can be changed in
+**Settings > Shortcuts**.
 Choose a destination from the searchable project list; it lists projects known to the same OpenCode server and omits the
 current project. OpenCode moves the session at a safe delivery boundary; if it is running, the move may wait until that
 boundary.

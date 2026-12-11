@@ -83,10 +83,16 @@ export default Plugin.define({
       at: "session.header",
       render: (input) => (
         <Show when={input.active}>
-          <ctx.ui.IconButton
-            icon="folder"
-            label={t("menu.moveSession")}
-            onClick={() => void chooseProject(input.session)}
+          <ctx.ui.Menu
+            label={t("menu.moreSessionActions")}
+            items={[
+              {
+                label: t("menu.moveSession"),
+                icon: "folder",
+                keys: ctx.keybinds.keybind(`${ctx.id}.move-session`),
+                onSelect: () => void chooseProject(input.session),
+              },
+            ]}
           />
         </Show>
       ),
