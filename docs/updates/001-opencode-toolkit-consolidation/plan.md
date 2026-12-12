@@ -1,12 +1,23 @@
-# Implementation Plan: OpenCode Toolkit Plugin Consolidation
+# Update Plan — 001: OpenCode Toolkit Plugin Consolidation
 
-Source specs:
+## Update Status
 
-- `spec/SPEC-toolkit-runtime.md`
-- `spec/SPEC-provider-usage.md`
-- `spec/SPEC-scheduled-prompts.md`
-- `spec/SPEC-scheduled-data-migration.md`
-- `spec/capability-map.md`
+- **ID:** 001
+- **Status:** `in_progress`
+- **Situation:** The consolidation is still active; multiple execution
+  criteria and the final checkpoint remain open.
+- **Next action:** Resume with the first remaining unchecked acceptance item
+  in Task 4, then continue through the remaining execution checklist.
+- **Execution record:** [execution.md](execution.md)
+- **History:** [history.md](history.md)
+
+## Source Specs
+
+- [Toolkit runtime](../../../spec/SPEC-toolkit-runtime.md)
+- [Provider usage](../../../spec/SPEC-provider-usage.md)
+- [Scheduled prompts](../../../spec/SPEC-scheduled-prompts.md)
+- [Scheduled-data migration](../../../spec/SPEC-scheduled-data-migration.md)
+- [Capability map](../../../spec/capability-map.md)
 
 ## Overview
 
@@ -38,7 +49,7 @@ cutover are separately verified.
   create intermediate commits; leave the complete verified change set for
   the user to commit at the end.
 
-## Task List
+## Implementation Phases
 
 ### Phase 1: Shared Runtime
 

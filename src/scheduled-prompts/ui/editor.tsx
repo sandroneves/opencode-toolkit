@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js"
+import { For, Show, createMemo, createSignal } from "solid-js"
 import type { ScheduledTask, Schedule, Destination, BusyPolicy } from "../types"
 
 export interface ScheduledPromptSession {
@@ -19,6 +19,16 @@ export interface ScheduledPromptInput {
 
 export type TranslateText = (key: string, variables?: Record<string, string | number>) => string
 
+export function filterScheduledPromptSessions(
+  sessions: readonly ScheduledPromptSession[],
+  query: string,
+): ScheduledPromptSession[] {
+  const needle = query.trim().toLocaleLowerCase()
+  if (!needle) return [...sessions]
+  return sessions.filter((session) =>
+    [session.title, session.id, session.serverID].some((value) => value.toLocaleLowerCase().includes(needle)))
+}
+
 function localDateTimeInput(epoch?: number | string): string {
   const timestamp = Number(epoch)
   if (!timestamp || !Number.isFinite(timestamp)) return ""
@@ -30,6 +40,7 @@ function localDateTimeInput(epoch?: number | string): string {
 export function TaskEditor(props: {
   task?: ScheduledTask
   sessions: readonly ScheduledPromptSession[]
+  sessionsLoading?: boolean
   saving: boolean
   error?: string
   t: TranslateText
@@ -37,7 +48,9 @@ export function TaskEditor(props: {
   onSave: (input: ScheduledPromptInput) => void
 }) {
   const [scheduleType, setScheduleType] = createSignal<"once" | "interval">(props.task?.schedule.type ?? "interval")
+  const [sessionQuery, setSessionQuery] = createSignal("")
   const [validationError, setValidationError] = createSignal("")
+  const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
   const initialKey = props.task
     ? `${props.task.serverID}\u0000${props.task.targetSessionID}`
     : ""
@@ -99,12 +112,28 @@ export function TaskEditor(props: {
         </label>
         <label>
           <span>{props.t("form.chat")}</span>
+          <input
+            type="search"
+            aria-label={props.t("form.searchChats")}
+            placeholder={props.t("form.searchChats")}
+            value={sessionQuery()}
+            onInput={(event) => setSessionQuery(event.currentTarget.value)}
+          />
+          <Show when={props.sessionsLoading}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.loadingChats")}</span>
+          </Show>
+          <Show when={!props.sessionsLoading && props.sessions.length === 0}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noChats")}</span>
+          </Show>
+          <Show when={!props.sessionsLoading && props.sessions.length > 0 && filteredSessions().length === 0}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingChats")}</span>
+          </Show>
           <select name="session" required value={initialKey}>
             <option value="" disabled>{props.t("form.chooseChat")}</option>
-            <For each={[...new Set(props.sessions.map((session) => session.serverID))].sort()}>
+            <For each={[...new Set(filteredSessions().map((session) => session.serverID))].sort()}>
               {(serverID) => (
                 <optgroup label={props.t("session.server", { server: serverID })}>
-                  <For each={props.sessions.filter((session) => session.serverID === serverID)}>
+                  <For each={filteredSessions().filter((session) => session.serverID === serverID)}>
                     {(session) => (
                       <option value={`${session.serverID}\u0000${session.id}`}>
                         {session.title || session.id} · {session.id}

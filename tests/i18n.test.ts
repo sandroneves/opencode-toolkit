@@ -6,6 +6,7 @@ const canonicalScheduledPromptKeys = [
   "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
+  "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
   "form.prompt", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",

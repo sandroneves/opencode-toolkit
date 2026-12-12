@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
+
+describe("scheduled prompt session picker and settings layout", () => {
+  it("loads sessions from listed servers even without a mounted chat or existing task", () => {
+    expect(source("../src/scheduled-prompts/ui/register.tsx")).toMatch(/availableServerIDs=\{\(\) => ctx\.servers\.list\(\)\}/)
+    expect(source("../src/scheduled-prompts/ui/panel.tsx")).toMatch(/loadScheduledPromptSessions/)
+  })
+
+  it("keeps successful server results while marking partial failures", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    expect(panel).toMatch(/Promise\.allSettled/)
+    expect(panel).toMatch(/failed/)
+  })
+
+  it("offers a searchable session selector with explicit empty and no-match states", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    expect(editor).toMatch(/filterScheduledPromptSessions/)
+    expect(editor).toMatch(/form\.searchChats/)
+    expect(editor).toMatch(/form\.noChats/)
+    expect(editor).toMatch(/form\.noMatchingChats/)
+    expect(editor).toMatch(/serverID\}\\u0000\$\{session\.id/)
+  })
+
+  it("uses one settings heading and one create action", () => {
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    expect(register).toMatch(/SettingsLayout title=\{t\("panel\.title"\)\}/)
+    expect(panel.match(/props\.t\("panel\.create"\)/g)).toHaveLength(1)
+    expect(panel).toMatch(/!props\.hideHeader/)
+    expect(panel).not.toMatch(/scheduled-prompts-empty[\s\S]*?panel\.create/)
+  })
+
+  it("does not create a second nested scroll area for expanded prompt text", () => {
+    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const prompt = styles.match(/\.scheduled-prompts-prompt pre \{([^}]+)\}/)?.[1] ?? ""
+    expect(prompt).not.toMatch(/overflow\s*:\s*auto/)
+    expect(prompt).not.toMatch(/max-height/)
+  })
+})

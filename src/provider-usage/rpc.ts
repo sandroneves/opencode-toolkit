@@ -184,7 +184,7 @@ export const ProviderUsage = {
         type: "object",
         properties: {
           range: { type: "string", enum: ["today", "24h", "7d", "30d", "90d", "all"] },
-          sessionID: { type: "string", minLength: 1, maxLength: 256, pattern: "^[^\\u0000-\\u001F\\u007F]+$" },
+          sessionID: { type: "string", minLength: 1, maxLength: 256 },
         },
         required: ["range"],
         additionalProperties: false,

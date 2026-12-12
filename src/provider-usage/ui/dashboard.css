@@ -1,3 +1,7 @@
+.codex-panel-content.codex-panel-content-quota {
+  overflow: hidden;
+}
+
 .codex-usage {
   display: flex;
   flex-direction: column;
@@ -542,6 +546,14 @@
   50% {
     opacity: 0.9;
   }
+}
+
+[data-composer-pill-panel][aria-label^="Cotas por provedor"] {
+  width: min(874px, calc(100vw - 56px)) !important;
+  max-width: calc(100vw - 56px) !important;
+  max-height: min(820px, calc(100vh - 128px)) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
 }
 
 .codex-panel {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 import type { AnalyticsStats } from "../src/provider-usage/analytics"
+import { ProviderUsage } from "../src/provider-usage/rpc"
 import { createProviderUsageHandlers } from "../src/provider-usage/server"
 
 const stats: AnalyticsStats = {
@@ -23,6 +24,13 @@ function handlers(readAnalytics: (range: string, sessionID?: string) => Promise<
     readAnalytics: readAnalytics as never,
   })
 }
+
+test("analytics RPC schema avoids blocked JSON Schema patterns", () => {
+  const sessionID = ProviderUsage.methods.analytics.input.properties.sessionID
+
+  assert.ok(sessionID)
+  assert.equal("pattern" in sessionID, false)
+})
 
 test("analytics handler calls the injected reader with a valid range and optional session", async () => {
   const calls: unknown[][] = []

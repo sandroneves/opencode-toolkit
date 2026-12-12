@@ -1,4 +1,9 @@
-# OpenCode Toolkit Consolidation — Task List
+# Execution Checklist — 001: OpenCode Toolkit Plugin Consolidation
+
+This file is the execution record for [plan 001](plan.md). Preserve existing
+task IDs and checkbox states. Update acceptance and verification checkboxes
+only when evidence supports completion; record meaningful checkpoints and the
+next action in [history.md](history.md).
 
 ## Phase 1: Shared Runtime
 

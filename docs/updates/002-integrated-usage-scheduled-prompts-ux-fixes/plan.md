@@ -1,0 +1,117 @@
+# Update Plan — 002: Integrated Usage and Scheduled Prompts UX Fixes
+
+## Update status
+
+- **ID:** `002`
+- **Status:** `in_progress`
+- **Created:** `2026-12-11`
+- **Last updated:** `2026-12-11`
+- **Situation:** Local implementation, tests, typecheck, and build pass. The analytics RPC root cause is fixed in source, but the live host still serves its old loaded schema; live UI verification and Git diff review remain unavailable.
+- **Next action:** After explicit authorization, reload/restart the host with the local build and verify analytics/session-picker behavior; review the final diff when Git is available.
+- **Execution:** [execution.md](execution.md)
+- **History:** [history.md](history.md)
+- **Related specs or updates:** [Update 001](../001-opencode-toolkit-consolidation/plan.md); [Provider usage spec](../../../spec/SPEC-provider-usage.md); [Scheduled prompts spec](../../../spec/SPEC-scheduled-prompts.md)
+
+## 1. Request, proposal, and scope
+
+### Request and context
+
+The user reported that the quota modal opened from the composer pill does not match the dimensions of the prior standalone plugin and has two scrollbars; the “Uso detalhado” view reports that it could not load data; and the scheduled-prompts settings page duplicates its title/subtitle and prompt-creation action. The supplied screenshots show those settings and task-editor surfaces. The user also reports that the conversation/session dropdown has no options and asks for a text filter so large lists remain searchable.
+
+The user additionally asked that this session's work be tracked using the repository's update-planning model.
+
+### Objective
+
+Fix the reported provider-usage modal sizing/scrolling and analytics loading failure; simplify the scheduled-prompts settings layout; ensure the editor can discover sessions without a mounted current session and can filter large session lists.
+
+### Scope
+
+- Included:
+  - Diagnose and fix the integrated quota modal dimensions to match the prior plugin's established presentation, using the old implementation as a reference if available.
+  - Eliminate nested/double vertical scrolling in the quota modal while preserving access to all content.
+  - Identify and fix the concrete cause of the detailed-usage data load failure; preserve read-only local analytics and show actionable, non-sensitive errors.
+  - Remove redundant headings and create buttons from the scheduled-prompts settings page while preserving a suitable header/action in the standalone panel.
+  - Discover sessions from the available OpenCode servers even when the Settings page has no mounted current session; preserve each selected session's server identity.
+  - Add a keyboard-accessible text filter for loaded sessions, matching session title, ID, and server, plus explicit loading/error/empty/no-match states.
+  - Add focused regression coverage and update this execution record.
+- Excluded:
+  - Changing provider credentials, making authenticated provider requests, or changing user data.
+  - Reading prompt/transcript contents or mutating the OpenCode database.
+  - Installing or changing the user's live plugin, changing global OpenCode configuration, deactivating standalone plugins, or performing cutover.
+  - Unrelated visual redesign or behavior changes.
+
+## 2. Procedure, conditions, and authorization
+
+- **Required approvals:** None for local source/tests and this planning record; the user requested the fixes and asked to use the planning model.
+- **Operations explicitly covered by the request:** Inspect and modify this repository's source/tests and update records to resolve the listed issues.
+- **Operations requiring separate approval:** Live plugin installation/configuration, deployment/publication, provider network calls, session prompts, and any database writes or migration.
+- **Preconditions, environments, and rollback constraints:** Preserve unrelated working-tree changes. Keep analytics reads local and read-only. If local runtime diagnosis needs OpenCode DB inspection, limit it to non-sensitive metadata/schema and read-only behavior; do not print message/session payloads.
+
+The planned source changes do not include installation or cutover. Automated tests must use fixtures/mocks, not live provider or session behavior. Manual GUI verification should use a disposable local environment and must not send scheduled prompts.
+
+## 3. Analysis and decisions
+
+### Current state and affected contracts
+
+- `src/gui.tsx` contributes the provider-usage composer pill and renders `PanelTabs` inside the pill menu.
+- `src/provider-usage/ui/dashboard.css` set scrollable `.codex-panel-content` and `.codex-body`; the quota tab now suppresses the outer scroll container with a more-specific selector so `.codex-body` owns scrolling. The prior plugin dimensions are confirmed from its local source.
+- `src/provider-usage/ui/analytics-view.tsx` surfaces the thrown RPC error from `load`; `src/gui.tsx` calls `ctx.client.rpc(ProviderUsage).analytics(...)`.
+- The analytics RPC contract used a JSON Schema `pattern` on optional `sessionID`. The running OpenCode 2.5.0 RPC validator rejects schemas containing `pattern` unless pattern validation is explicitly enabled, before the handler runs; its error is reduced by the UI to the generic fallback. The handler already checks ID length/control characters, so the schema regex was redundant and has been removed.
+- `src/provider-usage/server.ts` validates analytics inputs and delegates to `readAnalyticsFromDatabase`.
+- `src/scheduled-prompts/ui/register.tsx` wraps the shared panel in `SettingsLayout`, whose `title` and `description` duplicate the panel's own header in `src/scheduled-prompts/ui/panel.tsx`.
+- `ScheduledPromptsPanel` renders a toolbar create button and a second create button in the empty state. The shared panel is used both in settings and a side panel, so changes should preserve that other surface.
+- Settings currently passes only `ctx.sessions.current()?.server.id` to the panel. The official installed GUI API exposes `ctx.servers.list()`; `ctx.sessions.current()` is documented as undefined on Home, draft, and before the interface mounts. With no active session and no saved tasks, `refreshSessions` therefore has no server ID and never invokes the sessions RPC. This is a source-confirmed failure path and a likely explanation for the screenshot; the exact screen state at capture is not independently known.
+- The task editor uses a native `<select>` with no text filter. Filtering returned rows locally can retain their `(serverID, sessionID)` identity and avoid extra server calls.
+- `package.json` defines `npm test`, `npm run typecheck`, and `npm run build`. Existing tests cover analytics reader/server behavior but there is no checked-in UI test file yet.
+- No repository `DESIGN.md` was found. The supplied screenshot and existing OpenCode theme tokens are the visual reference.
+
+### Alternatives and decisions
+
+| Decision | Alternatives considered | Rationale and consequences |
+|---|---|---|
+| Keep settings-only layout differences explicit while retaining the reusable panel surface. | Remove the panel header/create affordance everywhere; duplicate the entire panel. | Settings should use host chrome once, while the standalone side panel still needs its own context. Prefer a small explicit presentation option. |
+| Supply session enumeration from the host's listed servers, not only the mounted session. | Depend on `ctx.sessions.current()` or query only a server inferred from existing tasks. | Settings is available without a mounted session, and a new user may have no tasks; the installed GUI API exposes listed servers. Retain existing task server IDs for tasks bound to endpoints no longer listed. |
+| Filter the loaded options locally with a labeled text input. | Add server-side search/pagination or replace the select with a custom combobox. | The session API returns a server-scoped list and has no pagination in the available contract; a text input plus native select is a simpler accessible change for the current bounded UI, while preserving keyboard selection and form semantics. |
+| Fix the analytics root cause rather than suppressing the visible error. | Replace all failures with a generic empty state; silently fall back to zero data. | Fallback would hide local database/schema/runtime faults and misrepresent usage. Preserve read-only behavior and meaningful safe errors. |
+| Use prior standalone plugin source as the modal size baseline if available; otherwise document the best verifiable local reference before choosing dimensions. | Guess pixel values from the screenshot. | Avoid arbitrary dimensions and preserve known prior behavior where source evidence exists. |
+
+### Dependencies and risks
+
+| Risk or dependency | Impact | Mitigation, owner, or evidence needed |
+|---|---|---|
+| Host GUI may provide its own scroll container. | CSS can leave nested scrollbars or clip content. | Validate computed scroll ownership in the packaged GUI/runtime when available, plus source-level CSS checks. |
+| Analytics failure may depend on installed OpenCode runtime/database path or schema. | A unit-only fix may miss the environment-specific cause. | Trace RPC to reader, add regression coverage for the discovered failure, and distinguish source tests from manual runtime evidence. Do not inspect message payloads. |
+| Shared scheduled panel is used in multiple surfaces. | Removing repeated UI globally could regress the side panel. | Add a settings-specific presentation option and verify both usage contexts. |
+
+### Open questions
+
+- The live OpenCode host continues serving the previously loaded RPC schema and needs a host reload/restart before the local source change can be runtime-verified. No plugin installation or live configuration change is authorized by this update.
+
+## 4. Phases and acceptance criteria
+
+| Phase | Tasks in `execution.md` | Completion criteria / checkpoint |
+|---|---|---|
+| 1. Diagnosis and regression checks | Task 1 | Modal baseline and analytics root cause are supported by source/runtime evidence; focused tests reproduce relevant failures without using live credentials/data. |
+| 2. Provider usage fixes | Task 2 | Modal matches the established prior presentation as far as evidence allows, has one intended vertical scroll surface, and detailed usage loads under the supported runtime/path contract. |
+| 3. Scheduled-prompts UX and session discovery | Task 3 | Settings view has one title/subtitle and one create action; session choices load without a current session and are searchable; panel view retains suitable context and an accessible create flow. |
+| 4. Final verification | Task 4 | Focused tests, full `npm test`, typecheck, build, and final diff review pass; manual UI evidence and limitations are recorded. |
+
+## 5. Technical plan
+
+| Module, file, or contract | Planned change | Dependencies and compatibility notes |
+|---|---|---|
+| `src/provider-usage/ui/dashboard.css` | Restore prior composer-panel sizing (`width: min(874px, calc(100vw - 56px))`, `max-height: min(820px, calc(100vh - 128px))`) and assign one vertical scroll owner per active tab. | The previous source is available at the user-provided `opencode-provider-usage` workspace; retain the existing 656px inner panel and viewport safety margins unless a runtime constraint requires otherwise. |
+| `src/provider-usage/analytics-reader.ts` and/or RPC caller/contract | Fix only the diagnosed path/runtime/schema/contract incompatibility. | Keep database access read-only; do not hide genuine errors or expose sensitive data. |
+| `src/provider-usage/ui/analytics-view.tsx` | Adjust error handling only if needed to surface a useful safe failure and retry path. | Avoid replacing actual errors with fabricated empty usage. |
+| `src/scheduled-prompts/ui/register.tsx`, `src/scheduled-prompts/ui/panel.tsx`, `src/scheduled-prompts/ui/editor.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/i18n.ts` | Add settings-specific presentation behavior; discover sessions across listed servers without requiring a current session; add localized, accessible client-side session filtering and clear empty/error states. | Preserve server-scoped task identity, existing locale catalogs, and side-panel behavior. |
+| `src/scheduled-prompts/main.ts`, `src/scheduled-prompts/contract.ts` | Change only if the diagnosed enumeration flow requires RPC/endpoint adjustments. | Keep IPC validated and every task bound to its chosen server. |
+| `tests/` | Add or extend focused analytics, session-discovery, filter, and scheduled UI regression tests; add CSS/layout assertions where the current framework supports them. | Follow Vitest conventions; no provider API calls or real prompts. |
+| `docs/updates/002-integrated-usage-scheduled-prompts-ux-fixes/` | Track stable tasks, exact verification evidence, and chronological decisions. | Keep registry, plan, execution, and history synchronized. |
+
+## 6. Completion boundary
+
+- Required criteria: All user-reported defects above are addressed, with unrelated surfaces and data preserved.
+- Required verification: Focused regression tests; `npm test`; `npm run typecheck`; `npm run build`; inspect final diff; record manual UI verification if an authorized test runtime is available.
+- Documentation to update: This update's execution/history records; update feature docs only if the public behavior or documented runtime contract changes.
+- Rollback or cutover boundary: Local source changes only. Do not install, publish, deploy, migrate, or alter the live plugin configuration.
+- Conditions for `completed`: Every acceptance criterion has evidence and limitations are explicit. If exact old dimensions cannot be evidenced, record the agreed/proven substitute instead of claiming parity.

@@ -17,6 +17,7 @@ export const SCHEDULED_PROMPTS_UI_KEYS = [
   "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
+  "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
   "form.prompt", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
@@ -82,6 +83,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     <ScheduledPromptsPanel
       api={ipc}
       currentServerID={() => ctx.sessions.current()?.server.id}
+      availableServerIDs={() => ctx.servers.list()}
       locale={ctx.locale.locale()}
       t={t}
       confirm={(message) => typeof window !== "undefined" && window.confirm(message)}
@@ -110,7 +112,15 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     },
     render: () => (
       <ctx.ui.SettingsLayout title={t("panel.title")} description={t("settings.body")}>
-        {panel()}
+        <ScheduledPromptsPanel
+          api={ipc}
+          currentServerID={() => ctx.sessions.current()?.server.id}
+          availableServerIDs={() => ctx.servers.list()}
+          locale={ctx.locale.locale()}
+          t={t}
+          confirm={(message) => typeof window !== "undefined" && window.confirm(message)}
+          hideHeader
+        />
       </ctx.ui.SettingsLayout>
     ),
   })

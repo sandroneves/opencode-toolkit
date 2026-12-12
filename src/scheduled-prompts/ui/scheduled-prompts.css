@@ -83,6 +83,7 @@
 }
 
 .scheduled-prompts-toolbar {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
@@ -229,10 +230,8 @@
 }
 
 .scheduled-prompts-prompt pre {
-  max-height: 220px;
   margin: 8px 0 0;
   padding: 9px;
-  overflow: auto;
   border-radius: 6px;
   background: var(--v2-background-bg-layer-01);
   color: var(--v2-text-text-base);

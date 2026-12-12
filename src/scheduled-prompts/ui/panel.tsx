@@ -15,6 +15,20 @@ export interface ScheduledPromptsApi {
   ) => void) => unknown
 }
 
+export async function loadScheduledPromptSessions(
+  api: Pick<ScheduledPromptsApi, "sessions">,
+  serverIDs: readonly string[],
+): Promise<{ sessions: ScheduledPromptSession[]; failed: boolean }> {
+  const results = await Promise.allSettled([...new Set(serverIDs)].map(async (serverID) => {
+    const rows = await api.sessions({ serverID })
+    return rows.map((session) => ({ ...session, serverID }))
+  }))
+  return {
+    sessions: results.flatMap((result) => result.status === "fulfilled" ? result.value : []),
+    failed: results.some((result) => result.status === "rejected"),
+  }
+}
+
 function formatTime(epoch: number, locale: string): string {
   if (!Number.isFinite(epoch)) return "—"
   return new Intl.DateTimeFormat(locale || undefined, { dateStyle: "medium", timeStyle: "short" }).format(epoch)
@@ -35,13 +49,16 @@ const reasonKeys: Record<string, string> = {
 export function ScheduledPromptsPanel(props: {
   api: ScheduledPromptsApi
   currentServerID: () => string | undefined
+  availableServerIDs: () => readonly string[]
   locale: string
   t: TranslateText
   confirm: (message: string) => boolean
+  hideHeader?: boolean
 }) {
   const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
   const [sessions, setSessions] = createSignal<ScheduledPromptSession[]>([])
   const [loading, setLoading] = createSignal(false)
+  const [sessionsLoading, setSessionsLoading] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
   const [workingID, setWorkingID] = createSignal("")
   const [error, setError] = createSignal("")
@@ -57,14 +74,14 @@ export function ScheduledPromptsPanel(props: {
 
   const refreshSessions = async (items: readonly ScheduledTask[]) => {
     const serverIDs = [...new Set([
+      ...props.availableServerIDs(),
       props.currentServerID() ?? "",
       ...items.map((task) => task.serverID),
     ].filter(Boolean))]
-    const results = await Promise.all(serverIDs.map(async (serverID) => {
-      const rows = await props.api.sessions({ serverID })
-      return rows.map((session) => ({ ...session, serverID }))
-    }))
-    setSessions(results.flat())
+    const result = await loadScheduledPromptSessions(props.api, serverIDs)
+    setSessions(result.sessions)
+    if (result.failed) setError(props.t("error.sessions"))
+    return !result.failed
   }
 
   const refresh = async () => {
@@ -75,11 +92,8 @@ export function ScheduledPromptsPanel(props: {
       const result = await props.api.list()
       if (currentRefresh !== refreshID) return
       setTasks(result)
-      try {
-        await refreshSessions(result)
-      } catch {
-        if (currentRefresh === refreshID) setError(props.t("error.sessions"))
-      }
+      const sessionsLoaded = await refreshSessions(result)
+      if (!sessionsLoaded && currentRefresh === refreshID) setError(props.t("error.sessions"))
     } catch {
       if (currentRefresh === refreshID) setError(props.t("error.refresh"))
     } finally {
@@ -97,26 +111,30 @@ export function ScheduledPromptsPanel(props: {
     setEditing(undefined)
     setFormError("")
     setError("")
+    setEditorOpen(true)
+    setSessionsLoading(true)
     try {
       await refreshSessions(tasks())
     } catch {
       setError(props.t("error.sessions"))
-      return
+    } finally {
+      setSessionsLoading(false)
     }
-    setEditorOpen(true)
   }
 
   const openEdit = async (task: ScheduledTask) => {
     setEditing(task)
     setFormError("")
     setError("")
+    setEditorOpen(true)
+    setSessionsLoading(true)
     try {
       await refreshSessions(tasks())
     } catch {
       setError(props.t("error.sessions"))
-      return
+    } finally {
+      setSessionsLoading(false)
     }
-    setEditorOpen(true)
   }
 
   const save = async (input: ScheduledPromptInput) => {
@@ -203,6 +221,7 @@ export function ScheduledPromptsPanel(props: {
 
   return (
     <section class="scheduled-prompts-panel" aria-label={props.t("panel.aria")} aria-busy={loading()}>
+      <Show when={!props.hideHeader}>
       <header class="scheduled-prompts-header">
         <div>
           <h1>{props.t("panel.title")}</h1>
@@ -210,6 +229,7 @@ export function ScheduledPromptsPanel(props: {
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</button>
       </header>
+      </Show>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
       <div class="scheduled-prompts-toolbar">
         <span class="scheduled-prompts-count">{props.t("panel.count", { count: tasks().length })}</span>
@@ -221,6 +241,7 @@ export function ScheduledPromptsPanel(props: {
         <TaskEditor
           task={editing()}
           sessions={sessions()}
+          sessionsLoading={sessionsLoading()}
           saving={saving()}
           error={formError()}
           t={props.t}
@@ -235,7 +256,6 @@ export function ScheduledPromptsPanel(props: {
         <div class="scheduled-prompts-empty">
           <span class="scheduled-prompts-empty-mark" aria-hidden="true">◷</span>
           <p>{props.t("panel.empty")}</p>
-          <button type="button" onClick={() => void openCreate()}>{props.t("panel.create")}</button>
         </div>
       </Show>
       <ol class="scheduled-prompts-list">

@@ -57,6 +57,7 @@ export function PanelTabs(props: {
       </div>
       <div
         class="codex-panel-content"
+        classList={{ "codex-panel-content-quota": tab() === "quota" }}
         id={tab() === "quota" ? "codex-panel-quota" : "codex-panel-usage"}
         role="tabpanel"
         aria-labelledby={tab() === "quota" ? "codex-tab-quota" : "codex-tab-usage"}
