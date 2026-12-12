@@ -84,7 +84,7 @@ export function ScheduledPromptsPanel(props: {
     return !result.failed
   }
 
-  const refresh = async () => {
+  const refresh = async (loadSessions = true) => {
     const currentRefresh = ++refreshID
     setLoading(true)
     setError("")
@@ -92,8 +92,10 @@ export function ScheduledPromptsPanel(props: {
       const result = await props.api.list()
       if (currentRefresh !== refreshID) return
       setTasks(result)
-      const sessionsLoaded = await refreshSessions(result)
-      if (!sessionsLoaded && currentRefresh === refreshID) setError(props.t("error.sessions"))
+      if (loadSessions) {
+        const sessionsLoaded = await refreshSessions(result)
+        if (!sessionsLoaded && currentRefresh === refreshID) setError(props.t("error.sessions"))
+      }
     } catch {
       if (currentRefresh === refreshID) setError(props.t("error.refresh"))
     } finally {
@@ -149,7 +151,7 @@ export function ScheduledPromptsPanel(props: {
       if (task) await props.api.update({ ...input, id: task.id })
       else await props.api.add(input)
       setEditorOpen(false)
-      await refresh()
+      await refresh(false)
     } catch {
       setFormError(props.t("error.save"))
     } finally {

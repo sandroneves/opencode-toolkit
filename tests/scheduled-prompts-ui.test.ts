@@ -38,6 +38,11 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(panel).toMatch(/<Show when={!editorOpen\(\)}>[\s\S]*?props\.t\("panel\.create"\)[\s\S]*?<\/Show>/)
   })
 
+  it("does not reload chats after a successful save", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    expect(panel).toMatch(/const save = async[\s\S]*?setEditorOpen\(false\)\s*await refresh\(false\)/)
+  })
+
   it("does not create a second nested scroll area for expanded prompt text", () => {
     const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
     const prompt = styles.match(/\.scheduled-prompts-prompt pre \{([^}]+)\}/)?.[1] ?? ""

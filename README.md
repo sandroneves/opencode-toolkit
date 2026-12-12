@@ -52,6 +52,23 @@ updated by `opencode plugin update`; update that clone with:
 git -C "$env:USERPROFILE\.config\opencode\plugins\opencode-toolkit" pull --ff-only origin main
 ```
 
+If Git is unavailable or the local plugin folder has no `.git` metadata, use the
+GitHub source archive instead:
+
+1. Download and extract the latest `main` archive from
+   `https://github.com/sandroneves/opencode-toolkit/archive/refs/heads/main.zip`.
+2. Back up the configured plugin directory, then replace its contents with the
+   extracted `opencode-toolkit-main` directory at the same path.
+3. If `package-lock.json` changed, run `npm ci` in the plugin directory. The
+   repository includes the built GUI bundle, so a build is not needed for a
+   normal update.
+4. Run `/reload` in OpenCode (or restart the desktop app) to load the updated
+   plugin.
+
+Keep the backup until OpenCode loads the plugin successfully. The archive
+method updates a local-path installation; it does not change the global plugin
+configuration.
+
 ## Local development
 
 The local plugin path below is for developing from a source checkout. It is not
