@@ -34,7 +34,7 @@ do not add ad-hoc status values such as `blocked` or `testing`.
 | ID | Title | Status | Situation | Next action | Records |
 |---|---|---|---|---|---|
 | `001` | OpenCode Toolkit Plugin Consolidation | `in_progress` | Multiple execution criteria and the final checkpoint remain open. | Resume at the first remaining unchecked acceptance item in Task 4. | [Plan](001-opencode-toolkit-consolidation/plan.md) · [Execution](001-opencode-toolkit-consolidation/execution.md) · [History](001-opencode-toolkit-consolidation/history.md) |
-| `002` | Integrated Usage and Scheduled Prompts UX Fixes | `in_progress` | Local fixes and checks pass; the running host still serves the old analytics RPC schema, and Git diff review is unavailable. | After explicit authorization, reload/restart the host with the local build and verify the analytics UI; review the diff when Git is available. | [Plan](002-integrated-usage-scheduled-prompts-ux-fixes/plan.md) · [Execution](002-integrated-usage-scheduled-prompts-ux-fixes/execution.md) · [History](002-integrated-usage-scheduled-prompts-ux-fixes/history.md) |
+| `002` | Integrated Usage and Scheduled Prompts UX Fixes | `in_progress` | Screenshot follow-ups are implemented; all 112 tests, typecheck, and build pass. Host UI verification and Git diff review remain open. | After explicit authorization, load/restart the host with the local build and verify the UI; review the diff when Git is available. | [Plan](002-integrated-usage-scheduled-prompts-ux-fixes/plan.md) · [Execution](002-integrated-usage-scheduled-prompts-ux-fixes/execution.md) · [History](002-integrated-usage-scheduled-prompts-ux-fixes/history.md) |
 
 ## Creating or closing an update
 

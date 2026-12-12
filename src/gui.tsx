@@ -1,5 +1,5 @@
 import { Command, ComposerPill, Plugin, Slot, Style } from "@opencode/plugin/gui"
-import type { ComposerPill as ComposerPillContribution, ComposerPillMenuProps, ComposerPillProps, ComposerPillView, IconName, MountedSession } from "@opencode/plugin/gui"
+import type { ComposerPill as ComposerPillContribution, ComposerPillMenuProps, ComposerPillProps, ComposerPillView, MountedSession } from "@opencode/plugin/gui"
 import type { MainContext } from "@opencode/plugin/gui/main"
 import { For, Show, createSignal } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -20,7 +20,8 @@ import quotaIcon from "./provider-usage/quota.svg?raw"
 import { scheduledPromptsMain } from "./scheduled-prompts/main"
 import { registerScheduledPromptsUi } from "./scheduled-prompts/ui/register"
 
-type GuiContext = Parameters<Plugin.Setup>[0]
+const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
+type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons }>>[0]
 const PILL_WIDTH = 874
 const PILL_VIEWPORT_RATIO = 0.78
 const RESET_STORAGE_KEY = "codex-usage.reset-snapshot.v1"
@@ -168,7 +169,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
           if (!usage() && !usageError()) return undefined
           return {
             label: usageTranslate(ctx.locale.locale(), usage() ? "Nenhuma conta de provedor vinculada" : "Cotas indisponíveis"),
-            icon: "quota" as IconName,
+             icon: ctx.icons.quota,
             tone: "warning",
             title: usageTranslate(ctx.locale.locale(), "Cotas por provedor"),
           }
@@ -176,7 +177,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
         const availability = availabilityFor(active)
         return {
           label: quotaPillSummary(active, pillWidth(), ctx.locale.locale()),
-          icon: "quota" as IconName,
+           icon: ctx.icons.quota,
           tone: availability.tone === "danger" ? "danger" : availability.tone === "warning" ? "warning" : "success",
           title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${accountEmail(active) || active.label}${active.planType ? ` · ${formatPlan(active.planType)}` : ""}`,
         }
@@ -191,7 +192,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             <UsageAnalytics
               ui={ctx.ui}
               locale={ctx.locale.locale()}
-              icon={"quota" as IconName}
+               icon={ctx.icons.quota}
               refreshVersion={analyticsRefreshVersion}
               load={async (range: AnalyticsRange, sessionID?: string) =>
                 await ctx.client.rpc(ProviderUsage).analytics({
@@ -204,8 +205,8 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             <Dashboard
               ui={ctx.ui}
               locale={ctx.locale.locale()}
-              icon={"quota" as IconName}
-              providerIcon={"chatgpt" as IconName}
+               icon={ctx.icons.quota}
+               providerIcon={ctx.icons.chatgpt}
               data={usage}
               error={usageError}
               refreshing={refreshing}
@@ -487,7 +488,7 @@ export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain]
 
 export default Plugin.define({
   i18n: catalogs,
-  icons: { chatgpt: chatgptIcon, quota: quotaIcon },
+   icons: pluginIcons,
   setup: composeSetup(guiSetups),
   main: composeAsyncSetup(guiMainSetups),
 })

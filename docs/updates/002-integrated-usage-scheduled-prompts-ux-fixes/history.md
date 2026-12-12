@@ -39,3 +39,21 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Decisions / blockers:** No installation, host reload, global configuration change, or live plugin mutation was performed. The local `opencode api post /api/rpc/provider-usage.usage/analytics` probe still fails with the old schema validator error because it reaches the already-loaded host plugin. The source fix is covered by a schema test and build but must be loaded and manually verified in the host to close the update.
 - **Verification:** `npm test -- tests/provider-usage-analytics-rpc.test.ts tests/provider-usage-analytics.test.ts tests/provider-usage-layout.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 5 files / 29 tests. `npm test` — passed, 15 files / 107 tests. `npx tsc --noEmit` — passed, exit 0. `npm run build` — passed, exit 0. A pre-fix schema regression test failed as expected; after removal, focused RPC and analytics tests passed. `git status --short`, `git diff --stat`, `git diff --check` unavailable because `git` is not recognized. No manual GUI check performed.
 - **Next action:** Reload/restart the host with the newly built local plugin only after explicit authorization, then verify detailed usage and the session picker in the UI; perform Git diff review when Git is available.
+
+## 2026-12-12 — Fixed screenshot follow-up in the session editor
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Screenshot follow-up exposed a visible create action during editing and a save error despite the required fields appearing filled. Local fix, full suite, typecheck, and build now pass; analytics host reload and Git diff review remain open.
+- **Completed since prior entry:** Replaced NUL-delimited session option values with JSON tuple encode/decode for server/session IDs. Hid the toolbar's create action while the editor is open. Added a regression for each screenshot issue; both failed before the corresponding fix and passed afterward.
+- **Decisions / blockers:** Preserve the selected server/session pair without relying on a control-character delimiter that HTML form controls may sanitize. The active OpenCode host still serves the old analytics RPC schema; no reload/install was performed because authorization is still pending.
+- **Verification:** Focused screenshot regression tests passed: `npm test -- tests/scheduled-prompts-ui.test.ts tests/scheduled-prompt-session-key.test.ts` — 2 files / 8 tests. Final `npm test` — 16 files / 110 tests, exit 0. `npm run typecheck` — exit 0. `npm run build` — exit 0. No manual GUI verification; Git is not installed in the environment.
+- **Next action:** After explicit authorization, load/restart the host with the local build to verify analytics and session selection in the UI; review the final diff when Git is available.
+
+## 2026-12-12 — Corrected registered provider and quota icons
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** OpenAI account rows now receive the registered brand icon, while quota UI/title surfaces receive the quota-purpose chart icon. All local checks pass; visual runtime verification still requires loading the new bundle in the host.
+- **Completed since prior entry:** Replaced raw `"chatgpt"`/`"quota"` icon strings in `src/gui.tsx` with `ctx.icons.chatgpt` and `ctx.icons.quota`, and typed the composed GUI setup against its declared icon map. Added a regression test that failed with raw names and passes with registered tokens.
+- **Decisions / blockers:** Keep distinct icon semantics: OpenAI brand mark for the OpenAI account row; quota chart for the modal title and quota-related surfaces. Host loading/reload and Git diff review remain outstanding; neither was performed.
+- **Verification:** `npm test` — 17 files / 112 tests passed, exit 0. `npm run typecheck` — passed, exit 0. `npm run build` — passed, exit 0. No visual host verification.
+- **Next action:** After explicit authorization, load/restart the host with the local build and visually verify the OpenAI and quota-purpose icons, analytics, and session picker.

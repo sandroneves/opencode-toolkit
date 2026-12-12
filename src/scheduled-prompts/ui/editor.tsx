@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js"
 import type { ScheduledTask, Schedule, Destination, BusyPolicy } from "../types"
+import { decodeScheduledPromptSessionKey, encodeScheduledPromptSessionKey } from "./session-selection"
 
 export interface ScheduledPromptSession {
   id: string
@@ -52,7 +53,7 @@ export function TaskEditor(props: {
   const [validationError, setValidationError] = createSignal("")
   const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
   const initialKey = props.task
-    ? `${props.task.serverID}\u0000${props.task.targetSessionID}`
+    ? encodeScheduledPromptSessionKey(props.task.serverID, props.task.targetSessionID)
     : ""
 
   const submit = (event: SubmitEvent) => {
@@ -61,10 +62,7 @@ export function TaskEditor(props: {
     const form = event.currentTarget as HTMLFormElement
     if (!form.reportValidity()) return
     const data = new FormData(form)
-    const selected = String(data.get("session") ?? "")
-    const separator = selected.indexOf("\u0000")
-    const serverID = separator < 0 ? "" : selected.slice(0, separator)
-    const targetSessionID = separator < 0 ? "" : selected.slice(separator + 1)
+    const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(String(data.get("session") ?? ""))
     const type = String(data.get("scheduleType"))
     let schedule: Schedule
 
@@ -135,7 +133,7 @@ export function TaskEditor(props: {
                 <optgroup label={props.t("session.server", { server: serverID })}>
                   <For each={filteredSessions().filter((session) => session.serverID === serverID)}>
                     {(session) => (
-                      <option value={`${session.serverID}\u0000${session.id}`}>
+                      <option value={encodeScheduledPromptSessionKey(session.serverID, session.id)}>
                         {session.title || session.id} · {session.id}
                       </option>
                     )}

@@ -233,9 +233,11 @@ export function ScheduledPromptsPanel(props: {
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
       <div class="scheduled-prompts-toolbar">
         <span class="scheduled-prompts-count">{props.t("panel.count", { count: tasks().length })}</span>
-        <button type="button" class="scheduled-prompts-primary" onClick={() => void openCreate()} disabled={editorOpen()}>
-          {props.t("panel.create")}
-        </button>
+        <Show when={!editorOpen()}>
+          <button type="button" class="scheduled-prompts-primary" onClick={() => void openCreate()}>
+            {props.t("panel.create")}
+          </button>
+        </Show>
       </div>
       <Show when={editorOpen()}>
         <TaskEditor

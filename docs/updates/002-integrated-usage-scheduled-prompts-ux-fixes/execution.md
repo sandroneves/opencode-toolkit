@@ -41,7 +41,7 @@ automated checks from manual verification, installation, migration, and cutover.
 
 ### Task 2: Correct quota modal presentation and detailed usage loading
 
-**Description:** Implement the modal size/scroll correction using the verified baseline and repair the diagnosed analytics failure with regression coverage.
+**Description:** Implement the modal size/scroll correction using the verified baseline, repair the diagnosed analytics failure, and use the registered brand/purpose icons in the corresponding UI surfaces with regression coverage.
 
 **Dependencies:** Task 1.
 
@@ -51,6 +51,7 @@ automated checks from manual verification, installation, migration, and cutover.
 
 - [x] Quota modal width and height match the established prior plugin presentation as supported by evidence and adapt to viewport constraints.
 - [x] The modal has one intended vertical scroll owner; all modal content remains reachable by source-level layout rules.
+- [x] The OpenAI account row uses its registered brand mark; the modal title uses the registered quota-purpose icon.
 - [ ] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration.
 - [x] Read-only database behavior, privacy boundaries, and actionable safe error behavior remain intact.
 
@@ -66,12 +67,13 @@ automated checks from manual verification, installation, migration, and cutover.
 - `tests/provider-usage-analytics-rpc.test.ts`: schema regression fails before the contract edit and passes after; handler validation coverage remains passing.
 - `src/provider-usage/server.ts` continues to reject invalid session IDs (including control characters) before delegating to the read-only analytics reader.
 - Runtime limitation: a live `opencode api post /api/rpc/provider-usage.usage/analytics` probe with valid JSON still returns the validator error because the host serves its already-loaded pre-fix schema. The local source/build is not installed or loaded into that host.
+- The screenshot showed a plus-like fallback beside “OpenAI”; the declared custom icons were being passed by raw name. `src/gui.tsx` now passes `ctx.icons.chatgpt` and `ctx.icons.quota`; focused icon wiring tests failed before the change and pass after it.
 
 ## Phase 3: Scheduled-prompts UX and session discovery
 
 ### Task 3: Fix scheduled-prompts layout and session selection
 
-**Description:** Make the SettingsLayout the single settings-page heading/subheading, retain one prompt-creation action, discover sessions without depending on a mounted current session, and add a keyboard-accessible local filter for large session lists.
+**Description:** Make the SettingsLayout the single settings-page heading/subheading, retain one prompt-creation action outside the editor, discover sessions without depending on a mounted current session, and add a keyboard-accessible local filter for large session lists with reliable server/session selection values.
 
 **Dependencies:** Task 1.
 
@@ -84,17 +86,21 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] The side panel retains an appropriate heading and accessible create flow.
 - [x] Creating from Settings loads sessions from available server endpoints even when there is no mounted current session and no existing task.
 - [x] The session filter matches title, session ID, and server identity; selection preserves the correct `serverID` and `sessionID`.
+- [x] Session option values round-trip server and session IDs without a control-character delimiter.
+- [x] The create action is hidden while the editor is open.
 - [x] Loading, server failure, no sessions, and no search matches are distinguishable.
 - [x] Layout remains usable at narrow widths, with no accidental nested vertical scrolling (toolbar wraps; expanded prompt text no longer has nested scrolling).
 
 **Verification:**
 
-- [x] Focused source-level tests assert settings/side-panel presentation, no-current-session discovery wiring, server/session composite values, filter/no-match wiring, and responsive-scroll CSS conditions.
+- [x] Focused tests assert settings/side-panel presentation, no-current-session discovery wiring, server/session key round-tripping, filter/no-match wiring, create-action visibility, and responsive-scroll CSS conditions.
 - [ ] Manually inspect settings at normal and narrow widths if an authorized runtime is available.
 
 **Results / evidence:**
 
 - `tests/scheduled-prompts-ui.test.ts` and `tests/i18n.test.ts` pass as part of the focused run (17 tests across both files; these assert source-level conditions rather than rendering the Solid UI in a browser).
+- Screenshot follow-up: the create CTA remained visible while editing, and saving reported missing required values despite populated fields. Added tests that failed before changes: one for hiding the CTA during editing and one for session-key round-tripping without a control-character delimiter. They pass after wrapping the CTA in the editor-closed condition and using JSON tuple encode/decode for selected server/session IDs.
+- Icon follow-up: regression tests failed when custom icons were passed as raw strings, then passed after using the registered icon tokens; `npm run typecheck` also passes with the setup typed from the declared icon map.
 - `npx tsc --noEmit` — passed, exit 0; `npm run build` — passed.
 - UI was not manually inspected in the host; automated UI checks assert source-level regression conditions.
 
@@ -123,8 +129,10 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Results / evidence:**
 
-- `npm test` — passed, 15 files / 107 tests, exit 0.
-- `npx tsc --noEmit` — passed, exit 0.
+- `npm test` — passed after screenshot follow-up, 16 files / 110 tests, exit 0.
+- The icon wiring regression failed before the `ctx.icons` change and passed afterward (2 tests).
+- Final `npm test` after the icon fix — passed, 17 files / 112 tests, exit 0.
+- `npm run typecheck` — passed, exit 0.
 - `npm run build` — passed, exit 0.
 - `git status --short`, `git diff --stat`, and `git diff --check` — unavailable; PowerShell reports `git` is not recognized.
 - No manual GUI inspection, plugin installation, host restart/reload, or live configuration change was performed.

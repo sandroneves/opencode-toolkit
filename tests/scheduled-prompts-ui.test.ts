@@ -21,7 +21,7 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(editor).toMatch(/form\.searchChats/)
     expect(editor).toMatch(/form\.noChats/)
     expect(editor).toMatch(/form\.noMatchingChats/)
-    expect(editor).toMatch(/serverID\}\\u0000\$\{session\.id/)
+    expect(editor).toMatch(/encodeScheduledPromptSessionKey\(session\.serverID,\s*session\.id\)/)
   })
 
   it("uses one settings heading and one create action", () => {
@@ -31,6 +31,11 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(panel.match(/props\.t\("panel\.create"\)/g)).toHaveLength(1)
     expect(panel).toMatch(/!props\.hideHeader/)
     expect(panel).not.toMatch(/scheduled-prompts-empty[\s\S]*?panel\.create/)
+  })
+
+  it("hides the create action while its editor is open", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    expect(panel).toMatch(/<Show when={!editorOpen\(\)}>[\s\S]*?props\.t\("panel\.create"\)[\s\S]*?<\/Show>/)
   })
 
   it("does not create a second nested scroll area for expanded prompt text", () => {

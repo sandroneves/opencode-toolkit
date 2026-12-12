@@ -5,9 +5,9 @@
 - **ID:** `002`
 - **Status:** `in_progress`
 - **Created:** `2026-12-11`
-- **Last updated:** `2026-12-11`
-- **Situation:** Local implementation, tests, typecheck, and build pass. The analytics RPC root cause is fixed in source, but the live host still serves its old loaded schema; live UI verification and Git diff review remain unavailable.
-- **Next action:** After explicit authorization, reload/restart the host with the local build and verify analytics/session-picker behavior; review the final diff when Git is available.
+- **Last updated:** `2026-12-12`
+- **Situation:** Local implementation, tests (17 files/112 tests), typecheck, and build pass. Screenshot follow-ups exposed a session-selection submission failure, a redundant create action while editing, and unqualified custom icon names rendering incorrectly; source fixes are in place. The analytics RPC root cause is fixed in source, but the live host still serves its old loaded schema; live UI verification and Git diff review remain unavailable.
+- **Next action:** After explicit authorization, load/restart the host with the local build and verify analytics/session-picker behavior; review the final diff when Git is available.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Update 001](../001-opencode-toolkit-consolidation/plan.md); [Provider usage spec](../../../spec/SPEC-provider-usage.md); [Scheduled prompts spec](../../../spec/SPEC-scheduled-prompts.md)
@@ -32,7 +32,8 @@ Fix the reported provider-usage modal sizing/scrolling and analytics loading fai
   - Identify and fix the concrete cause of the detailed-usage data load failure; preserve read-only local analytics and show actionable, non-sensitive errors.
   - Remove redundant headings and create buttons from the scheduled-prompts settings page while preserving a suitable header/action in the standalone panel.
   - Discover sessions from the available OpenCode servers even when the Settings page has no mounted current session; preserve each selected session's server identity.
-  - Add a keyboard-accessible text filter for loaded sessions, matching session title, ID, and server, plus explicit loading/error/empty/no-match states.
+- Add a keyboard-accessible text filter for loaded sessions, matching session title, ID, and server, plus explicit loading/error/empty/no-match states.
+- Keep composite server/session option values free of control-character delimiters so selected sessions submit reliably.
   - Add focused regression coverage and update this execution record.
 - Excluded:
   - Changing provider credentials, making authenticated provider requests, or changing user data.
@@ -62,6 +63,8 @@ The planned source changes do not include installation or cutover. Automated tes
 - `ScheduledPromptsPanel` renders a toolbar create button and a second create button in the empty state. The shared panel is used both in settings and a side panel, so changes should preserve that other surface.
 - Settings currently passes only `ctx.sessions.current()?.server.id` to the panel. The official installed GUI API exposes `ctx.servers.list()`; `ctx.sessions.current()` is documented as undefined on Home, draft, and before the interface mounts. With no active session and no saved tasks, `refreshSessions` therefore has no server ID and never invokes the sessions RPC. This is a source-confirmed failure path and a likely explanation for the screenshot; the exact screen state at capture is not independently known.
 - The task editor uses a native `<select>` with no text filter. Filtering returned rows locally can retain their `(serverID, sessionID)` identity and avoid extra server calls.
+- The screenshot follow-up showed all visible required fields populated alongside the generic save validation error. The option value encoded `(serverID, sessionID)` with a NUL delimiter; switched to a JSON tuple key and added a pure round-trip regression test. The screenshot also showed the create action remaining visible (disabled) while the editor was open; it is now hidden until the editor closes.
+- The custom `chatgpt` and `quota` SVGs were registered in `Plugin.define`, but UI calls passed their raw string names instead of the context-provided registered icon tokens. The GUI API exposes declared icons through `ctx.icons`; wiring those tokens lets the OpenAI row show its brand mark and the modal title show the quota-purpose icon.
 - `package.json` defines `npm test`, `npm run typecheck`, and `npm run build`. Existing tests cover analytics reader/server behavior but there is no checked-in UI test file yet.
 - No repository `DESIGN.md` was found. The supplied screenshot and existing OpenCode theme tokens are the visual reference.
 
@@ -71,7 +74,7 @@ The planned source changes do not include installation or cutover. Automated tes
 |---|---|---|
 | Keep settings-only layout differences explicit while retaining the reusable panel surface. | Remove the panel header/create affordance everywhere; duplicate the entire panel. | Settings should use host chrome once, while the standalone side panel still needs its own context. Prefer a small explicit presentation option. |
 | Supply session enumeration from the host's listed servers, not only the mounted session. | Depend on `ctx.sessions.current()` or query only a server inferred from existing tasks. | Settings is available without a mounted session, and a new user may have no tasks; the installed GUI API exposes listed servers. Retain existing task server IDs for tasks bound to endpoints no longer listed. |
-| Filter the loaded options locally with a labeled text input. | Add server-side search/pagination or replace the select with a custom combobox. | The session API returns a server-scoped list and has no pagination in the available contract; a text input plus native select is a simpler accessible change for the current bounded UI, while preserving keyboard selection and form semantics. |
+| Filter the loaded options locally with a labeled text input and encode selected server/session IDs as a JSON tuple. | Add server-side search/pagination or replace the select with a custom combobox; join IDs with a delimiter. | The session API returns a server-scoped list and has no pagination in the available contract; a text input plus native select preserves keyboard selection. JSON encoding avoids control-character delimiters being sanitized by HTML form controls and supports IDs containing punctuation. |
 | Fix the analytics root cause rather than suppressing the visible error. | Replace all failures with a generic empty state; silently fall back to zero data. | Fallback would hide local database/schema/runtime faults and misrepresent usage. Preserve read-only behavior and meaningful safe errors. |
 | Use prior standalone plugin source as the modal size baseline if available; otherwise document the best verifiable local reference before choosing dimensions. | Guess pixel values from the screenshot. | Avoid arbitrary dimensions and preserve known prior behavior where source evidence exists. |
 
@@ -103,6 +106,7 @@ The planned source changes do not include installation or cutover. Automated tes
 | `src/provider-usage/ui/dashboard.css` | Restore prior composer-panel sizing (`width: min(874px, calc(100vw - 56px))`, `max-height: min(820px, calc(100vh - 128px))`) and assign one vertical scroll owner per active tab. | The previous source is available at the user-provided `opencode-provider-usage` workspace; retain the existing 656px inner panel and viewport safety margins unless a runtime constraint requires otherwise. |
 | `src/provider-usage/analytics-reader.ts` and/or RPC caller/contract | Fix only the diagnosed path/runtime/schema/contract incompatibility. | Keep database access read-only; do not hide genuine errors or expose sensitive data. |
 | `src/provider-usage/ui/analytics-view.tsx` | Adjust error handling only if needed to surface a useful safe failure and retry path. | Avoid replacing actual errors with fabricated empty usage. |
+| `src/gui.tsx` | Pass registered `ctx.icons.chatgpt`/`ctx.icons.quota` tokens to the account row, composer pill, analytics view, and quota modal title. | Type the composed GUI setup against the declared icon map; retain the OpenAI mark and distinct quota-purpose chart icon. |
 | `src/scheduled-prompts/ui/register.tsx`, `src/scheduled-prompts/ui/panel.tsx`, `src/scheduled-prompts/ui/editor.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/i18n.ts` | Add settings-specific presentation behavior; discover sessions across listed servers without requiring a current session; add localized, accessible client-side session filtering and clear empty/error states. | Preserve server-scoped task identity, existing locale catalogs, and side-panel behavior. |
 | `src/scheduled-prompts/main.ts`, `src/scheduled-prompts/contract.ts` | Change only if the diagnosed enumeration flow requires RPC/endpoint adjustments. | Keep IPC validated and every task bound to its chosen server. |
 | `tests/` | Add or extend focused analytics, session-discovery, filter, and scheduled UI regression tests; add CSS/layout assertions where the current framework supports them. | Follow Vitest conventions; no provider API calls or real prompts. |
