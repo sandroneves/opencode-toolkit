@@ -48,3 +48,10 @@
 - **Verification:** Focused scheduled-prompt/UI tests passed (64); full suite passed (148 across 17 files); typecheck, GUI build, and `git diff --check` passed. Exact commands and exit statuses are recorded in `execution.md`. The independent reviewer's pagination finding was addressed and its follow-up found no remaining concrete issue.
 - **Evidence boundary:** Regression tests use synthetic data and mocks. No live prompt was dispatched, real scheduled data written, plugin installed/reloaded, or GitHub publication performed. The last checked GitHub/active revision was `82decf1`; these fixes remain local and uncommitted. Desktop create/edit verification remains user-reported from the earlier check and was not repeated against this local build.
 - **Next action:** Complete unchecked task `003-09` only after separate authorization for publication/installation and the required Desktop verification.
+
+## 2026-12-13 — User reports final step done; install check disagrees
+
+- **User report:** The user replied “feito” after being asked to publish/install the corrected revision and perform the Desktop save/edit check.
+- **Verification:** Read-only Git check showed `HEAD` and GitHub `main` at `50d25874f191365e417d7ef1ad41cee949233862` (`fix: harden scheduled prompt persistence and idle checks`) with a clean working tree. Desktop `plugin list` still showed `opencode-toolkit 82decf1`; `plugin check 'github:sandroneves/opencode-toolkit#main'` reported `82decf1 (update available)`. `opencode plugin update --help` confirmed the command syntax; no update or plugin configuration change was performed.
+- **Status / blocker:** `003-09` remains unchecked because the active Desktop installation is not on the published revision. The user's manual save/edit result was not supplied with a SHA and is not independently verifiable against `50d2587`.
+- **Next action:** Update the installed plugin to `50d2587`, verify it is current, and repeat the synthetic save/edit check without dispatching a prompt or writing real scheduled data.
