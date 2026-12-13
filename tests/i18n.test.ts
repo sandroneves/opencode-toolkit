@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { catalogs, providerUsageKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
+import { catalogs, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
 
 const canonicalScheduledPromptKeys = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
@@ -38,6 +38,26 @@ const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromp
   "toast.failed": ["title"],
   "toast.completed": ["title"],
   "toast.queued": ["title"],
+}
+
+const canonicalReusablePromptKeys = [
+  "pill.label", "pill.empty", "pill.loading", "pill.failed",
+  "command.title", "command.description",
+  "toast.noSession", "toast.navigationChanged", "toast.unavailable",
+  "panel.title", "panel.description", "panel.create", "panel.empty", "panel.loading",
+  "panel.failure", "panel.retry", "panel.search", "panel.tagFilter", "panel.allTags",
+  "panel.noMatches", "panel.count", "panel.use", "panel.edit", "panel.delete", "panel.issues",
+  "form.new", "form.edit", "form.title", "form.tags", "form.tagHint", "form.body",
+  "form.variables", "form.saving", "form.save", "form.cancel", "error.saveFailed",
+  "error.deleteFailed", "error.loadFailed", "error.invalidFile", "error.unreadableFile", "error.unsafeFile",
+  "confirm.delete", "picker.title", "picker.description", "picker.search", "picker.tagFilter",
+  "picker.allTags", "picker.empty", "picker.noMatches", "picker.loadFailed",
+  "variables.title", "variables.description", "variables.required", "variables.insert",
+  "variables.cancel", "variables.invalid",
+] as const
+const reusablePromptPlaceholders: Partial<Record<typeof canonicalReusablePromptKeys[number], readonly string[]>> = {
+  "panel.count": ["count"],
+  "confirm.delete": ["title"],
 }
 
 describe("translate", () => {
@@ -141,5 +161,27 @@ describe("translate", () => {
     expect(translateText("en", "schedule.interval", { minutes: 15 })).toBe("Every 15 minutes")
     expect(translateText("pt-BR", "toast.completed", { title: "Review" })).toBe("Agendamento concluído: Review")
     expect(translateText("fr", "panel.count", { count: 2 })).toBe("2 tâches planifiées")
+  })
+
+  it("includes every reusable-prompt UI key in every distinct catalog", () => {
+    const namespacedKeys = canonicalReusablePromptKeys.map((key) => `reusable.${key}`)
+    expect(reusablePromptKeys).toEqual(namespacedKeys)
+    const distinctCatalogs = [...new Set(Object.values(catalogs))]
+    for (const catalog of distinctCatalogs) {
+      for (const key of namespacedKeys) {
+        expect(Object.hasOwn(catalog, key), key).toBe(true)
+        expect(catalog[key as keyof typeof catalog], key).toEqual(expect.any(String))
+        expect(catalog[key as keyof typeof catalog], key).not.toBe("")
+        const baseKey = key.slice("reusable.".length) as typeof canonicalReusablePromptKeys[number]
+        const placeholders = (reusablePromptPlaceholders[baseKey] ?? []).map((name) => `{${name}}`).sort()
+        expect((String(catalog[key as keyof typeof catalog]).match(/\{[^{}]+\}/g) ?? []).sort(), key).toEqual(placeholders)
+      }
+    }
+  })
+
+  it("translates saved-prompt entry points in English and Brazilian Portuguese", () => {
+    expect(translate("en", "reusable.pill.label")).toBe("Saved prompts")
+    expect(translate("pt-BR", "reusable.pill.label")).toBe("Prompts salvos")
+    expect(translateText("pt-BR", "reusable.confirm.delete", { title: "Revisão" })).toBe("Excluir “Revisão”?")
   })
 })

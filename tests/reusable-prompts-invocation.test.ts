@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest"
+import { capturePromptOrigin, insertPromptAtOrigin, missingPromptVariables, promptOriginMatches } from "../src/reusable-prompts/invocation"
+
+describe("reusable prompt invocation routing", () => {
+  const session = (key: string, visit: object) => ({ key, visit })
+  const composer = (quotable = true) => ({
+    quotable: vi.fn(() => quotable),
+    insert: vi.fn(),
+    focus: vi.fn(),
+    send: vi.fn(),
+  })
+
+  it("inserts and focuses only when the same routing visit is still current", () => {
+    const visit = {}
+    const origin = capturePromptOrigin(session("session-a", visit))
+    const currentComposer = composer()
+
+    expect(insertPromptAtOrigin(origin, session("session-a", visit), currentComposer, "Draft text")).toBe(true)
+    expect(currentComposer.insert).toHaveBeenCalledExactlyOnceWith("Draft text")
+    expect(currentComposer.focus).toHaveBeenCalledOnce()
+    expect(currentComposer.send).not.toHaveBeenCalled()
+  })
+
+  it("cancels when routing changes to another session", () => {
+    const origin = capturePromptOrigin(session("session-a", {}))
+    const currentComposer = composer()
+
+    expect(insertPromptAtOrigin(origin, session("session-b", {}), currentComposer, "Draft text")).toBe(false)
+    expect(currentComposer.insert).not.toHaveBeenCalled()
+  })
+
+  it("cancels A-to-B-to-A when the return is a new visit", () => {
+    const origin = capturePromptOrigin(session("session-a", {}))
+    const currentComposer = composer()
+
+    expect(insertPromptAtOrigin(origin, session("session-a", {}), currentComposer, "Draft text")).toBe(false)
+    expect(currentComposer.insert).not.toHaveBeenCalled()
+  })
+
+  it("matches both the session identity and the exact routing visit", () => {
+    const visit = {}
+    const origin = capturePromptOrigin(session("session-a", visit))
+
+    expect(promptOriginMatches(origin, session("session-a", visit))).toBe(true)
+    expect(promptOriginMatches(origin, session("session-b", visit))).toBe(false)
+    expect(promptOriginMatches(origin, session("session-a", {}))).toBe(false)
+    expect(promptOriginMatches(origin, undefined)).toBe(false)
+  })
+
+  it("requires nonblank values for every unique template field", () => {
+    expect(missingPromptVariables(["name", "details"], { name: "Ada", details: "line one\nline two" })).toEqual([])
+    expect(missingPromptVariables(["name", "details"], { name: " \n ", details: "" })).toEqual(["name", "details"])
+  })
+
+  it("does not insert without a current normal composer", () => {
+    const visit = {}
+    const origin = capturePromptOrigin(session("session-a", visit))
+    const shellComposer = composer(false)
+
+    expect(insertPromptAtOrigin(origin, session("session-a", visit), shellComposer, "Draft text")).toBe(false)
+    expect(shellComposer.insert).not.toHaveBeenCalled()
+    expect(shellComposer.send).not.toHaveBeenCalled()
+  })
+
+  it("cancels when no session or origin exists", () => {
+    const currentComposer = composer()
+
+    expect(capturePromptOrigin(undefined)).toBeUndefined()
+    expect(insertPromptAtOrigin(undefined, undefined, currentComposer, "Draft text")).toBe(false)
+    expect(currentComposer.insert).not.toHaveBeenCalled()
+    expect(insertPromptAtOrigin(capturePromptOrigin(session("session-a", {})), session("session-a", {}), undefined, "Draft text")).toBe(false)
+  })
+})

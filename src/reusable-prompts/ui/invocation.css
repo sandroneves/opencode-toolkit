@@ -1,0 +1,271 @@
+.reusable-prompt-picker,
+.reusable-prompt-compact-picker,
+.reusable-prompt-variable-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  color: var(--v2-text-text-base);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.reusable-prompt-picker {
+  width: min(440px, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: min(560px, 68vh);
+  overflow: auto;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+
+.reusable-prompt-compact-picker {
+  width: min(280px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: min(360px, 60vh);
+  overflow: auto;
+  box-sizing: border-box;
+  gap: 8px;
+  overscroll-behavior: contain;
+}
+
+.reusable-prompt-picker-header h2,
+.reusable-prompt-compact-picker-header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reusable-prompt-picker-header p,
+.reusable-prompt-picker-status,
+.reusable-prompt-picker-error p {
+  margin: 3px 0 0;
+  color: var(--v2-text-text-muted);
+}
+
+.reusable-prompt-picker-filters,
+.reusable-prompt-variable-form form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.reusable-prompt-picker-filters label,
+.reusable-prompt-variable-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reusable-prompt-picker input,
+.reusable-prompt-picker select,
+.reusable-prompt-variable-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 8px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+  font: inherit;
+  font-weight: 400;
+}
+
+.reusable-prompt-picker input:focus-visible,
+.reusable-prompt-picker select:focus-visible,
+.reusable-prompt-variable-form textarea:focus-visible,
+.reusable-prompt-picker button:focus-visible,
+.reusable-prompt-compact-picker button:focus-visible,
+.reusable-prompt-variable-form button:focus-visible,
+.reusable-prompt-variable-summary:focus,
+.reusable-prompt-variable-summary a:focus-visible {
+  outline: 2px solid var(--v2-text-text-accent);
+  outline-offset: 2px;
+}
+
+.reusable-prompt-picker-list {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reusable-prompt-picker-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  box-sizing: border-box;
+  text-align: left;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  cursor: pointer;
+}
+
+.reusable-prompt-picker-option:hover:not(:disabled) {
+  border-color: var(--v2-border-border-strong);
+  background: var(--v2-background-bg-layer-03);
+}
+
+.reusable-prompt-picker-option:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.reusable-prompt-picker-option-title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.reusable-prompt-picker-option-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.reusable-prompt-picker-option-tags span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 1px 6px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 999px;
+  color: var(--v2-text-text-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.reusable-prompt-picker-error {
+  color: var(--v2-state-fg-danger);
+}
+
+.reusable-prompt-picker-error button,
+.reusable-prompt-variable-form button {
+  min-height: 30px;
+  padding: 5px 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font: inherit;
+  cursor: pointer;
+}
+
+.reusable-prompt-picker-error button:hover:not(:disabled),
+.reusable-prompt-variable-form button:hover:not(:disabled) {
+  border-color: var(--v2-border-border-strong);
+  background: var(--v2-background-bg-layer-03);
+}
+
+.reusable-prompt-picker-error button:disabled,
+.reusable-prompt-variable-form button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.reusable-prompt-variable-form textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: inherit;
+}
+
+.reusable-prompt-variable-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.reusable-prompt-variable-field label > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.reusable-prompt-variable-form code {
+  color: var(--v2-text-text-base);
+}
+
+.reusable-prompt-variable-required,
+.reusable-prompt-variable-field-error {
+  color: var(--v2-text-text-muted);
+}
+
+.reusable-prompt-variable-field-error,
+.reusable-prompt-variable-summary {
+  color: var(--v2-state-fg-danger);
+}
+
+.reusable-prompt-variable-field-error {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.reusable-prompt-variable-field textarea[aria-invalid="true"] {
+  border-color: var(--v2-state-fg-danger);
+}
+
+.reusable-prompt-variable-summary {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--v2-state-fg-danger);
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+}
+
+.reusable-prompt-variable-summary p {
+  margin: 0;
+}
+
+.reusable-prompt-variable-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.reusable-prompt-variable-summary a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reusable-prompt-variable-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.reusable-prompt-variable-actions button:first-child {
+  border-color: var(--v2-text-text-accent);
+  color: var(--v2-text-text-accent);
+  font-weight: 600;
+}
+
+.reusable-prompt-variable-actions button:first-child:hover:not(:disabled) {
+  border-color: var(--v2-text-text-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reusable-prompt-picker *,
+  .reusable-prompt-compact-picker *,
+  .reusable-prompt-variable-form * {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}

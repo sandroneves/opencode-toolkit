@@ -1,11 +1,12 @@
 # Update Plan — 003: Scheduled Prompt Save and GitHub Reinstall
 
 - **ID:** `003`
-- **Status:** `in_progress`
+- **Status:** `completed`
 - **Created:** `2026-12-12`
 - **Last updated:** `2026-12-13`
-- **Situation:** The fixes are committed and GitHub `main` is at `50d2587`, but the active Desktop plugin remains at `82decf1` and reports an update available.
-- **Next action:** Update the installed plugin to the published revision, verify it is current, then confirm the synthetic Desktop save/edit check before closing `003-09`.
+- **Dedicated session title:** `Atualização 003 - Prompts Agendados - Concluída`
+- **Situation:** Scheduler fixes are published and active at `4b81bf5`; the user confirms all requested tests are complete and authorizes closing the update.
+- **Next action:** None. User-reported Desktop validation and read-only GitHub/active-plugin revision checks are recorded in `execution.md` and `history.md`.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related spec:** [Scheduled Prompts](../../../spec/SPEC-scheduled-prompts.md)

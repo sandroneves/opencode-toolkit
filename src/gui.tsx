@@ -19,6 +19,8 @@ import chatgptIcon from "./provider-usage/chatgpt.svg?raw"
 import quotaIcon from "./provider-usage/quota.svg?raw"
 import { scheduledPromptsMain } from "./scheduled-prompts/main"
 import { registerScheduledPromptsUi, scheduledPromptsPanelKey } from "./scheduled-prompts/ui/register"
+import { reusablePromptsMain } from "./reusable-prompts/main"
+import { registerReusablePromptsUi } from "./reusable-prompts/ui/register"
 
 const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
 type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons }>>[0]
@@ -464,8 +466,11 @@ function BottomQuotaStrip(props: { accounts: () => ProviderUsageAccount[]; local
 const scheduledPromptsGuiSetup: Setup<GuiContext> = (ctx) =>
   registerScheduledPromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))
 
-export const guiSetups: Setup<GuiContext>[] = [toolkitGuiSetup, scheduledPromptsGuiSetup]
-export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain]
+const reusablePromptsGuiSetup: Setup<GuiContext> = (ctx) =>
+  registerReusablePromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))
+
+export const guiSetups: Setup<GuiContext>[] = [toolkitGuiSetup, scheduledPromptsGuiSetup, reusablePromptsGuiSetup]
+export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain, reusablePromptsMain]
 
 export default Plugin.define({
   i18n: catalogs,

@@ -153,3 +153,13 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Documentation changes:** Updated `AGENTS.md` and the default plan/execution templates so final-response “Testes e casos de teste” are actionable manual scenarios for the user, separate from automated test evidence. Automated tests were not changed or duplicated for this request.
 - **Verification:** Existing automated evidence remains recorded in `execution.md`. Final documentation-state `git diff --check` — passed, exit 0; no automated tests were rerun because this follow-up changed documentation only.
 - **Next action:** None.
+
+## 2026-12-13 — Completed compact bottom-quota-strip follow-up
+
+- **Status:** Remains `completed`; the user-requested supplementary UI adjustment is complete.
+- **Request:** Shorten full duration words in the bottom quota strip, showing compact labels such as `5h` and `7d`.
+- **Implementation:** Added a compact duration formatter used only by the bottom strip; left detailed dashboard labels and non-duration provider labels unchanged. Added formatter and wiring regressions.
+- **Verification:** Focused tests passed (26); full suite passed (149 across 17 files); typecheck, GUI build, and `git diff --check` passed. Exact commands and exit statuses are recorded in `execution.md`.
+- **Commit / release evidence:** Commit `4b81bf5bead58246559ae2fe4fc388b27a09e203` is at GitHub `main`; Desktop `plugin list` and `plugin check` report `4b81bf5` active/current.
+- **Manual evidence:** The user replied “feito” after being given the manual check for the bottom-strip labels. This is user-reported; exact UI details were not supplied and the agent did not visually inspect the host.
+- **Next action:** None for this follow-up.

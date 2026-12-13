@@ -226,11 +226,22 @@ automated checks from manual verification, installation, migration, and cutover.
 - User-reported validation closes the remaining manual UI criteria. Automated evidence remains as recorded above; no further host operation was performed.
 - Final documentation-state check: `git diff --check` — passed, exit 0. Automated tests, typecheck, and GUI build were not rerun because this follow-up changed documentation only; their latest results remain recorded above.
 
+### 2026-12-13 compact bottom-quota-strip follow-up — completed
+
+- [x] **Scope:** Shorten full duration words in the bottom strip, e.g. show `5h` and `7d`, without changing the detailed quota dashboard or provider-defined custom labels.
+- Added `compactUsageWindowLabel` for recognizable hour/day durations and wired it only to the bottom strip. Added formatter regressions and a source-level assertion that the detailed dashboard retains `usageWindowLabel`.
+- **RED:** `npm.cmd test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — failed as expected before implementation: missing formatter export and bottom-strip wiring, 2 failing tests, exit 1.
+- **GREEN:** Same focused command — 2 files / 26 tests passed, exit 0.
+- **Final checks:** `npm.cmd test` — 17 files / 149 tests passed, exit 0. `npm.cmd run typecheck`, `npm.cmd run build:gui`, and `git -c core.safecrlf=false diff --check` — passed, exit 0. Build refreshed `dist/gui-experimental.cjs`.
+- **Commit and active revision:** The user reports the commit was made. Read-only inspection confirmed `4b81bf5bead58246559ae2fe4fc388b27a09e203` (`fix: abbreviate bottom quota window labels`); `git ls-remote https://github.com/sandroneves/opencode-toolkit.git refs/heads/main` returned the same SHA. Desktop `opencode plugin list` showed `opencode-toolkit 4b81bf5`; `opencode plugin check 'github:sandroneves/opencode-toolkit#main'` reported `4b81bf5 (current)`. All these commands exited 0.
+- **Manual check (user-reported):** After receiving the requested manual scenario for checking `5h`/`7d` in the bottom strip and preserving detailed labels, the user replied “feito”. Exact provider/account/viewport details were not specified; the agent did not visually inspect the host.
+
 ## Final checkpoint
 
 - [x] All required acceptance criteria have evidence, including user-reported manual validation (U-1); independent agent runtime verification was not performed.
 - [x] Registry, plan, execution, and history are synchronized.
 - [x] Remaining risks, limitations, migration, and cutover state are recorded.
+- [x] User-requested compact bottom-quota-strip follow-up is committed, published, active, and user-reported as checked.
 
 **Completion evidence:**
 

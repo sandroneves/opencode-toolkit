@@ -22,6 +22,10 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 
 - Move the current session from the project submenu, session header, or command
   palette. The default shortcut is `mod+shift+m`.
+- Reusable personal Markdown prompts are implemented in this source tree for
+  the composer pill, the selected `/prompt` menu item, and the right-side
+  manager. Desktop runtime compatibility is pending validation; do not treat
+  these GUI paths as verified yet.
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
   fallback.
@@ -48,11 +52,29 @@ session at a safe delivery boundary; if it is running, the move may wait until
 that boundary. The move changes the session's project directory; it does not
 move project files.
 
+## Reusable prompts
+
+The source implementation adds a personal prompt library shared across chats.
+Prompts are Markdown files under the Desktop `userData/opencode-toolkit/prompts`
+directory, with a YAML front matter title and tags. Manage them from the
+right-side panel or **Settings > Reusable prompts**; choose a saved prompt from
+the composer pill, select the Toolkit entry in the `/prompt` slash menu, or use
+the manager's **Use** action. Variable fields use `{{name}}`; values are
+inserted into the current draft only, and the plugin never sends the prompt
+automatically. See the [reusable prompts guide](docs/reusable-prompts.md) for
+file format and data boundaries.
+
+Desktop runtime and visual compatibility are explicitly unverified. In
+particular, select the Toolkit `/prompt` menu entry rather than treating raw
+Enter as a supported shortcut. Do not rely on this implementation until the
+deferred Desktop validation gate is completed.
+
 ## Documentation
 
 - [Installation and updates](docs/installation.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Local development](docs/development.md)
+- [Reusable prompts](docs/reusable-prompts.md)
 - [Visual identity](docs/brand-guidelines.md)
 
 ## License and affiliation

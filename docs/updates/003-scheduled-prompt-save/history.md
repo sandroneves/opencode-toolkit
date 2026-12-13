@@ -55,3 +55,26 @@
 - **Verification:** Read-only Git check showed `HEAD` and GitHub `main` at `50d25874f191365e417d7ef1ad41cee949233862` (`fix: harden scheduled prompt persistence and idle checks`) with a clean working tree. Desktop `plugin list` still showed `opencode-toolkit 82decf1`; `plugin check 'github:sandroneves/opencode-toolkit#main'` reported `82decf1 (update available)`. `opencode plugin update --help` confirmed the command syntax; no update or plugin configuration change was performed.
 - **Status / blocker:** `003-09` remains unchecked because the active Desktop installation is not on the published revision. The user's manual save/edit result was not supplied with a SHA and is not independently verifiable against `50d2587`.
 - **Next action:** Update the installed plugin to `50d2587`, verify it is current, and repeat the synthetic save/edit check without dispatching a prompt or writing real scheduled data.
+
+## 2026-12-13 — Published and active revision rechecked
+
+- **Status:** Remains `in_progress`; publication and active-revision portions of `003-09` are verified.
+- **Phase / situation:** GitHub `main` and the active Desktop plugin both report `4b81bf5`, which descends from the scheduler-fix commit `50d2587`. The user reported completing the requested bottom quota-strip label check; this is separate from the scheduled-prompt acceptance check.
+- **Verification:** `git status --short` was clean. `git ls-remote https://github.com/sandroneves/opencode-toolkit.git refs/heads/main` returned `4b81bf5bead58246559ae2fe4fc388b27a09e203`; `opencode plugin list` showed `4b81bf5` active; `opencode plugin check 'github:sandroneves/opencode-toolkit#main'` reported `4b81bf5 (current)`. All exited 0. Git ancestry check confirmed `50d2587` is an ancestor of `4b81bf5`.
+- **Blocker:** No scheduled-prompt save/edit result against the active revision `4b81bf5` has been reported. The bottom-strip check does not satisfy that separate criterion, so `003` cannot yet be marked complete.
+- **Next action:** Confirm the synthetic scheduled-prompt create/edit check on `4b81bf5`; then close `003-09` if it passed.
+
+## 2026-12-13 — User confirms final tests and closes Update 003
+
+- **Status:** `in_progress` → `completed`.
+- **Phase / situation:** The corrected scheduler revision `4b81bf5` is published on GitHub `main` and active in Desktop; the remaining manual acceptance check is now user-confirmed.
+- **User-reported evidence:** In response to the request to confirm scheduled-prompt create/save/reopen/edit on `4b81bf5`, the user stated: “Todos os testes foram feitos. Você já pode marcar como concluído.” Record the requested validation as complete based on the user's confirmation; detailed individual outcomes were not repeated and were not independently observed by the agent.
+- **Verification:** The read-only GitHub and Desktop revision checks recorded above confirm `4b81bf5` is published and current. Automated tests, typecheck, GUI build, regression coverage, and independent pagination review are recorded under `003-08`.
+- **Next action:** None. Update 003 is complete at the user's request and based on user-reported manual test completion.
+
+## 2026-12-13 — Synchronized the dedicated session title
+
+- **Status:** Remains `completed`.
+- **Correction:** The update status and records had been completed without applying the required OpenCode session rename. Renamed the current session to `Atualização 003 - Prompts Agendados - Concluída`; the rename operation returned that exact title.
+- **Prevention:** Clarified the actual session-rename and verification requirement in global and repository agent instructions and the update-title convention. Added the exact dedicated title to this plan.
+- **Next action:** None.

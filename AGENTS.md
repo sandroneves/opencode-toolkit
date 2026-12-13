@@ -50,6 +50,12 @@ asks to implement early. Name the dedicated chat on creation or resumption
 and on status changes using the [session title
 convention](docs/updates/README.md#dedicated-session-title).
 
+The title is OpenCode session metadata, not just a plan field: use the available
+session-rename operation when creating/resuming the dedicated session and whenever
+its update changes status, then verify the returned title. If the operation is
+unavailable or fails, state the exact title and blocker; do not imply the session
+was renamed.
+
 Use only these plan states: `pending`, `in_progress`, `completed`, and
 `cancelled`. Keep `pending` throughout planning, including active analysis,
 review, and plan approval; move to `in_progress` only when authorized

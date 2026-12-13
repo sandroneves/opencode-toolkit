@@ -6,8 +6,8 @@
 - **Status:** `completed`
 - **Created:** `2026-12-11`
 - **Last updated:** `2026-12-13`
-- **Situation:** The user reports validating the delivered result in the host, agrees with the changes, and asked to close this update. Automated test, typecheck, build, and diff-check evidence is recorded in `execution.md`; host validation is user-reported, not agent-observed.
-- **Next action:** None. Update completed at the user's request. The agent did not change the global GitHub plugin reference, install the local build, or reload the host.
+- **Situation:** The original update and the user's requested compact bottom-quota-strip follow-up are complete. The follow-up is committed at `4b81bf5`, published on GitHub `main`, active in Desktop, and the user reports verifying the UI.
+- **Next action:** None. Automated checks, commit/revision evidence, and user-reported UI validation for the follow-up are recorded in `execution.md` and `history.md`.
 - **Dedicated session title:** `Atualização 002 - Uso e Prompts - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
