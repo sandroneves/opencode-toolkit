@@ -18,7 +18,7 @@ on their existing OpenCode/local storage paths.
 
 ## Commands
 
-- Build: `npm run build`
+- Build: `npm run build:gui`
 - Test: `npm test`
 - Typecheck: `npm run typecheck`
 
@@ -74,7 +74,7 @@ return accounts.map((account) => ({
   (`today`, `24h`, `7d`, `30d`, `90d`, `all`), provider/session filters,
   token/cost totals, model breakdowns, and existing Toolkit locale
   behavior.
-- Run `npm test`, `npm run typecheck`, and `npm run build` after
+- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
   implementation. Actual provider API behavior requires separate
   authenticated/manual verification and must not be claimed from mocked
   tests.

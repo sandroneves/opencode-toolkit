@@ -51,10 +51,16 @@ export function TaskEditor(props: {
   const [scheduleType, setScheduleType] = createSignal<"once" | "interval">(props.task?.schedule.type ?? "interval")
   const [sessionQuery, setSessionQuery] = createSignal("")
   const [validationError, setValidationError] = createSignal("")
-  const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
-  const initialKey = props.task
+  const [selectedSessionKey, setSelectedSessionKey] = createSignal(props.task
     ? encodeScheduledPromptSessionKey(props.task.serverID, props.task.targetSessionID)
-    : ""
+    : "")
+  const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
+  const retainedSession = createMemo(() => {
+    const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(selectedSessionKey())
+    if (!targetSessionID || filteredSessions().some((session) => session.serverID === serverID && session.id === targetSessionID)) return
+    const session = props.sessions.find((session) => session.serverID === serverID && session.id === targetSessionID)
+    return session?.title ? `${session.title} · ${targetSessionID}` : `${targetSessionID} · ${serverID}`
+  })
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
@@ -62,7 +68,7 @@ export function TaskEditor(props: {
     const form = event.currentTarget as HTMLFormElement
     if (!form.reportValidity()) return
     const data = new FormData(form)
-    const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(String(data.get("session") ?? ""))
+    const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(selectedSessionKey())
     const type = String(data.get("scheduleType"))
     let schedule: Schedule
 
@@ -126,17 +132,23 @@ export function TaskEditor(props: {
           <Show when={!props.sessionsLoading && props.sessions.length > 0 && filteredSessions().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingChats")}</span>
           </Show>
-          <select name="session" required value={initialKey}>
-            <option value="" disabled>{props.t("form.chooseChat")}</option>
+          <select name="session" required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
+            <option value="" disabled selected={!selectedSessionKey()}>{props.t("form.chooseChat")}</option>
+            <Show when={retainedSession()}>
+              <option value={selectedSessionKey()} selected>{retainedSession()}</option>
+            </Show>
             <For each={[...new Set(filteredSessions().map((session) => session.serverID))].sort()}>
               {(serverID) => (
                 <optgroup label={props.t("session.server", { server: serverID })}>
                   <For each={filteredSessions().filter((session) => session.serverID === serverID)}>
-                    {(session) => (
-                      <option value={encodeScheduledPromptSessionKey(session.serverID, session.id)}>
-                        {session.title || session.id} · {session.id}
-                      </option>
-                    )}
+                    {(session) => {
+                      const key = encodeScheduledPromptSessionKey(session.serverID, session.id)
+                      return (
+                        <option value={key} selected={selectedSessionKey() === key}>
+                          {session.title || session.id} · {session.id}
+                        </option>
+                      )
+                    }}
                   </For>
                 </optgroup>
               )}

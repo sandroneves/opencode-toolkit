@@ -13,7 +13,7 @@ an update and is not listed here.
 - Update this registry whenever an update is created or its status, situation,
   or next action changes.
 
-**Next ID:** `003`
+**Next ID:** `004`
 
 ## Status values
 
@@ -35,6 +35,7 @@ do not add ad-hoc status values such as `blocked` or `testing`.
 |---|---|---|---|---|---|
 | `001` | OpenCode Toolkit Plugin Consolidation | `in_progress` | Multiple execution criteria and the final checkpoint remain open. | Resume at the first remaining unchecked acceptance item in Task 4. | [Plan](001-opencode-toolkit-consolidation/plan.md) · [Execution](001-opencode-toolkit-consolidation/execution.md) · [History](001-opencode-toolkit-consolidation/history.md) |
 | `002` | Integrated Usage and Scheduled Prompts UX Fixes | `in_progress` | Screenshot follow-ups are implemented; all 112 tests, typecheck, and build pass. Host UI verification and Git diff review remain open. | After explicit authorization, load/restart the host with the local build and verify the UI; review the diff when Git is available. | [Plan](002-integrated-usage-scheduled-prompts-ux-fixes/plan.md) · [Execution](002-integrated-usage-scheduled-prompts-ux-fixes/execution.md) · [History](002-integrated-usage-scheduled-prompts-ux-fixes/history.md) |
+| `003` | Scheduled Prompt Save and GitHub Reinstall | `in_progress` | Editor regression verified locally. Clean install of published `a23fecf` failed; previous installation restored. | Once the corrections reach GitHub `main`, repeat the clean install and verify create/edit in Desktop. | [Plan](003-scheduled-prompt-save/plan.md) · [Execution](003-scheduled-prompt-save/execution.md) · [History](003-scheduled-prompt-save/history.md) |
 
 ## Creating or closing an update
 

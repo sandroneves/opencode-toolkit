@@ -153,7 +153,7 @@ export function ScheduledPromptsPanel(props: {
       setEditorOpen(false)
       await refresh(false)
     } catch {
-      setFormError(props.t("error.save"))
+      setFormError(props.t("error.saveFailed"))
     } finally {
       setSaving(false)
     }
@@ -241,20 +241,22 @@ export function ScheduledPromptsPanel(props: {
           </button>
         </Show>
       </div>
-      <Show when={editorOpen()}>
-        <TaskEditor
-          task={editing()}
-          sessions={sessions()}
-          sessionsLoading={sessionsLoading()}
-          saving={saving()}
-          error={formError()}
-          t={props.t}
-          onCancel={() => {
-            setEditorOpen(false)
-            setFormError("")
-          }}
-          onSave={(input) => void save(input)}
-        />
+      <Show when={editorOpen() && (editing() ?? "new")} keyed>
+        {(task) => (
+          <TaskEditor
+            task={task === "new" ? undefined : task}
+            sessions={sessions()}
+            sessionsLoading={sessionsLoading()}
+            saving={saving()}
+            error={formError()}
+            t={props.t}
+            onCancel={() => {
+              setEditorOpen(false)
+              setFormError("")
+            }}
+            onSave={(input) => void save(input)}
+          />
+        )}
       </Show>
       <Show when={!loading() && tasks().length === 0 && !editorOpen()}>
         <div class="scheduled-prompts-empty">
@@ -295,7 +297,7 @@ export function ScheduledPromptsPanel(props: {
               <button type="button" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
                 {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
               </button>
-              <button type="button" disabled={workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</button>
+              <button type="button" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</button>
               <button type="button" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</button>
               <button type="button" class="scheduled-prompts-danger-action" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</button>
             </div>

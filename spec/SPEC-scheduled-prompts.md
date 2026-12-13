@@ -18,7 +18,7 @@ history, and safe session-delivery behavior.
 
 ## Commands
 
-- Build: `npm run build`
+- Build: `npm run build:gui`
 - Test: `npm test`
 - Typecheck: `npm run typecheck`
 
@@ -71,7 +71,7 @@ const result = await runTask(task, dependencies, {
   copy.
 - Mock host APIs and the timer; do not send live prompts to user sessions
   during automated tests.
-- Run `npm test`, `npm run typecheck`, and `npm run build` after
+- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
   implementation. Desktop scheduling behavior still requires manual
   verification with a test task.
 

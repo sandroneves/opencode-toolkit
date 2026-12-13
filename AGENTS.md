@@ -114,7 +114,7 @@ For non-trivial work:
 - Derive verification from acceptance criteria. Do not defer all tests until
   the end of a multi-step change.
 - Use commands that exist in `package.json`; currently documented scripts
-  include `npm test`, `npm run typecheck`, and `npm run build`. Recheck the
+  include `npm test`, `npm run typecheck`, and `npm run build:gui`. Recheck the
   manifest before relying on them.
 - Record exact commands, outcomes, exit status, and any manual checks in the
   update execution record. Distinguish local implementation, automated tests,

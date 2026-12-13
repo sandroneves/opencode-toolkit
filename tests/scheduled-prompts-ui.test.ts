@@ -43,6 +43,18 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(panel).toMatch(/const save = async[\s\S]*?setEditorOpen\(false\)\s*await refresh\(false\)/)
   })
 
+  it("submits the tracked destination and retains its option when the list changes", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    expect(editor).toMatch(/decodeScheduledPromptSessionKey\(selectedSessionKey\(\)\)/)
+    expect(editor).toMatch(/onChange=\{\(event\) => setSelectedSessionKey\(event\.currentTarget\.value\)\}/)
+    expect(editor).toMatch(/<Show when=\{retainedSession\(\)\}>/)
+  })
+
+  it("uses a save-failure message when the write rejects", () => {
+    expect(source("../src/scheduled-prompts/ui/panel.tsx"))
+      .toMatch(/catch \{\s*setFormError\(props\.t\("error\.saveFailed"\)\)/)
+  })
+
   it("does not create a second nested scroll area for expanded prompt text", () => {
     const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
     const prompt = styles.match(/\.scheduled-prompts-prompt pre \{([^}]+)\}/)?.[1] ?? ""

@@ -27,7 +27,7 @@ Proposed migration commands to add with the utility:
 - Apply after review and backup: `npm run migrate:scheduled-prompts -- --database <database-path> --apply --backup <backup-path>`
 - Tests: `npm test`
 - Typecheck: `npm run typecheck`
-- Build: `npm run build`
+- Build: `npm run build:gui`
 
 The utility must require an explicit database path unless an
 `OPENCODE_DB` override is present. It must not guess a platform-specific
@@ -79,7 +79,7 @@ return await applyMigration(database, preview)
   duplicating or changing tasks.
 - Verify malformed source data or unsupported database schema fails
   safely without writes.
-- Run `npm test`, `npm run typecheck`, and `npm run build` after
+- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
   implementation. Do not run the migration against the user's real
   database as part of automated tests.
 

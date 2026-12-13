@@ -14,7 +14,7 @@ export type ScheduledPromptsTranslator = (
 /** Keys the host should add to its message catalog before registering this UI. */
 export const SCHEDULED_PROMPTS_UI_KEYS = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
-  "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save",
+  "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save", "error.saveFailed",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
   "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",

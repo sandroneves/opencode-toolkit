@@ -14,6 +14,7 @@ OpenCode plugin adding useful tools and features for session management and prod
 ## Requirements
 
 - OpenCode Desktop with GUI plugin support.
+- Git available on `PATH` for installation from GitHub.
 - Node.js 22.12 or newer and npm.
 
 The OpenCode GUI plugin API is experimental and may change between releases.
@@ -22,6 +23,8 @@ The OpenCode GUI plugin API is experimental and may change between releases.
 
 The built GUI bundle, `dist/gui-experimental.cjs`, is included in this repository
 so OpenCode can load the plugin from Git without building it during installation.
+The development build uses `build:gui` because npm treats a script named `build`
+as a reason to prepare a Git dependency during installation.
 For a CLI-managed installation, run:
 
 ```sh
@@ -31,7 +34,7 @@ opencode plugin add github:sandroneves/opencode-toolkit#main
 Update this installation with:
 
 ```sh
-opencode plugin update opencode-toolkit
+opencode plugin update 'github:sandroneves/opencode-toolkit#main'
 ```
 
 If Git-based installation fails during repository preparation, clone the
@@ -78,7 +81,7 @@ Install dependencies and build the GUI bundle:
 
 ```sh
 npm install
-npm run build
+npm run build:gui
 npm test
 npm run typecheck
 ```

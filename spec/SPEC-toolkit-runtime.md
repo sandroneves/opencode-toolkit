@@ -18,7 +18,7 @@ plugin as part of this module.
 
 ## Commands
 
-- Build: `npm run build`
+- Build: `npm run build:gui`
 - Test: `npm test`
 - Typecheck: `npm run typecheck`
 
@@ -64,7 +64,7 @@ implementations under the package's `opencode-toolkit` identity.
 - Add focused tests proving server, GUI-window, and Desktop main setups
   are composed once and the existing command, menu action, and shortcut
   remain registered.
-- Run `npm test`, `npm run typecheck`, and `npm run build` after runtime
+- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after runtime
   changes.
 - Runtime/manual verification in OpenCode Desktop is separate from local
   unit, typecheck, and bundle-build evidence.
