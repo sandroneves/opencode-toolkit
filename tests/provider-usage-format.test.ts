@@ -5,6 +5,7 @@ import {
   authLabel,
   availabilityFor,
   bestAccountID,
+  compactUsageWindowLabel,
   compactAccountLabel,
   formatAccountTimestamp,
   formatCountdown,
@@ -67,6 +68,15 @@ test("window labels preserve provider names or use reported durations", () => {
   assert.equal(usageWindowLabel({ windowSeconds: 18_000 }, 0), "5 horas")
   assert.equal(usageWindowLabel({ windowSeconds: 604_800 }, 0), "7 dias")
   assert.equal(usageWindowLabel({}, 1), "Limite 2")
+})
+
+test("bottom-strip window labels abbreviate durations but preserve custom labels", () => {
+  assert.equal(compactUsageWindowLabel({ windowSeconds: 18_000 }, 0), "5h")
+  assert.equal(compactUsageWindowLabel({ windowSeconds: 604_800 }, 1), "7d")
+  assert.equal(compactUsageWindowLabel({ label: "5 horas" }, 0), "5h")
+  assert.equal(compactUsageWindowLabel({ label: "7 dias" }, 1), "7d")
+  assert.equal(compactUsageWindowLabel({ label: "Tokens" }, 0), "Tokens")
+  assert.equal(usageWindowLabel({ windowSeconds: 18_000 }, 0), "5 horas")
 })
 
 test("quota summaries prioritize known windows and never invent an unknown percentage", () => {

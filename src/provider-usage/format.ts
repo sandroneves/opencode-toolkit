@@ -38,6 +38,22 @@ export function usageWindowLabel(window: UsageWindow, index: number, locale: App
   return usageText(locale, "Limite {count}", { count: index + 1 })
 }
 
+export function compactUsageWindowLabel(window: UsageWindow, index: number, locale: AppLocaleSource = "pt"): string {
+  const seconds = window.windowSeconds
+  if (seconds !== undefined && Number.isFinite(seconds) && seconds > 0) {
+    const hours = seconds / 3600
+    if (Number.isInteger(hours) && hours < 24) return `${hours}h`
+    const days = seconds / 86_400
+    if (Number.isInteger(days)) return `${days}d`
+  }
+
+  const label = usageWindowLabel(window, index, locale)
+  const match = /^(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|horas?|h|days?|d[ií]as?|d)$/iu.exec(label)
+  if (!match) return label
+  const unit = /^(?:hours?|hrs?|horas?|h)$/iu.test(match[2]) ? "h" : "d"
+  return `${match[1]}${unit}`
+}
+
 export function windowLevel(percent: number | undefined): Level {
   if (percent === undefined || !Number.isFinite(percent)) return "unknown"
   if (percent <= 0) return "gray"

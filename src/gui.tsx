@@ -8,7 +8,7 @@ import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
 import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } from "./provider-usage/rpc"
-import { accountEmail, bestAccountID, compactAccountLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, selectComposerPillAccounts, usageText, usageWindowLabel } from "./provider-usage/format"
+import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, selectComposerPillAccounts, usageText } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
 import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
@@ -419,14 +419,14 @@ function usageTranslate(locale: string, message: string): string {
 function summaryWindows(account: ProviderUsageAccount, locale: string): Array<{ label: string; remaining?: number; text?: string }> {
   if (account.windows?.length) {
     return account.windows.slice(0, 2).map((window, index) => ({
-      label: usageWindowLabel(window, index, locale),
+      label: compactUsageWindowLabel(window, index, locale),
       remaining: window.remainingPercent,
       text: window.text,
     }))
   }
   return [
-    ...(account.primary ? [{ label: usageWindowLabel(account.primary, 0, locale), remaining: knownPercent(account.primary) }] : []),
-    ...(account.secondary ? [{ label: usageWindowLabel(account.secondary, 1, locale), remaining: knownPercent(account.secondary) }] : []),
+    ...(account.primary ? [{ label: compactUsageWindowLabel(account.primary, 0, locale), remaining: knownPercent(account.primary) }] : []),
+    ...(account.secondary ? [{ label: compactUsageWindowLabel(account.secondary, 1, locale), remaining: knownPercent(account.secondary) }] : []),
   ]
 }
 

@@ -90,9 +90,12 @@ describe("provider usage composer summary", () => {
   it("registers the bottom quota strip and sorts by the lowest known window", () => {
     const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
     const css = readFileSync(new URL("../src/provider-usage/ui/dashboard.css", import.meta.url), "utf8")
+    const dashboard = readFileSync(new URL("../src/provider-usage/ui/dashboard.tsx", import.meta.url), "utf8")
     expect(gui).toContain('at: "window.bottom"')
     expect(gui).toContain("bottomPriority(a, props.locale) - bottomPriority(b, props.locale)")
     expect(gui).toContain("Number.POSITIVE_INFINITY")
+    expect(gui).toContain("compactUsageWindowLabel(window, index, locale)")
+    expect(dashboard).toContain("usageWindowLabel(window, index, locale)")
     expect(gui).toContain("formatPercent(window.remaining)")
     expect(gui).toContain("<span class=\"codex-bottom-plan\">")
     expect(css).toContain(".codex-bottom-strip")
