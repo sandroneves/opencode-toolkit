@@ -5,6 +5,12 @@ import type { TranslateText } from "./editor"
 import styles from "./scheduled-prompts.css?inline"
 
 type GuiContext = Parameters<Plugin.Setup>[0]
+export const SCHEDULED_PROMPTS_PANEL_ID = "scheduled-prompts"
+
+export function scheduledPromptsPanelKey(pluginID: string): string {
+  return `${pluginID}:${SCHEDULED_PROMPTS_PANEL_ID}`
+}
+
 export type ScheduledPromptsTranslator = (
   locale: string,
   key: string,
@@ -50,8 +56,8 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
   const ipc = ctx.main(ScheduledPrompts) as unknown as ScheduledPromptsApi
   const t: TranslateText = (key, variables) =>
     translateText(ctx.locale.locale(), key, variables)
-  const panelID = "scheduled-prompts"
-  const panelKey = `${ctx.id}:${panelID}`
+  const panelID = SCHEDULED_PROMPTS_PANEL_ID
+  const panelKey = scheduledPromptsPanelKey(ctx.id)
   const unsubscribe = ipc.on?.("run", (event) => {
     try {
       const failed = event.status === "failed"

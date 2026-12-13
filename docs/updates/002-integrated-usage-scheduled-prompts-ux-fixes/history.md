@@ -57,3 +57,47 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Decisions / blockers:** Keep distinct icon semantics: OpenAI brand mark for the OpenAI account row; quota chart for the modal title and quota-related surfaces. Host loading/reload and Git diff review remain outstanding; neither was performed.
 - **Verification:** `npm test` — 17 files / 112 tests passed, exit 0. `npm run typecheck` — passed, exit 0. `npm run build` — passed, exit 0. No visual host verification.
 - **Next action:** After explicit authorization, load/restart the host with the local build and visually verify the OpenAI and quota-purpose icons, analytics, and session picker.
+
+## 2026-12-13 — Added account-pill and scheduler-navigation follow-up
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Account-selection and navigation contracts are identified; the user approved the existing Settings-area Prompts Agendados page as the sidebar alternative and confirmed the top-right Ações menu entry. The live-host reload for earlier analytics verification is still separate and unauthorized.
+- **Completed since prior entry:** Clarified that “OpenHolder” means OpenRouter; the user wants a selector for configured OpenRouter accounts with the active account shown in the pill. Confirmed the current GUI API exposes no global app-sidebar slot; user approved using the existing Settings-area entry plus a new Actions-menu item. Expanded the existing update 002 scope and acceptance criteria rather than opening a duplicate update.
+- **Decisions / blockers:** Reuse `ctx.credential.activate` for choosing among existing OpenRouter accounts and make the pill prefer/show the active OpenRouter account. Keep OpenCode responsible for credentials and auth configuration. Make the pill adapt to available width and preserve access to its full value at narrow widths. Retain the existing Settings-area entry and add the Actions-menu entry; do not attempt a host/API workaround.
+- **Verification:** Read provider-usage and scheduled-prompts specs, update 002 records, implementation in `src/gui.tsx`, `src/provider-usage/ui/dashboard.tsx`, `src/provider-usage/quota-adapters.ts`, and installed GUI slot types. No source edits or new tests have been made for this follow-up yet.
+- **Next action:** Add failing focused tests, then implement the approved local behavior.
+
+## 2026-12-13 — Implemented the approved account and Actions-menu behavior
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Source changes and focused regressions pass; final full-suite/typecheck/build and final diff review remain. Prior analytics verification still needs a separately authorized host reload.
+- **Completed since prior entry:** Added dynamic viewport-capped composer pill sizing, full-email summary when it fits, active-OpenRouter preference, and explicit activation controls for configured OpenRouter accounts through the existing credential RPC. Added a localized Prompts Agendados item to the session-header Actions menu using the existing side panel. Kept the existing Settings-area page as the user's approved alternative to the unavailable top-level app-sidebar slot.
+- **Decisions / blockers:** Reuse `ctx.credential.activate` to activate an existing account only after an explicit UI choice; the plugin does not create, edit, delete, or store credential values. Do not execute an account switch or live provider request in this session. The composer pill's current API has no width property, so the implementation scopes a CSS width override to the host-rendered pill marker and removes its class/style on replacement or cleanup. Manual host visual verification remains unavailable without a separately authorized reload.
+- **Verification:** `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 4 files / 49 tests, exit 0 after the corresponding RED run. Full suite, typecheck, build, and final diff review are pending.
+- **Next action:** Review the settled diff and run `npm test`, `npm run typecheck`, and `npm run build:gui`; record exact results and any remaining limitations.
+
+## 2026-12-13 — Reconciled review findings and completed local verification
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Follow-up source and packaging checks pass. The original analytics runtime criterion remains blocked on a separately authorized host reload.
+- **Completed since prior entry:** Preserved non-email credential labels in account identity display, including the OpenRouter selector and quota pill. Strengthened the full-email sizing regression to include quota windows and assert a compact fallback at narrow width. Updated the tracked package entry bundle after the GUI build.
+- **Review findings:** Independent review identified that non-email OpenRouter labels were replaced by a generic missing-email string and that the full-email sizing test bypassed width-based candidates because it had no quota windows. Both findings were addressed with focused coverage.
+- **Verification:** RED identity regression: `npm test -- tests/provider-usage-format.test.ts` — failed as expected before implementation, 1 failing / 18 passing, exit 1. Focused GREEN: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — 4 files / 50 tests, exit 0. `npm test` — 17 files / 134 tests, exit 0. `npm run typecheck` — exit 0. `npm run build:gui` — exit 0. `git diff --check` — exit 0. Final diff review found only the requested code, tests, tracked bundle, and update records.
+- **Limitations:** No live credential activation, provider request, installation, or host reload occurred. Analytics UI still requires host reload and manual verification; no authorization for that external operation was given.
+- **Next action:** Obtain separate authorization before loading/restarting the host to verify analytics. Keep update 002 `in_progress` until the remaining runtime criterion has evidence.
+
+## 2026-12-13 — Preserved long credential labels in narrow pill summaries
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Review found a remaining narrow-width identity edge case. Candidate ordering was corrected; focused/full tests, typecheck, and GUI build pass. Final diff review remains; the analytics host reload remains separately authorized.
+- **Completed since prior entry:** Prioritized an identity-bearing summary with one quota window ahead of summaries that omit identity when space is constrained. Added a regression for the `Personal account` OpenRouter credential label at 300px and updated the existing narrow-width expectation to retain identity.
+- **Verification:** RED: `npm test -- tests/provider-usage-format.test.ts` — 1 failing / 19 passing, exit 1. GREEN: same command — 1 file / 20 tests, exit 0. Focused suite — `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — 4 files / 51 tests, exit 0. Full suite — `npm test` — 17 files / 135 tests, exit 0. `npm run typecheck` and `npm run build:gui` — exit 0.
+- **Next action:** Review the settled final diff and record the final whitespace/status check. Do not reload/install without separate authorization; keep update 002 `in_progress` until detailed usage is verified in the host.
+
+## 2026-12-13 — Completed final diff review
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Local acceptance checks are complete. Detailed usage remains unverified in the live host pending separate authorization for reload/restart.
+- **Completed since prior entry:** Reviewed the final source, tests, generated package entry, and update records after the narrow-width identity refinement. The final working tree contains only the scoped implementation, regressions, generated package entry, and update documentation.
+- **Verification:** `git diff --check` — exit 0. `git status --short` and `git diff --stat` reviewed; no unrelated files or whitespace errors found. The independent reviewer confirmed the narrow-width identity fix and reported no new findings.
+- **Next action:** After separate authorization, load/restart the host and manually verify detailed usage; no install, reload, credential activation, or provider request has occurred.

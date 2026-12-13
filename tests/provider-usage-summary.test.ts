@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ProviderUsageAccount } from "../src/provider-usage/rpc"
 import { availabilityFor, quotaPillSummary } from "../src/provider-usage/format"
+import { availableComposerWidth } from "../src/gui"
 
 const account: ProviderUsageAccount = {
   id: "account-1",
@@ -45,6 +46,29 @@ describe("provider usage composer summary", () => {
     expect(gui).toContain('window.addEventListener("resize", scheduleMeasure)')
     expect(gui).toContain("pillObserver?.disconnect()")
     expect(gui).toContain("pillMutation?.disconnect()")
+  })
+
+  it("lets the capsule grow to its dynamic content width within the viewport cap", () => {
+    const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+    const css = readFileSync(new URL("../src/provider-usage/ui/dashboard.css", import.meta.url), "utf8")
+
+    expect(gui).toContain('pill?.classList.add("codex-provider-usage-composer-pill")')
+    expect(gui).toContain('pill?.style.setProperty("--codex-provider-usage-pill-max-width", `${width}px`)')
+    expect(css).toMatch(/\.codex-provider-usage-composer-pill\s*\{[^}]*width:\s*max-content[^}]*max-width:\s*min\(var\(--codex-provider-usage-pill-max-width\),\s*100%\)/s)
+  })
+
+  it("calculates a viewport-safe dynamic width for the pill", () => {
+    expect(availableComposerWidth(400)).toBeCloseTo(312)
+    expect(availableComposerWidth(1600)).toBe(874)
+    expect(availableComposerWidth()).toBe(874)
+  })
+
+  it("wires OpenRouter account identity and activation into the UI", () => {
+    const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+    const dashboard = readFileSync(new URL("../src/provider-usage/ui/dashboard.tsx", import.meta.url), "utf8")
+    expect(gui).toContain("selectComposerPillAccount(accounts)")
+    expect(dashboard).toContain("supportsCredentialActivation(props.account)")
+    expect(dashboard).toContain("accountDisplayIdentity(props.account, props.locale)")
   })
 
   it("registers the bottom quota strip and sorts by the lowest known window", () => {

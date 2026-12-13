@@ -5,7 +5,7 @@ import type { AppLocaleSource } from "../format"
 import { usageText } from "../format"
 const translate = usageText
 import {
-  accountEmail,
+  accountDisplayIdentity,
   authLabel,
   availabilityFor,
   formatAccountTimestamp,
@@ -16,6 +16,7 @@ import {
   formatReset,
   knownPercent,
   sortAccounts,
+  supportsCredentialActivation,
   usageWindowLabel,
   windowLevel,
 } from "../format"
@@ -270,7 +271,7 @@ function AccountCard(props: {
   openConnections: () => void
 }) {
   const availability = createMemo(() => availabilityFor(props.account, props.locale))
-  const email = createMemo(() => accountEmail(props.account) || translate(props.locale, "E-mail não informado"))
+  const identity = createMemo(() => accountDisplayIdentity(props.account, props.locale))
   const auth = createMemo(() => authLabel(props.account, props.locale))
   const switchingThis = createMemo(() => props.switching === props.account.id)
   const windows = createMemo(() => accountWindows(props.account, props.locale))
@@ -296,7 +297,7 @@ function AccountCard(props: {
             />
             <span class="codex-provider-name">{props.account.providerName || "OpenAI"}</span>
             <span class="codex-email-separator">—</span>
-            <span class="codex-email" title={email()}>{email()}</span>
+            <span class="codex-email" title={identity()}>{identity()}</span>
           </div>
           <div class="codex-badges">
             <Show when={props.account.active}>
@@ -326,9 +327,9 @@ function AccountCard(props: {
         </div>
         <div class="codex-card-action">
           <Show
-            when={props.account.providerID === "openai" && !props.account.active}
+            when={supportsCredentialActivation(props.account) && !props.account.active}
             fallback={
-              <Show when={props.account.providerID === "openai" && props.account.active}>
+              <Show when={supportsCredentialActivation(props.account) && props.account.active}>
                 <span class="codex-active-check" title={translate(props.locale, "Conta em uso")}>
                   <props.ui.Icon name="circle-check" size="normal" />
                 </span>

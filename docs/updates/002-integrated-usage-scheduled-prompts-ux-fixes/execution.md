@@ -52,6 +52,9 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] Quota modal width and height match the established prior plugin presentation as supported by evidence and adapt to viewport constraints.
 - [x] The modal has one intended vertical scroll owner; all modal content remains reachable by source-level layout rules.
 - [x] The OpenAI account row uses its registered brand mark; the modal title uses the registered quota-purpose icon.
+- [x] The composer pill expands to the measured content up to the available viewport width, preserving provider/account identity and quota details where space allows.
+- [x] The composer pill prioritizes the active OpenRouter account over other providers and identifies the selected OpenRouter account.
+- [x] Inactive configured OpenRouter accounts can be explicitly selected through the existing credential-activation contract; the plugin changes no credential values and stores none.
 - [ ] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration.
 - [x] Read-only database behavior, privacy boundaries, and actionable safe error behavior remain intact.
 
@@ -84,6 +87,8 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] The settings page displays one title and one subtitle.
 - [x] The settings page exposes a single create-prompt button, including when no tasks exist.
 - [x] The side panel retains an appropriate heading and accessible create flow.
+- [x] The existing Settings-area Prompts Agendados page is retained as the user's approved alternative to a top-level sidebar entry (the plugin API has no global app-sidebar slot).
+- [x] The top-right Ações menu includes an accessible Prompts Agendados item that opens the existing scheduler surface.
 - [x] Creating from Settings loads sessions from available server endpoints even when there is no mounted current session and no existing task.
 - [x] The session filter matches title, session ID, and server identity; selection preserves the correct `serverID` and `sessionID`.
 - [x] Session option values round-trip server and session IDs without a control-character delimiter.
@@ -93,7 +98,9 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Verification:**
 
-- [x] Focused tests assert settings/side-panel presentation, no-current-session discovery wiring, server/session key round-tripping, filter/no-match wiring, create-action visibility, and responsive-scroll CSS conditions.
+- [x] Focused tests assert settings/side-panel presentation, no-current-session discovery wiring, server/session key round-tripping, filter/no-match wiring, create-action visibility, responsive-scroll CSS conditions, and Actions-menu opening.
+- [x] Focused source-level regression asserts the session-header Actions item delegates to the existing scheduled-prompts side-panel key.
+- [x] The existing Settings-area Prompts Agendados page is retained as the user's approved alternative to a top-level sidebar entry; current plugin API exposes no global app-sidebar slot.
 - [ ] Manually inspect settings at normal and narrow widths if an authorized runtime is available.
 
 **Results / evidence:**
@@ -116,33 +123,57 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Acceptance criteria:**
 
-- [x] Relevant focused tests pass and full test suite passes.
-- [x] `npx tsc --noEmit` passes.
-- [x] `npm run build` passes.
-- [ ] Final diff contains only requested fixes and their tests/docs (Git is not installed in this environment, so diff/status review could not be performed).
+- [x] Relevant focused tests pass and full test suite passes for the settled follow-up source.
+- [x] `npm run typecheck` passes for the settled follow-up source.
+- [x] `npm run build:gui` passes for the settled follow-up source.
+- [x] Final diff contains only requested fixes and their tests/docs, including the tracked package entry bundle.
 - [x] Manual verification, unavailable checks, and any remaining limitations are recorded accurately.
 
 **Verification:**
 
-- [ ] Record exact commands, outcomes, and exit statuses.
-- [ ] Do not install, publish, deploy, migrate, or change live plugin configuration.
+- [x] Record exact commands, outcomes, and exit statuses.
+- [x] Do not install, publish, deploy, migrate, or change live plugin configuration.
 
 **Results / evidence:**
 
-- `npm test` — passed after screenshot follow-up, 16 files / 110 tests, exit 0.
+- Historical checkpoint: `npm test` — passed after screenshot follow-up, 16 files / 110 tests, exit 0.
 - The icon wiring regression failed before the `ctx.icons` change and passed afterward (2 tests).
-- Final `npm test` after the icon fix — passed, 17 files / 112 tests, exit 0.
-- `npm run typecheck` — passed, exit 0.
-- `npm run build` — passed, exit 0.
-- `git status --short`, `git diff --stat`, and `git diff --check` — unavailable; PowerShell reports `git` is not recognized.
+- Historical checkpoint: final `npm test` after the icon fix — passed, 17 files / 112 tests, exit 0.
+- Historical checkpoint: `npm run typecheck` — passed, exit 0.
+- Historical checkpoint: `npm run build` — passed, exit 0.
+- Git was unavailable at earlier checkpoints; it is available now and used for the final diff review.
 - No manual GUI inspection, plugin installation, host restart/reload, or live configuration change was performed.
+
+### 2026-12-13 follow-up verification
+
+- RED: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — failed as expected before implementation, 4 files / 7 failing tests / 39 passing tests, exit 1. Missing OpenRouter selection/activation helpers, pill sizing, Actions-menu wiring, and translation were observed.
+- An intermediate focused run exposed one preserved-summary regression at a narrow width; the candidate ordering was corrected to retain the existing compact summary behavior.
+- Review follow-up: the account selector displayed a generic missing-email label instead of non-email OpenRouter credential labels, and the full-email pill test lacked quota windows. A new identity regression failed before the helper was added; the width test now includes two known quota windows and checks both the full identity and compact fallback.
+- `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 4 files / 50 tests, exit 0.
+- `npm test` — passed, 17 files / 134 tests, exit 0.
+- `npm run typecheck` — passed, exit 0.
+- `npm run build:gui` — passed, exit 0; refreshed the tracked `dist/gui-experimental.cjs` package entry.
+- `git diff --check` — passed, exit 0. Final `git status --short`, `git diff --stat`, and source/test/bundle/docs diff review found only the requested implementation, regressions, generated package entry, and update records.
+- No manual host GUI verification, plugin installation, host restart/reload, live credential activation, or provider request was performed.
+
+### 2026-12-13 narrow-width identity follow-up
+
+- Independent review found that a narrow pill could drop a long non-email credential label when provider plus both quota windows fit. The candidate order now prefers provider+identity+one window, then identity+one window, before candidates that omit identity.
+- RED: `npm test -- tests/provider-usage-format.test.ts` — failed as expected, 1 failing / 19 passing tests, exit 1.
+- `npm test -- tests/provider-usage-format.test.ts` — passed, 1 file / 20 tests, exit 0.
+- `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 4 files / 51 tests, exit 0.
+- `npm test` — passed, 17 files / 135 tests, exit 0.
+- `npm run typecheck` — passed, exit 0.
+- `npm run build:gui` — passed, exit 0; refreshed `dist/gui-experimental.cjs`.
+- `git diff --check` — passed, exit 0. Final status/stat and source/test/bundle/docs review found only the requested implementation and its evidence; no unrelated changes were present.
+- No host reload or live UI verification was performed.
 
 ## Final checkpoint
 
-- [ ] All required acceptance criteria have evidence (live analytics check remains blocked on host reload).
+- [ ] All required acceptance criteria have evidence (live analytics check remains blocked on a separately authorized host reload).
 - [x] Registry, plan, execution, and history are synchronized.
 - [x] Remaining risks, limitations, migration, and cutover state are recorded.
 
 **Completion evidence:**
 
-- Local source, tests, planning records, typecheck, and build are complete. Update remains `in_progress` until the rebuilt plugin is loaded into the host and the analytics view is manually verified; no installation/reload operation was authorized or performed.
+- Local source, tests, planning records, typecheck, build, and diff review are complete. Update remains `in_progress` until the rebuilt plugin is loaded into the host and the analytics view is manually verified; no installation/reload operation was authorized or performed.

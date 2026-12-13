@@ -8,7 +8,7 @@ import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
 import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } from "./provider-usage/rpc"
-import { accountEmail, availabilityFor, bestAccountID, compactAccountLabel, formatPercent, formatPlan, knownPercent, quotaPillSummary, quotaSummaryTone, usageText, usageWindowLabel } from "./provider-usage/format"
+import { accountEmail, availabilityFor, bestAccountID, compactAccountLabel, formatPercent, formatPlan, knownPercent, quotaPillSummary, quotaSummaryTone, selectComposerPillAccount, usageText, usageWindowLabel } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
 import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
@@ -18,7 +18,7 @@ import quotaCss from "./provider-usage/ui/dashboard.css?inline"
 import chatgptIcon from "./provider-usage/chatgpt.svg?raw"
 import quotaIcon from "./provider-usage/quota.svg?raw"
 import { scheduledPromptsMain } from "./scheduled-prompts/main"
-import { registerScheduledPromptsUi } from "./scheduled-prompts/ui/register"
+import { registerScheduledPromptsUi, scheduledPromptsPanelKey } from "./scheduled-prompts/ui/register"
 
 const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
 type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons }>>[0]
@@ -55,6 +55,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     let eventRefresh: ReturnType<typeof setTimeout> | undefined
     let measureFrame: number | undefined
     let pillTarget: HTMLElement | undefined
+    let pillElement: HTMLElement | undefined
     const eventController = new AbortController()
     const pillObserver = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => scheduleMeasure())
     const pillMutation = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(() => scheduleMeasure())
@@ -64,6 +65,11 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       const pills = Array.from(document.querySelectorAll<HTMLElement>("[data-composer-pill]"))
         .filter((element) => element.getAttribute("aria-label")?.startsWith(ariaLabel))
       const pill = pills.find((element) => element.getClientRects().length > 0) ?? pills[0]
+      if (pill !== pillElement) {
+        pillElement?.classList.remove("codex-provider-usage-composer-pill")
+        pillElement?.style.removeProperty("--codex-provider-usage-pill-max-width")
+        pillElement = pill
+      }
       const target = pill?.parentElement ?? pill
       if (target !== pillTarget) {
         if (pillTarget) pillObserver?.unobserve(pillTarget)
@@ -75,6 +81,9 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
         return
       }
       const width = availableComposerWidth(typeof window === "undefined" ? undefined : window.innerWidth)
+      // ComposerPillView exposes no width option, so scope the host style override to this pill only.
+      pill?.classList.add("codex-provider-usage-composer-pill")
+      pill?.style.setProperty("--codex-provider-usage-pill-max-width", `${width}px`)
       setPillWidth((current) => Math.abs(current - width) > 1 ? width : current)
     }
     const scheduleMeasure = () => {
@@ -145,7 +154,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
         if (!result.ok) throw new Error(result.error ?? "Não foi possível trocar a conta")
         await refresh(true)
         ctx.toast.show({
-          title: usageTranslate(ctx.locale.locale(), "Conta do ChatGPT alterada"),
+          title: usageTranslate(ctx.locale.locale(), "Conta do provedor alterada"),
           description: accountEmail(account) || account.label,
           variant: "success",
         })
@@ -164,7 +173,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       order: 20,
       show: (_input: ComposerPillProps): ComposerPillView | undefined => {
         const accounts = usage()?.accounts ?? []
-        const active = accounts.find((account) => account.active) ?? accounts.find((account) => account.ok) ?? accounts[0]
+        const active = selectComposerPillAccount(accounts)
         if (!active) {
           if (!usage() && !usageError()) return undefined
           return {
@@ -345,6 +354,11 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
                 keys: ctx.keybinds.keybind(`${ctx.id}.move-session`),
                 onSelect: () => void chooseProject(input.session),
               },
+              {
+                label: t("menu.scheduledPrompts"),
+                icon: "clock",
+                onSelect: () => ctx.layout.open(scheduledPromptsPanelKey(ctx.id), input.session),
+              },
             ]}
           />
         </Show>
@@ -428,6 +442,8 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       if (typeof window !== "undefined") window.removeEventListener("resize", scheduleMeasure)
       pillObserver?.disconnect()
       pillMutation?.disconnect()
+      pillElement?.classList.remove("codex-provider-usage-composer-pill")
+      pillElement?.style.removeProperty("--codex-provider-usage-pill-max-width")
     }
 }
 

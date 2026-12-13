@@ -1,6 +1,7 @@
 const english = {
   "menu.sessionActions": "Actions",
   "menu.moveSession": "Move session to another project",
+  "menu.scheduledPrompts": "Scheduled prompts",
   "menu.loadingProjects": "Loading projects…",
   "menu.noProjects": "No other projects found.",
   "menu.projectsFailed": "Could not load projects. Try opening the menu again.",
@@ -23,6 +24,7 @@ type Messages = Readonly<Record<MessageKey, string>>
 const portuguese = {
   "menu.sessionActions": "Ações",
   "menu.moveSession": "Mover sessão para outro projeto",
+  "menu.scheduledPrompts": "Prompts agendados",
   "menu.loadingProjects": "Carregando projetos…",
   "menu.noProjects": "Nenhum outro projeto encontrado.",
   "menu.projectsFailed": "Não foi possível carregar os projetos. Tente abrir o menu novamente.",
@@ -42,6 +44,7 @@ const portuguese = {
 const portuguesePortugal = {
   "menu.sessionActions": "Ações",
   "menu.moveSession": "Mover sessão para outro projeto",
+  "menu.scheduledPrompts": "Prompts agendados",
   "menu.loadingProjects": "A carregar projetos…",
   "menu.noProjects": "Não foram encontrados outros projetos.",
   "menu.projectsFailed": "Não foi possível carregar os projetos. Volte a abrir o menu.",
@@ -61,6 +64,7 @@ const portuguesePortugal = {
 const spanish = {
   "menu.sessionActions": "Acciones",
   "menu.moveSession": "Mover la sesión a otro proyecto",
+  "menu.scheduledPrompts": "Prompts programados",
   "menu.loadingProjects": "Cargando proyectos…",
   "menu.noProjects": "No se encontraron otros proyectos.",
   "menu.projectsFailed": "No se pudieron cargar los proyectos. Intenta abrir el menú de nuevo.",
@@ -80,6 +84,7 @@ const spanish = {
 const italian = {
   "menu.sessionActions": "Azioni",
   "menu.moveSession": "Sposta la sessione in un altro progetto",
+  "menu.scheduledPrompts": "Prompt programmati",
   "menu.loadingProjects": "Caricamento dei progetti…",
   "menu.noProjects": "Nessun altro progetto trovato.",
   "menu.projectsFailed": "Impossibile caricare i progetti. Riapri il menu.",
@@ -99,6 +104,7 @@ const italian = {
 const french = {
   "menu.sessionActions": "Actions",
   "menu.moveSession": "Déplacer la session vers un autre projet",
+  "menu.scheduledPrompts": "Prompts planifiés",
   "menu.loadingProjects": "Chargement des projets…",
   "menu.noProjects": "Aucun autre projet trouvé.",
   "menu.projectsFailed": "Impossible de charger les projets. Rouvrez le menu.",
@@ -118,6 +124,7 @@ const french = {
 const german = {
   "menu.sessionActions": "Aktionen",
   "menu.moveSession": "Sitzung in ein anderes Projekt verschieben",
+  "menu.scheduledPrompts": "Geplante Prompts",
   "menu.loadingProjects": "Projekte werden geladen…",
   "menu.noProjects": "Keine weiteren Projekte gefunden.",
   "menu.projectsFailed": "Projekte konnten nicht geladen werden. Öffne das Menü erneut.",
@@ -137,6 +144,7 @@ const german = {
 const chineseSimplified = {
   "menu.sessionActions": "操作",
   "menu.moveSession": "将会话移动到另一个项目",
+  "menu.scheduledPrompts": "计划提示",
   "menu.loadingProjects": "正在加载项目…",
   "menu.noProjects": "未找到其他项目。",
   "menu.projectsFailed": "无法加载项目。请重新打开菜单。",
@@ -156,6 +164,7 @@ const chineseSimplified = {
 const chineseTraditional = {
   "menu.sessionActions": "操作",
   "menu.moveSession": "將工作階段移至另一個專案",
+  "menu.scheduledPrompts": "排程提示",
   "menu.loadingProjects": "正在載入專案…",
   "menu.noProjects": "找不到其他專案。",
   "menu.projectsFailed": "無法載入專案。請重新開啟選單。",
@@ -294,7 +303,7 @@ const providerUsageTranslations = {
   "Uso por modelo": { en: "Usage by model", ptBR: "Uso por modelo", ptPT: "Uso por modelo", es: "Uso por modelo", it: "Utilizzo per modello", fr: "Utilisation par modèle", de: "Verwendung nach Modell", zhHans: "按型号使用", zhHant: "按型號使用" },
   "Sem preço": { en: "Unpriced", ptBR: "Sem preço", ptPT: "Sem preço", es: "Sin precio", it: "Senza prezzo", fr: "Sans prix", de: "Ohne Preis", zhHans: "未定价", zhHant: "未定價" },
   "Custos são estimativas registradas pelo OpenCode; podem não refletir créditos ou preços negociados.": { en: "Costs are estimates recorded by OpenCode; may not reflect credits or negotiated prices.", ptBR: "Custos são estimativas registradas pelo OpenCode; podem não refletir créditos ou preços negociados.", ptPT: "Custos são estimativas registradas pelo OpenCode; podem não refletir créditos ou preços negociados.", es: "Los costos son estimaciones registradas por OpenCode; Es posible que no reflejen créditos o precios negociados.", it: "I costi sono stime registrate da OpenCode; potrebbero non riflettere crediti o prezzi negoziati.", fr: "Les coûts sont des estimations enregistrées par OpenCode ; peut ne pas refléter les crédits ou les prix négociés.", de: "Bei den Kosten handelt es sich um von OpenCode erfasste Schätzungen; spiegelt möglicherweise keine Gutschriften oder ausgehandelten Preise wider.", zhHans: "成本是 OpenCode 记录的估计值；可能不反映积分或协商价格。", zhHant: "成本是 OpenCode 記錄的估計值；可能不反映積分或協商價格。" },
-  "Conta do ChatGPT alterada": { en: "ChatGPT account changed", ptBR: "Conta do ChatGPT alterada", ptPT: "Conta do ChatGPT alterada", es: "Cuenta ChatGPT cambiada", it: "L'account ChatGPT è cambiato", fr: "Le compte ChatGPT a été modifié", de: "ChatGPT-Konto geändert", zhHans: "ChatGPT 帐户已更改", zhHant: "ChatGPT 帳戶已更改" },
+  "Conta do provedor alterada": { en: "Provider account changed", ptBR: "Conta do provedor alterada", ptPT: "Conta do fornecedor alterada", es: "Cuenta del proveedor cambiada", it: "Account del provider modificato", fr: "Compte fournisseur modifié", de: "Anbieterkonto geändert", zhHans: "提供商帐户已更改", zhHant: "提供者帳戶已變更" },
   "Não foi possível trocar a conta": { en: "Unable to change account", ptBR: "Não foi possível trocar a conta", ptPT: "Não foi possível trocar a conta", es: "No se puede cambiar de cuenta", it: "Impossibile cambiare account", fr: "Impossible de changer de compte", de: "Konto kann nicht geändert werden", zhHans: "无法更改帐户", zhHant: "無法變更帳戶" },
   "Cotas por provedor indisponíveis": { en: "Quotas per provider unavailable", ptBR: "Cotas por provedor indisponíveis", ptPT: "Cotas por provedor indisponíveis", es: "Cuotas por proveedor no disponibles", it: "Quote per fornitore non disponibili", fr: "Quotas par fournisseur indisponibles", de: "Kontingente pro Anbieter nicht verfügbar", zhHans: "每个提供商的配额不可用", zhHant: "每個提供者的配額不可用" },
   "Cota indisponível": { en: "Quota unavailable", ptBR: "Cota indisponível", ptPT: "Cota indisponível", es: "Cuota no disponible", it: "Quota non disponibile", fr: "Quota indisponible", de: "Kontingent nicht verfügbar", zhHans: "配额不可用", zhHant: "配額不可用" },

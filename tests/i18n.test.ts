@@ -49,6 +49,16 @@ describe("translate", () => {
     expect(translate("pt-BR", "menu.sessionActions")).toBe("Ações")
   })
 
+  it("translates the scheduled-prompts Actions-menu entry", () => {
+    expect(translate("en", "menu.scheduledPrompts")).toBe("Scheduled prompts")
+    expect(translate("pt-BR", "menu.scheduledPrompts")).toBe("Prompts agendados")
+  })
+
+  it("uses provider-neutral copy after activating an account", () => {
+    expect(translateText("en", "Conta do provedor alterada")).toBe("Provider account changed")
+    expect(translateText("pt-BR", "Conta do provedor alterada")).toBe("Conta do provedor alterada")
+  })
+
   it("resolves regional locales through their base language", () => {
     expect(translate("pt-AO", "menu.moveSession")).toBe("Mover sessão para outro projeto")
   })

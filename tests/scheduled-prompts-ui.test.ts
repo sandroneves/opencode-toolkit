@@ -33,6 +33,15 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(panel).not.toMatch(/scheduled-prompts-empty[\s\S]*?panel\.create/)
   })
 
+  it("adds scheduled prompts to the session Actions menu using its existing panel", () => {
+    const gui = source("../src/gui.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(gui).toMatch(/label: t\("menu\.scheduledPrompts"\)[\s\S]*?onSelect: \(\) => ctx\.layout\.open\(scheduledPromptsPanelKey\(ctx\.id\), input\.session\)/)
+    expect(register).toContain("export function scheduledPromptsPanelKey")
+    expect(register).toContain("ctx.add(SettingsPage")
+  })
+
   it("hides the create action while its editor is open", () => {
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
     expect(panel).toMatch(/<Show when={!editorOpen\(\)}>[\s\S]*?props\.t\("panel\.create"\)[\s\S]*?<\/Show>/)

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 import {
+  accountDisplayIdentity,
   authLabel,
   availabilityFor,
   bestAccountID,
@@ -14,7 +15,9 @@ import {
   knownPercent,
   quotaPillSummary,
   quotaSummaryTone,
+  selectComposerPillAccount,
   sortAccounts,
+  supportsCredentialActivation,
   usageWindowLabel,
   usageText,
   windowLevel,
@@ -74,8 +77,8 @@ test("quota summaries prioritize known windows and never invent an unknown perce
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
   }), 220)
   assert.match(result, /5h 42%/)
-  assert.match(result, /7d 71%/)
-  assert.doesNotMatch(result, /person/)
+  assert.doesNotMatch(result, /7d 71%/)
+  assert.match(result, /person@example\.com/)
   assert.equal(quotaPillSummary(account({
     primary: { windowSeconds: 18_000, remainingPercent: 42 },
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
@@ -186,6 +189,86 @@ test("compact identity helpers use only an email local part and preserve plain l
   assert.equal(compactAccountName(account({ email: "", label: "OpenAI" })), "conta sem e-mail")
   assert.equal(compactAccountLabel(account({ email: "person@example.com" })), "person")
   assert.equal(compactAccountLabel(account({ email: "", label: "OpenRouter" })), "OpenRouter")
+})
+
+test("account display identity preserves credential labels without an email", () => {
+  assert.equal(accountDisplayIdentity(account({
+    providerID: "openrouter",
+    providerName: "OpenRouter",
+    email: "",
+    label: "Personal account",
+  })), "Personal account")
+  assert.equal(accountDisplayIdentity(account({
+    providerID: "openrouter",
+    providerName: "OpenRouter",
+    email: "",
+    label: "OpenRouter",
+  })), "conta sem e-mail")
+})
+
+test("composer pill identifies the active OpenRouter credential first", () => {
+  const openAI = account({ id: "openai-active", providerID: "openai", active: true })
+  const openRouter = account({
+    id: "openrouter-active",
+    providerID: "openrouter",
+    providerName: "OpenRouter",
+    email: "router@example.com",
+    active: true,
+  })
+
+  assert.equal(selectComposerPillAccount([openAI, openRouter])?.id, "openrouter-active")
+})
+
+test("composer pill falls back to other active and successful accounts", () => {
+  const openAI = account({ id: "openai-active", providerID: "openai", active: true })
+  const available = account({ id: "openrouter-available", providerID: "openrouter", active: false })
+
+  assert.equal(selectComposerPillAccount([openAI, available])?.id, "openai-active")
+  assert.equal(selectComposerPillAccount([{ ...available, ok: false }, available])?.id, "openrouter-available")
+})
+
+test("credential switching is supported for OpenAI and OpenRouter accounts", () => {
+  assert.equal(supportsCredentialActivation(account({ providerID: "openai" })), true)
+  assert.equal(supportsCredentialActivation(account({ providerID: "openrouter" })), true)
+  assert.equal(supportsCredentialActivation(account({ providerID: "anthropic" })), false)
+})
+
+test("composer pill summary preserves full email when it fits and compacts it when narrow", () => {
+  const usage = account({
+    providerName: "OpenRouter",
+    providerID: "openrouter",
+    email: "person@example.com",
+    windows: [
+      { windowSeconds: 18_000, remainingPercent: 42 },
+      { windowSeconds: 604_800, remainingPercent: 71 },
+    ],
+  })
+  const wide = quotaPillSummary(usage, 874, "en")
+  const narrow = quotaPillSummary(usage, 310, "en")
+
+  assert.match(wide, /person@example\.com/)
+  assert.match(wide, /5h 42%/)
+  assert.match(wide, /7d 71%/)
+  assert.match(narrow, /person/)
+  assert.doesNotMatch(narrow, /person@example\.com/)
+  assert.match(narrow, /5h 42%/)
+})
+
+test("composer pill keeps a long credential label when only one quota window fits", () => {
+  const usage = account({
+    providerID: "openrouter",
+    providerName: "OpenRouter",
+    email: "",
+    label: "Personal account",
+    windows: [
+      { windowSeconds: 18_000, remainingPercent: 42 },
+      { windowSeconds: 604_800, remainingPercent: 71 },
+    ],
+  })
+  const summary = quotaPillSummary(usage, 300, "en")
+
+  assert.match(summary, /Personal account/)
+  assert.match(summary, /5h 42%/)
 })
 
 test("best-account suggestion requires multiple complete usable accounts", () => {
