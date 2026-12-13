@@ -25,7 +25,7 @@ describe("provider usage composer summary", () => {
 
     expect(summary).toContain("5h 64%")
     expect(summary).toContain("7d 12%")
-    expect(summary).toContain("user")
+    expect(summary).not.toContain("user")
     expect(availabilityFor(account).level).toBe("orange")
   })
 
@@ -36,31 +36,35 @@ describe("provider usage composer summary", () => {
     expect(summary).not.toMatch(/\d+%/)
   })
 
-  it("wires viewport-measured width and robust resize observation into the pill", () => {
+  it("builds a concise provider/quota pill label without account identity", () => {
     const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
-    expect(gui).toContain("Math.min(PILL_WIDTH, viewportWidth === undefined ? PILL_WIDTH : viewportWidth * PILL_VIEWPORT_RATIO)")
-    expect(gui).toContain("quotaPillSummary(active, pillWidth()")
-    expect(gui).toContain("new ResizeObserver")
-    expect(gui).toContain("new MutationObserver")
-    expect(gui).toContain("window.requestAnimationFrame")
-    expect(gui).toContain('window.addEventListener("resize", scheduleMeasure)')
-    expect(gui).toContain("pillObserver?.disconnect()")
-    expect(gui).toContain("pillMutation?.disconnect()")
+    const usage: ProviderUsageAccount = {
+      ...account,
+      providerID: "openrouter",
+      providerName: "OpenRouter",
+      label: "OpenRouter 2",
+      email: "",
+      windows: [{ label: "Crédito", remainingPercent: 10 }],
+    }
+    expect(quotaPillSummary(usage, 260)).toBe("OpenRouter · Crédito 10%")
+    expect(gui).toContain("quotaPillSummary(active, availableComposerWidth(")
+    expect(gui).toContain("title: `${usageTranslate(ctx.locale.locale(), \"Cotas por provedor\")} — ${summary}`")
+    expect(gui).not.toContain("accountEmail(active)")
   })
 
-  it("lets the capsule grow to its dynamic content width within the viewport cap", () => {
-    const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
-    const css = readFileSync(new URL("../src/provider-usage/ui/dashboard.css", import.meta.url), "utf8")
-
-    expect(gui).toContain('pill?.classList.add("codex-provider-usage-composer-pill")')
-    expect(gui).toContain('pill?.style.setProperty("--codex-provider-usage-pill-max-width", `${width}px`)')
-    expect(css).toMatch(/\.codex-provider-usage-composer-pill\s*\{[^}]*width:\s*max-content[^}]*max-width:\s*min\(var\(--codex-provider-usage-pill-max-width\),\s*100%\)/s)
+  it("uses a compact viewport-aware width budget for the host pill", () => {
+    expect(availableComposerWidth(400)).toBe(260)
+    expect(availableComposerWidth(200)).toBe(156)
+    expect(availableComposerWidth(1600)).toBe(260)
+    expect(availableComposerWidth()).toBe(260)
   })
 
-  it("calculates a viewport-safe dynamic width for the pill", () => {
-    expect(availableComposerWidth(400)).toBeCloseTo(312)
-    expect(availableComposerWidth(1600)).toBe(874)
-    expect(availableComposerWidth()).toBe(874)
+  it("lets the host own pill sizing and updates the summary budget on resize", () => {
+    const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+    expect(gui).toContain('window.addEventListener("resize", updateViewportWidth)')
+    expect(gui).toContain('window.removeEventListener("resize", updateViewportWidth)')
+    expect(gui).not.toContain("[data-composer-pill]")
+    expect(gui).not.toContain("codex-provider-usage-composer-pill")
   })
 
   it("wires OpenRouter account identity and activation into the UI", () => {

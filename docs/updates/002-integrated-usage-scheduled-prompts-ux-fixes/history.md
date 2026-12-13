@@ -101,3 +101,20 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Completed since prior entry:** Reviewed the final source, tests, generated package entry, and update records after the narrow-width identity refinement. The final working tree contains only the scoped implementation, regressions, generated package entry, and update documentation.
 - **Verification:** `git diff --check` — exit 0. `git status --short` and `git diff --stat` reviewed; no unrelated files or whitespace errors found. The independent reviewer confirmed the narrow-width identity fix and reported no new findings.
 - **Next action:** After separate authorization, load/restart the host and manually verify detailed usage; no install, reload, credential activation, or provider request has occurred.
+
+## 2026-12-13 — Removed account identity from the quota pill
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** The user clarified that the composer pill should show provider and quota/token percentages only, without account identity. Local source and test checks pass; final diff review and the command-palette alternative decision remain.
+- **Completed since prior entry:** Removed account names/emails from the composer pill summary and accessible name. Removed the unsupported host-DOM width override and retained a concise viewport-aware summary; OpenRouter account selection and identity remain in the quota dashboard. Inspected the installed GUI API and confirmed the Home quick-action list has no plugin extension point.
+- **Decisions / blockers:** The closest supported Home-adjacent option is a featured/suggested command-palette entry to the scheduler Settings page; await the user's choice before adding this different surface. Analytics still needs a separately authorized host reload for runtime verification.
+- **Verification:** RED: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — failed as expected before implementation, 2 files / 6 failing / 19 passing, exit 1. GREEN: same command — 2 files / 25 tests, exit 0. Expanded focused tests — `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — 4 files / 50 tests, exit 0. Final `npm test` — 17 files / 134 tests, exit 0. `npm run typecheck` — exit 0 after removing a stale test import. `npm run build:gui` — exit 0, regenerated the tracked bundle. Final diff/whitespace review remains pending.
+- **Next action:** Review the settled diff, ask whether the user wants the scheduler command in the featured/suggested command palette, and retain the separate host-reload authorization boundary.
+
+## 2026-12-13 — Reviewed account-free pill follow-up
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** Local implementation and final diff review are complete. The exact Home quick-action list is not extensible through the installed plugin GUI API; user choice on the command-palette alternative is open. Analytics runtime verification remains blocked on separate host-reload authorization.
+- **Completed since prior entry:** Reviewed the settled implementation, tests, generated bundle, and update records; the working tree contains only the scoped pill changes and their evidence.
+- **Verification:** `git diff --check` — passed, exit 0. `git status --short` and `git diff --stat` reviewed; no unrelated files found.
+- **Next action:** Ask whether to add the scheduler command as a featured/suggested command-palette entry. Separately obtain authorization before reloading the host for analytics verification.

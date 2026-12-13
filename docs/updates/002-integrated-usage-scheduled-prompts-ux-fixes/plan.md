@@ -6,8 +6,8 @@
 - **Status:** `in_progress`
 - **Created:** `2026-12-11`
 - **Last updated:** `2026-12-13`
-- **Situation:** The final pill-identity refinement passes focused/full tests, typecheck, GUI build, and diff review. The earlier detailed-usage runtime check still needs a separately authorized host reload.
-- **Next action:** After separate authorization, reload the host and manually verify detailed usage. Keep the update `in_progress` until that runtime criterion is evidenced.
+- **Situation:** The account-free provider/quota pill passes 50 focused tests and the 134-test suite; typecheck, GUI build, and final diff review pass. The Home quick-action list has no plugin slot, so the command-palette alternative awaits the user's choice. Earlier detailed-usage runtime verification still needs a separately authorized host reload.
+- **Next action:** Ask whether the user wants the featured/suggested command-palette alternative. After separate authorization, reload the host and manually verify detailed usage; keep the update `in_progress` until that runtime criterion is evidenced.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Update 001](../001-opencode-toolkit-consolidation/plan.md); [Provider usage spec](../../../spec/SPEC-provider-usage.md); [Scheduled prompts spec](../../../spec/SPEC-scheduled-prompts.md)
@@ -24,9 +24,15 @@ The user additionally asked that this session's work be tracked using the reposi
 
 The user asked to widen the composer pill showing provider/account information so its content is visible, preferably with dynamic sizing. They reported multiple OpenRouter accounts and want to choose which configured account is used and see which one is active in the pill. They also asked for a Prompts Agendados shortcut near Configurações in the sidebar and in the top-right Ações menu. In clarification, the user confirmed “OpenHolder” means OpenRouter and confirmed both shortcut locations. The current plugin GUI API has no top-level app-sidebar contribution; when offered the existing Settings-area page plus the Actions menu as an alternative, the user approved that route.
 
+### User follow-up — 2026-12-13 (pill contents and Home actions)
+
+The user reported that the pill still truncates after the account name and quota text, then clarified: “Não precisa colocar com a informação do nome da conta. tá bom? somente do do provedor e dos percentuais ali com enfim as informações de token, tá bom? Resumindo, remove, você pode remover a informação na conta.” The current requirement is to omit account names/emails from the pill and show only the provider and available quota/credit percentages; account selection and identity remain in the quota dashboard.
+
+The user also asked whether Prompts Agendados should appear in the Home quick-action list shown in the attached screenshot (“Devem interessar aí também, não?”). The installed GUI API exposes no Home-action slot; its closest built-in launch surface is the featured/suggested command palette. The existing GUI command can navigate to the scheduler Settings page without an active session, but adding it there is a different location and awaits the user's choice.
+
 ### Objective
 
-Fix the reported provider-usage modal sizing/scrolling and analytics loading failure; make the composer account/status pill adapt to its content and available width; allow selection among configured OpenRouter accounts and clearly identify the active one; simplify the scheduled-prompts settings layout; ensure the editor can discover sessions without a mounted current session and can filter large session lists; retain the existing Settings-area Prompts Agendados entry as the approved sidebar alternative and add a top-right Actions-menu entry.
+Fix the reported provider-usage modal sizing/scrolling and analytics loading failure; show provider and quota information without account identity in a concise, viewport-aware pill label; allow selection among configured OpenRouter accounts in the quota dashboard; simplify the scheduled-prompts settings layout; ensure the editor can discover sessions without a mounted current session and can filter large session lists; retain the existing Settings-area Prompts Agendados entry and add a top-right Actions-menu entry.
 
 ### Scope
 
@@ -36,11 +42,12 @@ Fix the reported provider-usage modal sizing/scrolling and analytics loading fai
   - Identify and fix the concrete cause of the detailed-usage data load failure; preserve read-only local analytics and show actionable, non-sensitive errors.
   - Remove redundant headings and create buttons from the scheduled-prompts settings page while preserving a suitable header/action in the standalone panel.
   - Discover sessions from the available OpenCode servers even when the Settings page has no mounted current session; preserve each selected session's server identity.
-- Add a keyboard-accessible text filter for loaded sessions, matching session title, ID, and server, plus explicit loading/error/empty/no-match states.
-- Keep composite server/session option values free of control-character delimiters so selected sessions submit reliably.
-  - Make the composer account/status pill size dynamically to show its complete content within the available composer width, with a usable narrow-width fallback.
-  - Allow choosing among already configured OpenRouter accounts and show the selected account in the pill.
+  - Add a keyboard-accessible text filter for loaded sessions, matching session title, ID, and server, plus explicit loading/error/empty/no-match states.
+  - Keep composite server/session option values free of control-character delimiters so selected sessions submit reliably.
+  - Make the composer account/status pill show the provider and available quota/credit percentages without account name/email, using a concise width-aware summary.
+  - Allow choosing among already configured OpenRouter accounts from the quota dashboard.
   - Retain the existing Prompts Agendados Settings page as the approved Settings-area shortcut and add an entry to the top-right Ações menu.
+  - Determine whether the exact Home quick-action list can be extended; use only a supported plugin API.
   - Add focused regression coverage and update this execution record.
 - Excluded:
   - Creating, editing, or deleting provider credential values; modifying OpenCode authentication configuration; making authenticated provider requests; or sending scheduled prompts.
@@ -62,9 +69,11 @@ The planned source changes do not include installation or cutover. Automated tes
 ### Current state and affected contracts
 
 - `src/gui.tsx` contributes the provider-usage composer pill and renders `PanelTabs` inside the pill menu.
-- `src/gui.tsx` currently chooses the first active account across all providers for the composer pill, falling back to the first successful account; it does not prefer OpenRouter. `src/provider-usage/ui/dashboard.tsx` exposes an activation button only for non-active OpenAI accounts. The existing activation RPC accepts a credential ID and calls `ctx.credential.activate`; OpenRouter connections are already returned as provider accounts and the host marks the active credential.
-- The follow-up can reuse the existing credential-activation contract for OpenRouter account selection; do not infer separate credentials from account labels alone. Ensure the pill identifies the active OpenRouter account rather than another provider's account.
-- `src/gui.tsx` registers the top-right session header Actions menu and can add a scheduler action. The installed `@opencode/plugin` 2.5.1 GUI slot types expose no global application-sidebar contribution. Scheduled Prompts already has a Settings page and command, but neither appears as a top-level item beside Configurações in the app sidebar.
+- `src/gui.tsx` prefers the active OpenRouter account for its provider/quota pill. `src/provider-usage/ui/dashboard.tsx` exposes account identity and activation controls for supported accounts; the existing activation RPC accepts a credential ID and calls `ctx.credential.activate`.
+- The user clarified that the pill must omit account names/emails; account switching and identifying account rows stay in the quota dashboard. The pill label and accessible name show provider and available quota/credit data only.
+- The installed `@opencode/plugin` 2.5.1 `ComposerPillView.label` contract says long text truncates; the host owns capsule width and exposes no supported width property. The screenshot confirms the DOM-style override did not prevent cutoff, so use concise content instead of styling host internals.
+- The exact Home quick-action list in the screenshot has no contribution point in the installed GUI API: `SlotMap` has only `window.bottom`, `session.header`, `session.location.menu`, and `session.panel.end`; `MenuItem` covers session-panel and server menus. The closest supported global action is a featured/suggested `Command`, which can route to the scheduler Settings page without an active session. See [official GUI plugin docs: Commands and Slots](https://opencode.ai/docs/build/plugins/gui/) and local `node_modules/@opencode/plugin/dist/gui/registries.d.ts`.
+- `src/gui.tsx` registers the top-right session header Actions menu. Scheduled Prompts already has a Settings page and command; the user approved the existing Settings-area page plus an Actions-menu item as the alternative to a top-level sidebar item.
 - `src/provider-usage/ui/dashboard.css` set scrollable `.codex-panel-content` and `.codex-body`; the quota tab now suppresses the outer scroll container with a more-specific selector so `.codex-body` owns scrolling. The prior plugin dimensions are confirmed from its local source.
 - `src/provider-usage/ui/analytics-view.tsx` surfaces the thrown RPC error from `load`; `src/gui.tsx` calls `ctx.client.rpc(ProviderUsage).analytics(...)`.
 - The analytics RPC contract used a JSON Schema `pattern` on optional `sessionID`. The running OpenCode 2.5.0 RPC validator rejects schemas containing `pattern` unless pattern validation is explicitly enabled, before the handler runs; its error is reduced by the UI to the generic fallback. The handler already checks ID length/control characters, so the schema regex was redundant and has been removed.
@@ -87,8 +96,8 @@ The planned source changes do not include installation or cutover. Automated tes
 | Filter the loaded options locally with a labeled text input and encode selected server/session IDs as a JSON tuple. | Add server-side search/pagination or replace the select with a custom combobox; join IDs with a delimiter. | The session API returns a server-scoped list and has no pagination in the available contract; a text input plus native select preserves keyboard selection. JSON encoding avoids control-character delimiters being sanitized by HTML form controls and supports IDs containing punctuation. |
 | Fix the analytics root cause rather than suppressing the visible error. | Replace all failures with a generic empty state; silently fall back to zero data. | Fallback would hide local database/schema/runtime faults and misrepresent usage. Preserve read-only behavior and meaningful safe errors. |
 | Use prior standalone plugin source as the modal size baseline if available; otherwise document the best verifiable local reference before choosing dimensions. | Guess pixel values from the screenshot. | Avoid arbitrary dimensions and preserve known prior behavior where source evidence exists. |
-| Size the composer pill from its content while respecting its containing width; expose a clear compact fallback when viewport space is constrained. | Fixed wider width; unbounded max-content; hide or truncate without an accessible full value. | The pill should show useful account/quota context without overflowing or squeezing composer controls. Keep the complete value accessible at constrained widths. |
-| Select only among configured OpenRouter accounts exposed by the host/provider contract and reflect the selection in the pill. | Add credential entry/storage or switch auth configuration directly. | Preserve OpenCode's credential ownership and avoid creating a second secret-management path. If the host contract does not expose safe account selection, record the limitation instead of bypassing it. |
+| Keep the composer pill label concise: provider plus available quota/credit data, without account identity, and size the summary budget for the host's truncation behavior. | Keep account name/email in the pill; override host DOM width; show an unbounded max-content label. | The user asked to remove account information from the pill, and the host API documents truncation with no width option. The existing pill menu/dashboard remains the detailed, interactive surface. |
+| Select only among configured OpenRouter accounts in the quota dashboard. | Add credential entry/storage or switch auth configuration directly. | Preserve OpenCode's credential ownership and avoid creating a second secret-management path. |
 | Retain the existing scheduler Settings page as the approved Settings-area shortcut and register a new Actions-menu item. | Create a parallel navigation system or duplicate scheduler UI. | The current plugin API has no global sidebar slot. Reuse the same scheduler surface and preserve existing menu behavior. |
 
 ### Dependencies and risks
@@ -102,14 +111,14 @@ The planned source changes do not include installation or cutover. Automated tes
 ### Open questions
 
 - The live OpenCode host continues serving the previously loaded RPC schema and needs a host reload/restart before the local source change can be runtime-verified. No plugin installation or live configuration change is authorized by this update.
-- Final code reviews found that non-email OpenRouter credential labels were not shown, full-email sizing coverage lacked quota windows, and narrow summaries could drop a long credential label to retain both quota windows. Each issue has a targeted regression and a fix; see the execution record.
+- The exact Home quick-action list cannot be extended by the installed GUI plugin API. Await the user's choice on whether to add the existing scheduler command as a featured/suggested command-palette entry instead.
 
 ## 4. Phases and acceptance criteria
 
 | Phase | Tasks in `execution.md` | Completion criteria / checkpoint |
 |---|---|---|
 | 1. Diagnosis and regression checks | Task 1 | Modal baseline and analytics root cause are supported by source/runtime evidence; focused tests reproduce relevant failures without using live credentials/data. |
-| 2. Provider usage fixes | Task 2 | Modal matches the established prior presentation as far as evidence allows, has one intended vertical scroll surface, detailed usage loads under the supported runtime/path contract, the pill fits its content responsively, and configured OpenRouter accounts can be selected and identified. |
+| 2. Provider usage fixes | Task 2 | Modal matches the established prior presentation as far as evidence allows, has one intended vertical scroll surface, detailed usage loads under the supported runtime/path contract, the pill shows concise provider/quota data without account identity, and configured OpenRouter accounts can be selected in the dashboard. |
 | 3. Scheduled-prompts UX, session discovery, and navigation | Task 3 | Settings view has one title/subtitle and one create action; session choices load without a current session and are searchable; panel view retains suitable context and an accessible create flow; the existing Settings-area entry remains available and the Actions-menu item opens the same scheduled-prompts surface. |
 | 4. Final verification | Task 4 | Focused tests, full `npm test`, `npm run typecheck`, `npm run build:gui`, and final diff review pass; manual UI evidence and limitations are recorded. |
 
@@ -121,7 +130,7 @@ The planned source changes do not include installation or cutover. Automated tes
 | `src/provider-usage/analytics-reader.ts` and/or RPC caller/contract | Fix only the diagnosed path/runtime/schema/contract incompatibility. | Keep database access read-only; do not hide genuine errors or expose sensitive data. |
 | `src/provider-usage/ui/analytics-view.tsx` | Adjust error handling only if needed to surface a useful safe failure and retry path. | Avoid replacing actual errors with fabricated empty usage. |
 | `src/gui.tsx` | Pass registered `ctx.icons.chatgpt`/`ctx.icons.quota` tokens to the account row, composer pill, analytics view, and quota modal title. | Type the composed GUI setup against the declared icon map; retain the OpenAI mark and distinct quota-purpose chart icon. |
-| `src/gui.tsx`, `src/provider-usage/format.ts`, `src/provider-usage/ui/dashboard.tsx`, `src/provider-usage/ui/dashboard.css` | Adapt the host-rendered pill width to the viewport, prefer the active OpenRouter account, preserve full account identity when it fits, and let users activate another configured OpenRouter account. | Use only the existing `ctx.credential.activate` contract after explicit user choice; do not create, edit, delete, log, or store credential values. The API has no pill-width property, so the CSS override is scoped to the pill marker and cleaned up with the GUI lifecycle. |
+| `src/gui.tsx`, `src/provider-usage/format.ts`, `src/provider-usage/ui/dashboard.tsx` | Render a concise, viewport-aware pill summary with provider and quota/credit data only; keep account activation and identity in the dashboard. | Respect the host's documented text truncation; do not override host DOM styles. Use only the existing `ctx.credential.activate` contract after explicit user choice; do not create, edit, delete, log, or store credential values. |
 | `src/scheduled-prompts/ui/register.tsx`, `src/scheduled-prompts/ui/panel.tsx`, `src/scheduled-prompts/ui/editor.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/i18n.ts` | Add settings-specific presentation behavior; discover sessions across listed servers without requiring a current session; add localized, accessible client-side session filtering and clear empty/error states. | Preserve server-scoped task identity, existing locale catalogs, and side-panel behavior. |
 | `src/gui.tsx` and scheduled-prompts navigation registration | Add a localized top-right session-header Actions-menu item that opens the existing scheduled-prompts surface; retain its Settings-area page as the approved sidebar alternative. | There is no global app-sidebar plugin slot; avoid duplicate Settings entries or a host workaround. |
 | `src/scheduled-prompts/main.ts`, `src/scheduled-prompts/contract.ts` | Change only if the diagnosed enumeration flow requires RPC/endpoint adjustments. | Keep IPC validated and every task bound to its chosen server. |

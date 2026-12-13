@@ -6,7 +6,6 @@ import {
   availabilityFor,
   bestAccountID,
   compactAccountLabel,
-  compactAccountName,
   formatAccountTimestamp,
   formatCountdown,
   formatLastUpdate,
@@ -77,16 +76,16 @@ test("quota summaries prioritize known windows and never invent an unknown perce
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
   }), 220)
   assert.match(result, /5h 42%/)
-  assert.doesNotMatch(result, /7d 71%/)
-  assert.match(result, /person@example\.com/)
+  assert.match(result, /7d 71%/)
+  assert.doesNotMatch(result, /person/)
   assert.equal(quotaPillSummary(account({
     primary: { windowSeconds: 18_000, remainingPercent: 42 },
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
-  }), 150), "5h 42% · 7d 71%")
+  }), 150), "OpenAI · 5h 42%")
   assert.match(quotaPillSummary(account({ primary: {} }), 220), /uso indisponível/)
 })
 
-test("quota summary chooses the identity and provider branches that fit", () => {
+test("quota summary shows provider and quota windows without account identity", () => {
   const rich = account({
     providerName: "OpenAI",
     email: "test-account@example.com",
@@ -95,7 +94,7 @@ test("quota summary chooses the identity and provider branches that fit", () => 
   })
   const wide = quotaPillSummary(rich, 874)
   assert.match(wide, /OpenAI/)
-  assert.match(wide, /test-account/)
+  assert.doesNotMatch(wide, /test-account/)
   assert.match(wide, /5h 98%/)
   assert.match(wide, /7d 3%/)
   const narrow = quotaPillSummary(rich, 0)
@@ -183,10 +182,7 @@ test("sorting puts the active account first without mutating its input", () => {
   assert.deepEqual(original.map((item) => item.id), ["first", "active"])
 })
 
-test("compact identity helpers use only an email local part and preserve plain labels", () => {
-  assert.equal(compactAccountName(account()), "person")
-  assert.equal(compactAccountName(account({ email: "another-account@example.com" })), "another-account")
-  assert.equal(compactAccountName(account({ email: "", label: "OpenAI" })), "conta sem e-mail")
+test("account label helper uses an email local part or preserves plain labels", () => {
   assert.equal(compactAccountLabel(account({ email: "person@example.com" })), "person")
   assert.equal(compactAccountLabel(account({ email: "", label: "OpenRouter" })), "OpenRouter")
 })
@@ -233,42 +229,18 @@ test("credential switching is supported for OpenAI and OpenRouter accounts", () 
   assert.equal(supportsCredentialActivation(account({ providerID: "anthropic" })), false)
 })
 
-test("composer pill summary preserves full email when it fits and compacts it when narrow", () => {
+test("composer pill shows provider and quota information without account identity", () => {
   const usage = account({
     providerName: "OpenRouter",
     providerID: "openrouter",
-    email: "person@example.com",
-    windows: [
-      { windowSeconds: 18_000, remainingPercent: 42 },
-      { windowSeconds: 604_800, remainingPercent: 71 },
-    ],
-  })
-  const wide = quotaPillSummary(usage, 874, "en")
-  const narrow = quotaPillSummary(usage, 310, "en")
-
-  assert.match(wide, /person@example\.com/)
-  assert.match(wide, /5h 42%/)
-  assert.match(wide, /7d 71%/)
-  assert.match(narrow, /person/)
-  assert.doesNotMatch(narrow, /person@example\.com/)
-  assert.match(narrow, /5h 42%/)
-})
-
-test("composer pill keeps a long credential label when only one quota window fits", () => {
-  const usage = account({
-    providerID: "openrouter",
-    providerName: "OpenRouter",
     email: "",
-    label: "Personal account",
-    windows: [
-      { windowSeconds: 18_000, remainingPercent: 42 },
-      { windowSeconds: 604_800, remainingPercent: 71 },
-    ],
+    label: "OpenRouter 2",
+    windows: [{ label: "Crédito", remainingPercent: 10 }],
   })
-  const summary = quotaPillSummary(usage, 300, "en")
+  const summary = quotaPillSummary(usage, 260, "en")
 
-  assert.match(summary, /Personal account/)
-  assert.match(summary, /5h 42%/)
+  assert.equal(summary, "OpenRouter · Crédito 10%")
+  assert.doesNotMatch(summary, /OpenRouter 2|person@example\.com/)
 })
 
 test("best-account suggestion requires multiple complete usable accounts", () => {

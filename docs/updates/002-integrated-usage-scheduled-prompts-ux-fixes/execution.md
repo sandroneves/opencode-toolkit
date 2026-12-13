@@ -41,7 +41,7 @@ automated checks from manual verification, installation, migration, and cutover.
 
 ### Task 2: Correct quota modal presentation and detailed usage loading
 
-**Description:** Implement the modal size/scroll correction using the verified baseline, repair the diagnosed analytics failure, and use the registered brand/purpose icons in the corresponding UI surfaces with regression coverage.
+**Description:** Implement the modal size/scroll correction using the verified baseline, repair the diagnosed analytics failure, use the registered brand/purpose icons in the corresponding UI surfaces, and render a concise provider/quota pill without account identity.
 
 **Dependencies:** Task 1.
 
@@ -52,8 +52,8 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] Quota modal width and height match the established prior plugin presentation as supported by evidence and adapt to viewport constraints.
 - [x] The modal has one intended vertical scroll owner; all modal content remains reachable by source-level layout rules.
 - [x] The OpenAI account row uses its registered brand mark; the modal title uses the registered quota-purpose icon.
-- [x] The composer pill expands to the measured content up to the available viewport width, preserving provider/account identity and quota details where space allows.
-- [x] The composer pill prioritizes the active OpenRouter account over other providers and identifies the selected OpenRouter account.
+- [x] The composer pill shows the provider and available quota/credit data without account name/email; its label and accessible name omit account identity.
+- [x] The composer pill prefers the active OpenRouter provider while account identity and explicit account selection remain in the quota dashboard.
 - [x] Inactive configured OpenRouter accounts can be explicitly selected through the existing credential-activation contract; the plugin changes no credential values and stores none.
 - [ ] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration.
 - [x] Read-only database behavior, privacy boundaries, and actionable safe error behavior remain intact.
@@ -123,9 +123,9 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Acceptance criteria:**
 
-- [x] Relevant focused tests pass and full test suite passes for the settled follow-up source.
-- [x] `npm run typecheck` passes for the settled follow-up source.
-- [x] `npm run build:gui` passes for the settled follow-up source.
+- [x] Relevant focused tests pass and full test suite passes for the latest pill-label follow-up.
+- [x] `npm run typecheck` passes for the latest pill-label follow-up.
+- [x] `npm run build:gui` passes for the latest pill-label follow-up.
 - [x] Final diff contains only requested fixes and their tests/docs, including the tracked package entry bundle.
 - [x] Manual verification, unavailable checks, and any remaining limitations are recorded accurately.
 
@@ -167,6 +167,23 @@ automated checks from manual verification, installation, migration, and cutover.
 - `npm run build:gui` — passed, exit 0; refreshed `dist/gui-experimental.cjs`.
 - `git diff --check` — passed, exit 0. Final status/stat and source/test/bundle/docs review found only the requested implementation and its evidence; no unrelated changes were present.
 - No host reload or live UI verification was performed.
+
+### 2026-12-13 account-free pill follow-up
+
+- The user clarified that the pill should show only provider and quota/token percentages, with no account name/email. The UI still allows choosing configured OpenRouter accounts in the quota dashboard.
+- Removed account identity from `quotaPillSummary` and the pill's accessible title; removed the DOM width override because the host API owns pill width and documents that long labels truncate. The summary now budgets for a concise provider/quota string and updates its width budget on viewport resize.
+- RED: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — failed before implementation, 2 files / 6 failing / 19 passing, exit 1.
+- GREEN: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — passed, 2 files / 25 tests, exit 0.
+- `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 4 files / 50 tests, exit 0.
+- Home quick-action API inspection found no supported GUI extension point for the exact list in the screenshot; featured/suggested command-palette entry is the closest supported alternative. User choice on that alternative is pending.
+
+### Final verification after account-free pill follow-up
+
+- `npm test` — passed, 17 files / 134 tests, exit 0.
+- `npm run typecheck` — passed, exit 0. An initial final run found a stale `compactAccountName` test import after the helper was removed; the unused import was deleted, then typecheck passed.
+- `npm run build:gui` — passed, exit 0; refreshed the tracked `dist/gui-experimental.cjs` bundle (175.98 kB, gzip 49.67 kB).
+- `git diff --check` — passed, exit 0. Final status and diff review found only the pill implementation, related tests, generated bundle, and update records.
+- No manual host UI verification, account activation, provider request, plugin installation, or host reload was performed.
 
 ## Final checkpoint
 

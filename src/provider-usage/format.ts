@@ -116,11 +116,6 @@ export function compactAccountLabel(account: AccountUsage): string {
   return email ? email.slice(0, email.indexOf("@")) : account.label
 }
 
-export function compactAccountName(account: AccountUsage, locale: AppLocaleSource = "pt"): string {
-  const email = accountEmail(account)
-  return email ? email.slice(0, email.indexOf("@")) : accountDisplayIdentity(account, locale)
-}
-
 export function selectComposerPillAccount(accounts: readonly AccountUsage[]): AccountUsage | undefined {
   return accounts.find((account) => account.providerID === "openrouter" && account.active)
     ?? accounts.find((account) => account.active)
@@ -134,8 +129,6 @@ export function supportsCredentialActivation(account: AccountUsage): boolean {
 
 export function quotaPillSummary(account: AccountUsage, availableWidth: number, locale: AppLocaleSource = "pt"): string {
   const provider = account.providerName || "OpenAI"
-  const identity = accountDisplayIdentity(account, locale)
-  const compactIdentity = compactAccountName(account, locale)
   const windows = account.windows?.length ? account.windows : [account.primary, account.secondary].filter((item): item is UsageWindow => Boolean(item))
   const labels = windows.map((window, index) => {
     const duration = window.windowSeconds
@@ -147,19 +140,12 @@ export function quotaPillSummary(account: AccountUsage, availableWidth: number, 
   }).filter((item): item is { label: string; percent: number } => item.percent !== undefined)
     .slice(0, 2)
     .map((item) => `${item.label} ${formatPercent(item.percent)}`)
-  if (!labels.length) return `${provider} · ${identity} · ${locale.toLowerCase().startsWith("en") ? "usage unavailable" : "uso indisponível"}`
+  if (!labels.length) return `${provider} · ${locale.toLowerCase().startsWith("en") ? "usage unavailable" : "uso indisponível"}`
   const candidates = [
-    `${provider} · ${identity} · ${labels.join(" · ")}`,
-    `${provider} · ${compactIdentity} · ${labels.join(" · ")}`,
-    `${provider} · ${identity} · ${labels[0]}`,
-    `${identity} · ${labels[0]}`,
-    `${provider} · ${compactIdentity} · ${labels[0]}`,
     `${provider} · ${labels.join(" · ")}`,
-    labels.join(" · "),
     `${provider} · ${labels[0]}`,
-    labels[0],
   ]
-  return candidates.find((label) => label.length * 6 + 32 <= availableWidth) ?? `${provider} · ${labels[0]}`
+  return candidates.find((label) => label.length * 7 + 40 <= availableWidth) ?? `${provider} · ${labels[0]}`
 }
 
 export function abbreviateName(name: string, max = 16): string {

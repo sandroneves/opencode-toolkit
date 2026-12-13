@@ -22,7 +22,7 @@ import { registerScheduledPromptsUi, scheduledPromptsPanelKey } from "./schedule
 
 const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
 type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons }>>[0]
-const PILL_WIDTH = 874
+const PILL_LABEL_MAX_WIDTH = 260
 const PILL_VIEWPORT_RATIO = 0.78
 const RESET_STORAGE_KEY = "codex-usage.reset-snapshot.v1"
 
@@ -37,7 +37,7 @@ function readResetSnapshot(): ResetSnapshot {
 }
 
 export function availableComposerWidth(viewportWidth?: number): number {
-  return Math.min(PILL_WIDTH, viewportWidth === undefined ? PILL_WIDTH : viewportWidth * PILL_VIEWPORT_RATIO)
+  return Math.min(PILL_LABEL_MAX_WIDTH, viewportWidth === undefined ? PILL_LABEL_MAX_WIDTH : viewportWidth * PILL_VIEWPORT_RATIO)
 }
 
 const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
@@ -47,52 +47,16 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const [refreshing, setRefreshing] = createSignal(false)
     const [switching, setSwitching] = createSignal<string>()
     const [now, setNow] = createSignal(Math.floor(Date.now() / 1000))
-    const [pillWidth, setPillWidth] = createSignal(0)
+    const [viewportWidth, setViewportWidth] = createSignal<number | undefined>(
+      typeof window === "undefined" ? undefined : window.innerWidth,
+    )
     const [analyticsRefreshVersion, setAnalyticsRefreshVersion] = createSignal(0)
     let stopped = false
     let inflight: Promise<void> | undefined
     let pendingFresh = false
     let eventRefresh: ReturnType<typeof setTimeout> | undefined
-    let measureFrame: number | undefined
-    let pillTarget: HTMLElement | undefined
-    let pillElement: HTMLElement | undefined
     const eventController = new AbortController()
-    const pillObserver = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => scheduleMeasure())
-    const pillMutation = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(() => scheduleMeasure())
-    const measurePill = () => {
-      if (typeof document === "undefined") return
-      const ariaLabel = usageTranslate(ctx.locale.locale(), "Cotas por provedor")
-      const pills = Array.from(document.querySelectorAll<HTMLElement>("[data-composer-pill]"))
-        .filter((element) => element.getAttribute("aria-label")?.startsWith(ariaLabel))
-      const pill = pills.find((element) => element.getClientRects().length > 0) ?? pills[0]
-      if (pill !== pillElement) {
-        pillElement?.classList.remove("codex-provider-usage-composer-pill")
-        pillElement?.style.removeProperty("--codex-provider-usage-pill-max-width")
-        pillElement = pill
-      }
-      const target = pill?.parentElement ?? pill
-      if (target !== pillTarget) {
-        if (pillTarget) pillObserver?.unobserve(pillTarget)
-        pillTarget = target
-        if (target) pillObserver?.observe(target)
-      }
-      if (!target) {
-        setPillWidth(0)
-        return
-      }
-      const width = availableComposerWidth(typeof window === "undefined" ? undefined : window.innerWidth)
-      // ComposerPillView exposes no width option, so scope the host style override to this pill only.
-      pill?.classList.add("codex-provider-usage-composer-pill")
-      pill?.style.setProperty("--codex-provider-usage-pill-max-width", `${width}px`)
-      setPillWidth((current) => Math.abs(current - width) > 1 ? width : current)
-    }
-    const scheduleMeasure = () => {
-      if (stopped || measureFrame !== undefined || typeof window === "undefined") return
-      measureFrame = window.requestAnimationFrame(() => {
-        measureFrame = undefined
-        measurePill()
-      })
-    }
+    const updateViewportWidth = () => setViewportWidth(window.innerWidth)
     const refresh = (fresh = false): Promise<void> => {
       if (stopped) return Promise.resolve()
       if (inflight) {
@@ -183,12 +147,13 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             title: usageTranslate(ctx.locale.locale(), "Cotas por provedor"),
           }
         }
+        const summary = quotaPillSummary(active, availableComposerWidth(viewportWidth()), ctx.locale.locale())
         const availability = availabilityFor(active)
         return {
-          label: quotaPillSummary(active, pillWidth(), ctx.locale.locale()),
-           icon: ctx.icons.quota,
+          label: summary,
+          icon: ctx.icons.quota,
           tone: availability.tone === "danger" ? "danger" : availability.tone === "warning" ? "warning" : "success",
-          title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${accountEmail(active) || active.label}${active.planType ? ` · ${formatPlan(active.planType)}` : ""}`,
+          title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${summary}`,
         }
       },
       menu: (input: ComposerPillMenuProps) => (
@@ -245,11 +210,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     })
     const usageTicker = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 15_000)
     const usageRefresh = setInterval(() => void refresh(), 120_000)
-    if (typeof document !== "undefined" && document.body && pillMutation) {
-      pillMutation.observe(document.body, { childList: true, subtree: true })
-    }
-    if (typeof window !== "undefined") window.addEventListener("resize", scheduleMeasure)
-    scheduleMeasure()
+    if (typeof window !== "undefined") window.addEventListener("resize", updateViewportWidth)
     void refresh()
     void (async () => {
       try {
@@ -438,12 +399,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       clearInterval(usageTicker)
       clearInterval(usageRefresh)
       if (eventRefresh) clearTimeout(eventRefresh)
-      if (measureFrame !== undefined && typeof window !== "undefined") window.cancelAnimationFrame(measureFrame)
-      if (typeof window !== "undefined") window.removeEventListener("resize", scheduleMeasure)
-      pillObserver?.disconnect()
-      pillMutation?.disconnect()
-      pillElement?.classList.remove("codex-provider-usage-composer-pill")
-      pillElement?.style.removeProperty("--codex-provider-usage-pill-max-width")
+      if (typeof window !== "undefined") window.removeEventListener("resize", updateViewportWidth)
     }
 }
 
