@@ -14,31 +14,53 @@ describe("reusable prompt GUI registration", () => {
     expect(registration).toContain("<ReusablePromptsManager")
   })
 
-  it("registers the composer pill and a distinct /prompt slash-menu entry", () => {
+  it("registers the featured /prompt command without a reusable-prompt composer pill", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
 
-    expect(registration).toContain("ctx.add(ComposerPill")
+    expect(registration).not.toContain("ComposerPill")
     expect(registration).toMatch(/slash:\s*\{\s*name:\s*"prompt"/)
-    expect(registration).toContain("ctx.add(Command")
+    expect(registration).toMatch(/ctx\.add\(Command,[\s\S]*?featured:\s*true/)
   })
 
-  it("uses a compact unfiltered picker for the pill and keeps the searchable dialog picker separate", () => {
+  it("adds saved prompts to the Actions menu and runs the registered command", () => {
+    const gui = source("../src/gui.tsx")
+    const actionsMenu = gui.slice(
+      gui.indexOf('at: "session.header"'),
+      gui.indexOf('at: "session.location.menu"'),
+    )
+
+    expect(actionsMenu).toContain('label: t("menu.reusablePrompts")')
+    expect(actionsMenu).toContain('ctx.commands.run(`${ctx.id}.reusable-prompts-open`)')
+  })
+
+  it("does not repeat the modal title and description inside the picker", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
-    const pill = registration.slice(registration.indexOf("ctx.add(ComposerPill"))
-    const compactPicker = invocationUi.match(
-      /export function PromptCompactPicker[\s\S]*?(?=export interface PromptVariableFormProps)/,
-    )?.[0] ?? ""
+    const openPicker = registration.slice(
+      registration.indexOf("const openPicker"),
+      registration.indexOf("const manager"),
+    )
+    const picker = invocationUi.slice(
+      invocationUi.indexOf("export function PromptPicker"),
+      invocationUi.indexOf("export interface PromptVariableFormProps"),
+    )
 
-    expect(pill).toContain("<PromptCompactPicker")
-    expect(pill).not.toContain("<PromptPicker")
+    expect(openPicker).toContain("hideHeader")
+    expect(picker).toMatch(
+      /<Show when=\{!props\.hideHeader\}>[\s\S]*?<header class="reusable-prompt-picker-header">[\s\S]*?<\/Show>/,
+    )
+    expect(picker).toContain(
+      'aria-label={props.hideHeader ? undefined : props.t("reusable.picker.title")}',
+    )
+  })
+
+  it("keeps the searchable picker for the featured command without a compact pill picker", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+    const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
+
+    expect(registration).not.toContain("<PromptCompactPicker")
+    expect(invocationUi).not.toContain("export function PromptCompactPicker")
     expect(registration).toMatch(/const openPicker[\s\S]*?<PromptPicker/)
-    expect(compactPicker).toContain("reusable-prompt-compact-picker")
-    expect(compactPicker).toContain("sortedPrompts()")
-    expect(compactPicker).not.toContain('type="search"')
-    expect(compactPicker).not.toContain("tagFilter")
-    expect(compactPicker).toContain("loading()")
-    expect(compactPicker).toContain("failed()")
   })
 
   it("uses only the current, matching routing visit and inserts without sending", () => {

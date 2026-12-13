@@ -9,8 +9,8 @@
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-13`
 - **Dedicated session title:** `Atualização 005 - Biblioteca de Prompts - Concluída`
-- **Situation:** The user formally waived `G01`–`G03` and Desktop runtime checks for this source-only delivery. Implementation, documentation, and automated verification are complete. Desktop and visual compatibility remain unverified and are not claimed.
-- **Next action:** None for source-only scope. Any future Desktop compatibility claim requires a separately authorized runtime validation.
+- **Situation:** Source-only delivery and follow-ups are complete. The user reports that an earlier build successfully created and invoked a prompt through the command-bar shortcut. The duplicate modal heading is removed, the nonworking composer pill is removed per user request, and Saved prompts is available from the existing Actions menu in source. Latest automated checks pass. Desktop behavior for the new Actions-menu path and visual compatibility remain unverified and are not claimed.
+- **Next action:** None for local source scope. Any validation of the rebuilt Desktop plugin is a separate user-run step; no installation or Desktop launch was performed.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Scheduled Prompts V1](../../../spec/SPEC-scheduled-prompts.md) · [Update 003](../003-scheduled-prompt-save/plan.md) · [OpenCode GUI plugin guide for v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/build/plugins/gui/index.mdx)
@@ -27,14 +27,21 @@ The user asked to save and register reusable, pre-made prompts and invoke them f
 - YAML front matter stores the title and tags; the remaining Markdown is the prompt body.
 - `{{name}}`-style placeholders produce required text fields when the prompt is selected. Repeated placeholders share one value. Variable types, defaults, and optional fields are not part of V1.
 - Selecting a prompt fills the current composer without sending it automatically.
-- V1 includes a compact composer-pill menu, the `/prompt` menu entry for opening the picker, and a separate right-side panel that manages and invokes prompts.
+- The original V1 request included a compact composer-pill menu, the `/prompt` menu entry, and a separate right-side panel.
 - The user approved the review recommendations, including management outside a chat, title search, a single tag filter, editor hints, multiline values, and a compatibility gate before implementation.
+
+The user later reported that the pill did nothing, then explicitly changed that
+requirement: remove the saved-prompts pill and put the shortcut in the existing
+**Actions** button menu instead. Keep `/prompt` and the right-side manager's
+**Use** action. The user also reported successful prompt creation and invocation
+via the command-bar shortcut; that is user-reported evidence for the earlier
+build only.
 
 The user’s words included: “Salvar, cadastrar, próptis, pré-prontos”; “chamar eles através de uma pílula ... através de um comando no chat ... visão lateral do lado direito”; and “prompt seria um .md ... naquele campo onde é o preenchimento poderia ser solicitada a inserção do valor.”
 
 ### Objective
 
-Give the user a personal, reusable Markdown prompt library whose templates can be tagged, filled with required values, and inserted into the current chat composer from the three requested entry points, without submitting the resulting prompt.
+Give the user a personal, reusable Markdown prompt library whose templates can be tagged, filled with required values, and inserted into the current chat composer through the Actions menu, `/prompt`, or the right-side manager, without submitting the resulting prompt.
 
 ### Scope
 
@@ -42,8 +49,9 @@ Give the user a personal, reusable Markdown prompt library whose templates can b
   - Create, edit, and delete prompt files through the Desktop GUI. Use a Toolkit-managed, user-level directory independent of the workspace, chat, and installed plugin bundle.
   - Store a unique title and zero or more free-form tags in YAML front matter; keep the prompt body as Markdown.
   - Show detected variables in the editor; accept required multiline text and reuse a value for repeated occurrences.
-  - Sort prompt titles alphabetically and prevent duplicates. Add title search and a single active tag filter to the side panel and slash picker; keep the composer pill as a compact alphabetical menu.
-  - Provide all three invocation paths, plus a Settings page for management when no conversation is open and a command-palette entry as a keyboard alternative subject to the Desktop gate.
+  - Sort prompt titles alphabetically and prevent duplicates. Add title search and a single active tag filter to the side panel and slash picker.
+  - Do not register a saved-prompts composer pill. Add a localized Saved prompts item to the existing Actions menu; it runs the existing reusable-prompt command. Keep the `/prompt` slash entry and the right-side manager's Use action.
+  - Provide a Settings page for management when no conversation is open.
   - Insert only into the conversation and routing visit that initiated invocation, for review and manual sending.
   - Keep parsing, validation, placeholder expansion, and file-store behavior testable without OpenCode host APIs.
 - Excluded:
@@ -82,9 +90,9 @@ Give the user a personal, reusable Markdown prompt library whose templates can b
 | Keep the library distinct from scheduled prompts. | Reuse scheduled-task records or extend their editor. | The user asked for immediate reusable templates; scheduled tasks have different destination, timing, and delivery behavior. A separate store avoids changing scheduler semantics or its records. |
 | Store one Markdown file per prompt in a user-level Toolkit directory. | Keep prompt bodies only in the existing JSON store; import arbitrary workspace files. | The user asked for `.md` files in a personal Toolkit folder. Files are available across chats and remain separate from project workspaces. Use a stable file identity so title edits do not require changing identity. |
 | Use YAML front matter for `title` and `tags`; keep the remaining file as Markdown body. | Put metadata in filenames or introduce a separate database schema. | The user confirmed front matter. The codec must accept only the supported metadata shape and preserve unrelated or invalid files rather than silently deleting them. |
-| Use free-form tags and alphabetical title order; reject duplicate titles. | Categories, manual ordering, or duplicate names. | Search in the panel and slash picker matches title substrings case-insensitively and combines with one exact normalized tag filter. Multiple tags may be assigned; only one may be active as a filter. The pill remains an unfiltered alphabetical list. |
+| Use free-form tags and alphabetical title order; reject duplicate titles. | Categories, manual ordering, or duplicate names. | Search in the panel and slash picker matches title substrings case-insensitively and combines with one exact normalized tag filter. Multiple tags may be assigned; only one may be active as a filter. |
 | Use `{{name}}` and collect required plain-text values before insertion. | Typed/default fields or arbitrary template code. | Use ASCII letters or `_` at the start, then ASCII letters, digits, or `_`. Names are case-sensitive; fields appear in first-occurrence order. `\{{name}}` produces literal `{{name}}` without asking for a value. Unrecognized markers remain literal. Whitespace-only values are rejected; otherwise preserve multiline input verbatim and substitute once. |
-| Use all three entry points, with the pill opening a compact menu and `/prompt` opening the picker. | Start with one surface or make the pill open the full panel. | The user requested all three and selected a compact pill menu. The right-side panel also manages the library. |
+| Use the existing Actions menu, `/prompt`, and right-side manager's Use action; do not register a composer pill. | Keep the pill, repair its click behavior, or add a new custom button. | The user explicitly asked to remove the nonworking pill and use the Actions button. The Actions-menu item delegates to the existing reusable-prompt command, avoiding a second picker flow. |
 | Bind invocation to the originating session and routing visit. | Insert into a background conversation or follow the active conversation. | Revalidate session identity and visit immediately before inserting, without an asynchronous gap. Any navigation away, including A→B→A, cancels with a localized notice. Never write to a different draft. Block in shell mode or when there is no usable normal composer; management in Settings remains available. |
 | Support selecting the Toolkit slash-menu entry, not raw Enter. | Intercept raw slash text or replace a workspace command. | Give the entry a distinct localized label (e.g. `Prompts salvos` in pt-BR). Verify selection by Toolkit identity when `/prompt` collides. If the tested host cannot distinguish it, validate `/toolkit-prompts` as an alternate name without replacing the other command; if neither works, stop and record the blocker. The inline host may already have cleared text; promise preservation only from the state the plugin receives. |
 | Use a local file store with serialized mutations, stale-write checks, and static path confinement. | Last-write-wins, workspace storage, database-only records, or native per-platform filesystem handles. | In `main`, serialize title checks and writes across Desktop windows; compare a revision of the loaded file before editing or deleting. Reject traversal and pre-existing symlink/junction escapes, and reject stale actions with reload guidance. External editing is not a supported workflow, but detected file changes must not be silently overwritten. Accept the residual TOCTOU risk from a hostile same-user process concurrently replacing paths: portable Node path-based APIs do not provide race-free handle-relative traversal, and the V1 threat model assumes trusted, non-concurrently-mutated `userData`. |
@@ -94,12 +102,12 @@ Give the user a personal, reusable Markdown prompt library whose templates can b
 
 | Risk or dependency | Impact | Mitigation, owner, or evidence needed |
 |---|---|---|
-| GUI APIs are experimental and the project pins `@opencode/plugin` at `2.5.1`. | Types and source do not prove behavior in Desktop. | Source-contract tests cover registrations and routing helpers. Desktop gestures, draft effects, pill/form lifecycle, no-chat behavior, and process/OS isolation were waived and remain unverified; do not claim host compatibility. |
+| GUI APIs are experimental and the project pins `@opencode/plugin` at `2.5.1`. | Types and source do not prove behavior in Desktop. | Source-contract tests cover registrations and routing helpers. Desktop menu behavior, draft effects, modal lifecycle, no-chat behavior, and process/OS isolation remain unverified; do not claim host compatibility. |
 | The file-store directory and write behavior are new for this feature. | Incorrect path selection or partial writes could lose user-authored prompts. | Use the host’s per-user data path, isolate files under a Toolkit-owned `prompts/` directory, validate paths, write atomically, and test failures with a temporary filesystem. |
 | Path-based checks cannot prevent a hostile concurrent process running as the same user from swapping symlinks/junctions between validation and filesystem use. | A check/use race could redirect a path-based operation outside `userData`. | V1 explicitly accepts this residual under the trusted, non-concurrently-mutated `userData` threat assumption. Static escaping links are rejected and tested. Race-free protection would require platform-specific/native handle-relative filesystem operations and is outside this update's implementation scope. |
 | Markdown front matter or one file may be malformed or unreadable. | One bad prompt could prevent the entire library from loading or risk data loss. | Parse and validate each file independently; report invalid entries, preserve the source file, and keep other valid prompts available. |
 | Prompt bodies and variable values may contain hostile or sensitive text. | Logging, HTML rendering, or recursive template expansion could expose or reinterpret content. | Render content as text, use single-pass literal replacement, do not execute Markdown or HTML, and do not log prompt bodies or filled values. |
-| Menus and dialogs may have different lifetimes. | Closing the pill can unmount the form; cancellation can lose focus. | Source keeps form ownership independent of the pill menu and includes cancellation/focus contracts. Host lifecycle, keyboard selection, focus return, and long-list scrolling remain unverified. |
+| Menus and dialogs may have different lifetimes. | Trigger dismissal can interrupt the picker or variable form. | Source owns the picker/form in host dialogs and includes cancellation/focus contracts. Host lifecycle, keyboard selection, focus return, and long-list scrolling remain unverified. |
 
 ### Open questions
 
@@ -132,6 +140,8 @@ The editor shows `cliente` and `trecho`; invocation asks for each once. `trecho`
 | 2. Library management | `005-02` | Source registers the shared side-panel/Settings manager and implements search, filtering, editing, and recovery states; source-contract tests pass. |
 | 3. Invocation surfaces | `005-03` | Source implements all three invocation routes, required variables, route guards, and insertion without a send call; source-contract tests pass. Host gestures and draft behavior are unverified. |
 | 4. Integration and release evidence | `005-04` | Localization, documentation, focused/full automated tests, typecheck, and GUI build are complete. Desktop runtime checks are waived and remain unverified. |
+| 5. Modal heading follow-up | `005-05` | The `/prompt` dialog shows its title and description once; the modal's accessible heading remains, and the embedded picker content does not repeat it. |
+| 6. Actions menu and pill removal | `005-06` | No saved-prompts composer pill is registered; the localized Actions-menu item invokes the existing reusable-prompt command. |
 
 The user waived `G01`–`G03` for source-only completion. They were not performed,
 are not marked passed, and cannot support a Desktop compatibility claim. The
@@ -153,13 +163,15 @@ automated-contract criteria only; no host-rendered or visual outcome is asserted
 | `M02` | Pure filtering sorts titles, intersects title search with one tag, and clears correctly; source includes distinct loading, empty, no-results, and failure states. |
 | `M03` | Source detects variables in first-occurrence order and preserves the editor after failed saves; source-contract tests verify these paths. |
 | `M04` | Source routes deletion through confirmation and deletes only the selected current revision; host dialog behavior is not asserted. |
-| `I01` | Source registers an alphabetical compact pill and routes selection to the shared variable flow; host pill lifecycle is not asserted. |
+| `I01` | The original pill criterion was superseded by the user's later request; source registers no reusable-prompts composer pill. |
 | `I02` | Source registers the `/prompt` command and searchable picker; slash selection/collisions and raw Enter behavior are unverified and waived. |
 | `I03` | Pure helpers and source contracts cover one required field per distinct marker, whitespace validation, and no-variable insertion. |
 | `I04` | Source cancellation paths do not insert; successful insertion calls the composer insertion/focus APIs. Host focus restoration is not asserted. |
 | `I05` | Source uses the composer insertion API and has no send/dispatch call on supported routes. Host text/attachment merge behavior is not asserted. |
 | `I06` | Pure route guards and source contracts cover A→B, A→B→A, unsupported composer contexts, and cancellation without insertion. |
-| `V01` | All new strings are in the supported locale catalog; the durable spec and user guide explain slash behavior, management from Home, file location, variable syntax, and draft/secret boundaries. |
+| `U01` | The `/prompt` dialog uses the host modal title/description once; its embedded picker omits the duplicate internal heading without removing the dialog's accessible name/description. |
+| `I07` | The existing Actions menu shows a localized Saved prompts entry and dispatches the existing `reusable-prompts-open` command; no composer pill is registered. |
+| `V01` | All new strings are in the supported locale catalog; the durable spec and user guide explain Actions-menu and slash behavior, management from Settings, file location, variable syntax, and draft/secret boundaries. |
 | `V02` | Focused tests, full suite, typecheck, and GUI build pass on the settled source. Desktop runtime, visual behavior, restart-in-host, and coexistence outcomes are outside this source-only delivery and remain unverified. |
 
 ## 5. Technical plan
@@ -168,7 +180,7 @@ automated-contract criteria only; no host-rendered or visual outcome is asserted
 flowchart LR
     Management["Side panel or Settings"] -->|List and manage| Store["Desktop main: validated library IPC"]
     Store --> Files["Personal folder: one Markdown file per prompt"]
-    Pill["Compact composer pill"] --> Select["Select template"]
+    Actions["Actions menu command"] --> Select["Select template"]
     Slash["Toolkit slash-menu entry"] --> Select
     Management -->|Use from side panel| Select
     Store -->|Template data| Select
@@ -183,15 +195,15 @@ flowchart LR
 | `src/reusable-prompts/core.ts` (new) | Pure Markdown front-matter codec, title/tag validation, placeholder parsing, and single-pass rendering. | Keep behavior independent of Desktop APIs so Vitest can cover it. Use no template evaluation. |
 | `src/reusable-prompts/main.ts` (new) | Per-user file store, static root confinement, atomic replacement, serialized mutations, revision checks, and per-file fault isolation. | Use Electron's `userData` in main and an injected test root. Actual Desktop path isolation is unverified. Stage replacements in the same directory and do not remove the old file before replacement succeeds. |
 | `src/reusable-prompts/contract.ts` (new) | Validated IPC for list/create/update/delete, including stable IDs, revisions for writes, and actionable failure categories. | Do not accept filesystem paths from the renderer. Submit variable values only to the local invocation flow; they do not cross file-store IPC. |
-| `src/reusable-prompts/ui/` (new) | Shared panel/Settings editor, title and tag filtering, compact pill, picker, and variable form. | Keep invocation state scoped to the window and routing visit; use host dialog/focus conventions and never intercept ordinary chat submission. Refresh shared library views after committed changes. |
-| `src/gui.tsx` | Register the reusable-prompts main setup and GUI setup. | Do not alter or remove scheduled-prompt registrations. |
-| `src/i18n.ts` | Add all library, validation, variable-form, empty/error, and confirmation copy across supported locales. | Follow current catalog structure and locale tests. |
-| `tests/reusable-prompts-*.test.ts` (new) | Test codec, storage, UI contracts, tag filtering, variables, and three invocation routes with mocked host APIs and temporary files. | No live prompt dispatch or writes to the user’s actual Toolkit data directory. |
+| `src/reusable-prompts/ui/` (new) | Shared panel/Settings editor, title and tag filtering, picker, and variable form. | Keep invocation state scoped to the window and routing visit; use host dialog/focus conventions and never intercept ordinary chat submission. Refresh shared library views after committed changes. |
+| `src/gui.tsx` | Register the reusable-prompts main setup and GUI setup; add the Saved prompts item to the existing Actions menu. | Dispatch through the published reusable prompt command. Do not alter or remove scheduled-prompt registrations. |
+| `src/i18n.ts` | Add all library, validation, variable-form, empty/error, confirmation, and Actions-menu copy across supported locales. | Follow current catalog structure and locale tests. |
+| `tests/reusable-prompts-*.test.ts` (new) | Test codec, storage, UI contracts, tag filtering, variables, and Actions/slash/panel invocation routes with mocked host APIs and temporary files. | No live prompt dispatch or writes to the user’s actual Toolkit data directory. |
 | `spec/SPEC-reusable-prompts.md` (new) | Record shipped behavior, supported file format, boundaries, and verification commands. | Add the capability to `spec/capability-map.md` only when the feature is implemented. |
 
 ## 6. Completion boundary
 
-- Required criteria: Source-only `S01`–`S06`, `M01`–`M04`, `I01`–`I06`, `V01`–`V02` have evidence. The user explicitly waived `G01`–`G03` and Desktop runtime portions of `V02` for this delivery; those were not run or passed.
+- Required criteria: Source-only `S01`–`S06`, `M01`–`M04`, `I01`–`I07`, `U01`, and `V01`–`V02` have evidence. The user explicitly waived `G01`–`G03` and Desktop runtime portions of `V02`; those were not run or passed.
 - Required verification: Focused reusable-prompt tests; `npm test`; `npm run typecheck`; `npm run build:gui`; `git diff --check`. No Desktop launch is required or authorized for source-only completion. Do not claim runtime or visual compatibility. Test no-send behavior with synthetic prompts and no live provider requests.
 - Documentation to update: Add `spec/SPEC-reusable-prompts.md`; update `spec/capability-map.md` and the user-facing README or guide; synchronize the execution and history records and update registry.
 - Rollback or cutover boundary: The feature uses an isolated Toolkit-owned directory and does not migrate or modify scheduled-prompt records. Rollback disables/removes the feature code but retains user-created `.md` prompt files; any deletion of those files requires a separate explicit user action.

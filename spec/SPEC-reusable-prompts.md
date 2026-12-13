@@ -72,9 +72,10 @@ text inside a value is not expanded recursively. `\{{name}}` produces literal
 
 ## GUI behavior
 
-The intended Desktop UI exposes:
+The GUI source exposes:
 
-- A compact alphabetical composer pill.
+- A **Saved prompts** item in the existing **Actions** menu. It runs the
+  registered reusable-prompts command and opens the searchable picker.
 - A `/prompt` inline slash-menu entry that opens the searchable picker. Raw
   Enter is not promised to open it; collisions and actual host selection
   behavior require `005-00` verification.
@@ -87,14 +88,14 @@ filter at a time. It provides loading, empty, no-results, load-failure, and
 invalid-file reporting states. The editor shows detected variables but does
 not ask for their values.
 
-The fill form is independent of the ephemeral pill popover. Invocation captures
-the originating session key and routing visit; immediately before insertion it
-rechecks both and requires a usable normal composer. Navigation, including
-A→B→A, cancels instead of writing into another draft. Shell mode, subagent
-views, missing sessions, and unavailable composers do not receive an insert.
-Cancel or dismissal makes no composer write. A successful insert uses the
-host's composer insertion API, preserving existing text and attachments, and
-focuses the composer.
+The picker and fill form are owned by host dialogs, not by an ephemeral menu.
+Invocation captures the originating session key and routing visit; immediately
+before insertion it rechecks both and requires a usable normal composer.
+Navigation, including A→B→A, cancels instead of writing into another draft.
+Shell mode, subagent views, missing sessions, and unavailable composers do not
+receive an insert. Cancel or dismissal makes no composer write. A successful
+insert uses the host's composer insertion API, preserving existing text and
+attachments, and focuses the composer.
 
 ## Security and privacy requirements
 
@@ -118,9 +119,10 @@ focuses the composer.
 
 Automated codec, storage, filtering, invocation-routing, registration, and
 localization tests can verify source-level contracts. They do not prove
-Desktop host behavior, Settings availability, focus restoration, pill/dialog
-lifetime, slash-command collision handling, visual layout, actual user-data
-path isolation, or integration with the existing quota pill and scheduler.
+Desktop host behavior, Settings availability, focus restoration, action-menu
+execution, dialog lifetime, slash-command collision handling, visual layout,
+actual user-data path isolation, or integration with the existing quota pill
+and scheduler.
 The user waived the `G01`–`G03` Desktop gate and runtime evidence for source-only
 update 005 completion; those behaviors remain unverified and must not be
 claimed as Desktop compatibility. Future host compatibility work requires a

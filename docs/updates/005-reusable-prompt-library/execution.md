@@ -306,12 +306,12 @@ loading, empty, no-results, failure, and confirmation behavior.
 
 ## Phase 3: Invocation surfaces
 
-### Task 005-03: Add the pill, `/prompt` command, and shared variable flow
+### Task 005-03: Add Actions, `/prompt`, and shared variable flow
 
-**Description:** Register the compact pill, Toolkit slash-menu command, and
-panel Use action. Share variable completion and insertion without sending.
-Keep form lifetime independent of the pill menu and bind each invocation to
-its originating routing visit.
+**Description:** Register the Actions-menu item, Toolkit slash-menu command,
+and panel Use action. Share variable completion and insertion without sending.
+The user's later request superseded the composer pill; do not register one.
+Bind each invocation to its originating routing visit.
 
 **Dependencies:** `005-01`, `005-02`
 
@@ -320,12 +320,13 @@ its originating routing visit.
 
 **Acceptance criteria:**
 
-- [x] `I01` — Source registers the compact alphabetical pill and routes selection to the shared variable flow; host pill lifecycle is not asserted.
+- [x] `I01` — The original pill requirement was superseded by the user's later request; source registers no reusable-prompts composer pill.
 - [x] `I02` — Source registers the `/prompt` command and searchable picker; host slash selection, collisions, and raw Enter behavior are waived and unverified.
 - [x] `I03` — Pure helpers/source contracts cover distinct required fields, whitespace validation, multiline values, and no-variable insertion.
 - [x] `I04` — Source cancellation paths do not insert; successful insertion calls composer insertion/focus APIs. Host focus restoration is not asserted.
 - [x] `I05` — Source uses the composer insertion API and contains no send/dispatch call on supported paths. Host text/attachment merge behavior is not asserted.
 - [x] `I06` — Pure route guards and source contracts cover A→B, A→B→A, unsupported composer contexts, and cancellation without insertion.
+- [x] `I07` — The existing Actions menu has a localized Saved prompts item that runs the existing `reusable-prompts-open` command; source registers no composer pill.
 
 **Verification:**
 
@@ -366,15 +367,86 @@ delivery and must not be represented as completed.
 
 **Results / evidence:**
 
-- `npm test` — exit 0, 23 files passed, 204 tests passed, 1 skipped.
+- `npm test` — exit 0, 23 files passed, 207 tests passed, 1 skipped.
 - `npm run typecheck` — exit 0.
 - `npm run build:gui` — exit 0; Vite 7.3.8 built
-  `dist/gui-experimental.cjs` (243.76 kB).
+  `dist/gui-experimental.cjs` (241.14 kB) after the Actions-menu and modal
+  accessibility follow-ups.
 - After the source-only scope and documentation updates,
   `git diff --check` — exit 0; only LF-to-CRLF working-copy warnings.
 - Desktop/runtime and visual verification was not run. The user explicitly
   waived `005-00` and `G01`–`G03` for source-only completion; they remain
   unverified and are not recorded as passed.
+
+## Phase 5: Modal heading follow-up
+
+### Task 005-05: Remove the duplicate picker heading
+
+**Description:** Keep the host dialog's accessible title and description, but
+hide the repeated picker heading from the dialog content.
+
+**Dependencies:** `005-03`
+
+**Files or interfaces:** `src/reusable-prompts/ui/invocation.tsx`,
+`src/reusable-prompts/ui/register.tsx`, `tests/reusable-prompts-registration.test.ts`
+
+**Acceptance criteria:**
+
+- [x] `U01` — The `/prompt` dialog uses the host modal title/description once; the picker content omits its duplicate heading.
+
+**Verification / evidence:**
+
+- Regression test first failed before the implementation (`npm test --
+  tests/reusable-prompts-registration.test.ts tests/reusable-prompts-ui.test.ts`
+  — exit 1, expected the picker to suppress its heading).
+- After the fix, the same focused command passed: 2 files, 20 tests.
+- Latest focused run after the modal accessible-name adjustment:
+  `npm test -- tests/reusable-prompts-registration.test.ts` — exit 0, 1 file,
+  9 tests passed.
+- Latest reusable-prompt and localization focused run:
+  `npm test -- tests/reusable-prompts-core.test.ts tests/reusable-prompts-storage.test.ts
+  tests/reusable-prompts-main.test.ts tests/reusable-prompts-ui.test.ts
+  tests/reusable-prompts-invocation.test.ts tests/reusable-prompts-registration.test.ts
+  tests/i18n.test.ts` — exit 0, 7 files, 72 passed, 1 skipped.
+- `git diff --check` after the completion/status/history updates — exit 0; only
+  LF-to-CRLF working-copy warnings.
+
+## Phase 6: Actions menu and pill removal
+
+### Task 005-06: Replace the saved-prompts pill with an Actions entry
+
+**Description:** Remove the nonworking saved-prompts composer pill and its
+compact picker. Add a localized Saved prompts item to the existing Actions
+menu and have it dispatch the existing reusable-prompts command.
+
+**Dependencies:** `005-03`, `005-05`
+
+**Files or interfaces:** `src/gui.tsx`, `src/i18n.ts`,
+`src/reusable-prompts/ui/register.tsx`, `src/reusable-prompts/ui/invocation.tsx`,
+`src/reusable-prompts/ui/invocation.css`,
+`tests/reusable-prompts-registration.test.ts`, `tests/i18n.test.ts`
+
+**Acceptance criteria:**
+
+- [x] `I01` — No saved-prompts composer pill is registered.
+- [x] `I07` — Actions-menu item dispatches the existing command, with localized labels.
+
+**Verification / evidence:**
+
+- The regression tests failed before implementation (`npm test --
+  tests/reusable-prompts-registration.test.ts tests/i18n.test.ts` — exit 1,
+  2 expected failures: missing Actions-menu entry and untranslated label).
+- After implementation, `npm test -- tests/reusable-prompts-registration.test.ts
+  tests/i18n.test.ts` — exit 0, 2 files and 26 tests passed.
+- Final focused run — exit 0, 7 files, 72 passed, 1 skipped.
+- Final `npm test` — exit 0, 23 files, 207 passed, 1 skipped.
+- Final `npm run typecheck` — exit 0.
+- Final `npm run build:gui` — exit 0; Vite 7.3.8 emitted
+  `dist/gui-experimental.cjs` (241.14 kB).
+- Final `git diff --check` — exit 0; only LF-to-CRLF working-copy warnings.
+- Desktop behavior for this latest Actions-menu build was not tested. The
+  user's successful earlier command-bar invocation is user-reported only and
+  does not validate this new menu path.
 
 ## Phase checkpoint: Local library and invocation
 
@@ -389,13 +461,14 @@ delivery and must not be represented as completed.
 
 - Source-only checkpoint is complete. `005-00` and `G01`–`G03` were waived by
   the user and were not run or passed; Desktop runtime behavior is unverified.
-- Automated evidence: final focused run — 7 files, 69 passed, 1 skipped;
-  full `npm test` — 23 files, 204 passed, 1 skipped; typecheck and GUI build
-  passed. See Task `005-04` for exact commands and outcomes.
+- Automated evidence: final focused run — 7 files, 72 passed, 1 skipped;
+  full `npm test` — 23 files, 207 passed, 1 skipped; typecheck and GUI build
+  passed. See Task `005-04` and follow-up tasks for exact commands and outcomes.
 
 ## Final checkpoint
 
 - [x] All source-only required acceptance criteria have evidence.
+- [x] Follow-up tasks `005-05` and `005-06` have source-contract evidence.
 - [x] Relevant documentation and update records are synchronized.
 - [x] Remaining risks, limitations, migration, and cutover state are recorded.
 

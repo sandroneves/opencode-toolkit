@@ -41,7 +41,6 @@ const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromp
 }
 
 const canonicalReusablePromptKeys = [
-  "pill.label", "pill.empty", "pill.loading", "pill.failed",
   "command.title", "command.description",
   "toast.noSession", "toast.navigationChanged", "toast.unavailable",
   "panel.title", "panel.description", "panel.create", "panel.empty", "panel.loading",
@@ -72,6 +71,11 @@ describe("translate", () => {
   it("translates the scheduled-prompts Actions-menu entry", () => {
     expect(translate("en", "menu.scheduledPrompts")).toBe("Scheduled prompts")
     expect(translate("pt-BR", "menu.scheduledPrompts")).toBe("Prompts agendados")
+  })
+
+  it("translates the saved-prompts Actions-menu entry", () => {
+    expect(translate("en", "menu.reusablePrompts")).toBe("Saved prompts")
+    expect(translate("pt-BR", "menu.reusablePrompts")).toBe("Prompts salvos")
   })
 
   it("uses provider-neutral copy after activating an account", () => {
@@ -179,9 +183,9 @@ describe("translate", () => {
     }
   })
 
-  it("translates saved-prompt entry points in English and Brazilian Portuguese", () => {
-    expect(translate("en", "reusable.pill.label")).toBe("Saved prompts")
-    expect(translate("pt-BR", "reusable.pill.label")).toBe("Prompts salvos")
+  it("translates the saved-prompt command in English and Brazilian Portuguese", () => {
+    expect(translate("en", "reusable.command.title")).toBe("Open saved prompts")
+    expect(translate("pt-BR", "reusable.command.title")).toBe("Abrir prompts salvos")
     expect(translateText("pt-BR", "reusable.confirm.delete", { title: "Revisão" })).toBe("Excluir “Revisão”?")
   })
 })

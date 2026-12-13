@@ -1,5 +1,5 @@
-import { Command, ComposerPill, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
-import type { ComposerPillMenuProps, DialogHandle } from "@opencode/plugin/gui"
+import { Command, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import type { DialogHandle } from "@opencode/plugin/gui"
 import { createRoot, getOwner, runWithOwner } from "solid-js"
 import type { JSX, Owner } from "solid-js"
 import { translateText } from "../../i18n"
@@ -10,7 +10,7 @@ import { capturePromptOrigin, insertPromptAtOrigin, promptOriginMatches } from "
 import type { PromptOrigin } from "../invocation"
 import type { PromptRecord } from "../types"
 import { ReusablePromptsManager } from "./manager"
-import { PromptCompactPicker, PromptPicker, PromptVariableForm } from "./invocation"
+import { PromptPicker, PromptVariableForm } from "./invocation"
 import styles from "./reusable-prompts.css?inline"
 import invocationStyles from "./invocation.css?inline"
 
@@ -106,6 +106,7 @@ export function registerReusablePromptsUi(
           origin={origin}
           currentSession={() => ctx.sessions.current()}
           t={t}
+          hideHeader
           onRouteChange={() => toastOriginFailure(origin)}
           dismiss={() => dialog.close()}
           onSelect={(prompt) => {
@@ -166,35 +167,6 @@ export function registerReusablePromptsUi(
         {manager(true)}
       </ctx.ui.SettingsLayout>
     ),
-  })
-
-  ctx.add(ComposerPill, {
-    id: REUSABLE_PROMPTS_PANEL_ID,
-    order: 10,
-    show: (input) => {
-      if (!input.screen.composer.quotable()) return
-      const origin = capturePromptOrigin(input.session)
-      if (!origin) return
-      return {
-        label: t("pill.label"),
-        title: t("pill.label"),
-        icon: "file-document",
-        menu: (menuInput: ComposerPillMenuProps) => (
-          <PromptCompactPicker
-            api={api}
-            origin={origin}
-            currentSession={() => ctx.sessions.current()}
-            t={t}
-            onRouteChange={() => toastOriginFailure(origin)}
-            dismiss={menuInput.close}
-            onSelect={(prompt) => {
-              menuInput.close()
-              beginPrompt(origin, prompt)
-            }}
-          />
-        ),
-      }
-    },
   })
 
   ctx.add(Command, {

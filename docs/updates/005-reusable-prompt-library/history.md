@@ -583,3 +583,86 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   working-copy warnings. No source changes were made after the focused run.
 - **Next action:** None for update `005` source-only scope. A future Desktop
   compatibility claim requires a separate authorized runtime validation.
+
+## 2026-12-13 — User reports command invocation success and modal duplication
+
+- **Status:** `completed` → `in_progress`.
+- **Phase / situation:** The user reports that prompt creation and invocation
+  through the command-bar shortcut succeeded. Their screenshot shows the
+  dialog title and description repeated by the embedded picker.
+- **Completed since prior entry:** Renamed the dedicated session to
+  `Atualização 005 - Biblioteca de Prompts - Em andamento`; the rename
+  operation returned that exact title. Added follow-up task `005-05` / `U01`
+  to remove the duplicate while preserving the modal heading.
+- **Decisions / blockers:** Record the successful command invocation as
+  user-reported manual validation, not as an agent-run Desktop test. `G01`–`G03`
+  remain waived for the source-only update. Do not claim host-wide visual or
+  runtime compatibility from this single path.
+- **Verification:** No fix or regression test has run yet.
+- **Next action:** Add the duplicate-heading regression assertion, confirm RED,
+  implement the minimal picker-header suppression for modal use, and verify.
+
+## 2026-12-13 — Remove the composer pill; add the Actions menu entry
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** Modal title duplication is fixed in source. The user
+  additionally reported that clicking the Saved prompts pill did nothing,
+  asked for Saved prompts in the Actions button, then explicitly directed:
+  “tira essa pílula [...] Se o atalho ficar no botão ação, já é suficiente.”
+- **Completed since prior entry:** Removed the reusable-prompts `ComposerPill`
+  and compact picker. Added a localized **Saved prompts** item to the existing
+  session-header Actions menu; it dispatches the already registered
+  `reusable-prompts-open` command. Updated every locale, user guide, feature
+  specification, plan, registry, and execution record for the changed entry
+  points. Added regression coverage for absence of the pill, Actions-menu
+  dispatch, localization, and the nonduplicated modal heading.
+- **User-reported validation:** The user reported successfully creating and
+  invoking a prompt through the command-bar shortcut on an earlier build. The
+  user also reported that the composer pill did nothing. These reports are not
+  agent-run Desktop evidence; the newly added Actions-menu route has not been
+  tested by the user or agent.
+- **Verification:** TDD RED — `npm test -- tests/reusable-prompts-registration.test.ts
+  tests/i18n.test.ts` exited 1 with the expected two failures (missing menu
+  entry and translation). GREEN — the same command exited 0: 2 files, 26 tests
+  passed. The header regression's earlier focused check passed 2 files, 20
+  tests. Full suite, typecheck, GUI build, and final diff check remain pending
+  after documentation synchronization.
+- **Decisions / blockers:** The user explicitly chose removal rather than
+  repair of the pill. Keep `/prompt` and the manager's Use action. Do not claim
+  the latest Actions-menu build works in Desktop; no install/reload or Desktop
+  launch is authorized or planned.
+- **Next action:** Run the focused reusable-prompts suite, full tests,
+  typecheck, GUI build, and `git diff --check`; then synchronize completion
+  status and preserve all Desktop limitations.
+
+## 2026-12-13 — Actions-menu follow-up verified; update completed
+
+- **Status:** `in_progress` → `completed`.
+- **Phase / situation:** Source-only implementation and both UI follow-ups are
+  complete. The reusable-prompts composer pill and compact picker are removed;
+  the existing Actions menu opens the saved-prompts command; the picker modal
+  no longer repeats its visible or inner accessible heading.
+- **Completed since prior entry:** Synchronized the plan, registry, execution
+  record, feature spec, and user guide. Renamed the dedicated session to
+  `Atualização 005 - Biblioteca de Prompts - Concluída`; the rename operation
+  returned that exact title.
+- **User-reported validation:** The user reported successful prompt creation
+  and invocation through the command-bar shortcut on an earlier build. They
+  also reported that the composer pill did nothing. The new Actions-menu path
+  has not been validated in Desktop; these reports do not establish host-wide
+  compatibility.
+- **Verification:** `npm test -- tests/reusable-prompts-core.test.ts
+  tests/reusable-prompts-storage.test.ts tests/reusable-prompts-main.test.ts
+  tests/reusable-prompts-ui.test.ts tests/reusable-prompts-invocation.test.ts
+  tests/reusable-prompts-registration.test.ts tests/i18n.test.ts` — exit 0,
+  7 files, 72 passed, 1 skipped. `npm test` — exit 0, 23 files, 207 passed,
+  1 skipped. `npm run typecheck` — exit 0. `npm run build:gui` — exit 0,
+  Vite 7.3.8 emitted `dist/gui-experimental.cjs` (241.14 kB). Final
+  `git diff --check` — exit 0, with only LF-to-CRLF working-copy warnings.
+- **Decisions / limitations:** Desktop runtime, visual behavior, actual profile
+  isolation, and the newly added Actions-menu route remain unverified. The user
+  previously waived `G01`–`G03` and Desktop runtime criteria for this
+  source-only completion. No Desktop compatibility claim is made; no install,
+  reload, launch, publication, or deployment occurred.
+- **Next action:** None for local source scope. Any additional host validation
+  is a separate user-run step.

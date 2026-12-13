@@ -1,5 +1,4 @@
 .reusable-prompt-picker,
-.reusable-prompt-compact-picker,
 .reusable-prompt-variable-form {
   display: flex;
   flex-direction: column;
@@ -20,18 +19,7 @@
   overscroll-behavior: contain;
 }
 
-.reusable-prompt-compact-picker {
-  width: min(280px, calc(100vw - 24px));
-  max-width: 100%;
-  max-height: min(360px, 60vh);
-  overflow: auto;
-  box-sizing: border-box;
-  gap: 8px;
-  overscroll-behavior: contain;
-}
-
-.reusable-prompt-picker-header h2,
-.reusable-prompt-compact-picker-header h2 {
+.reusable-prompt-picker-header h2 {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
@@ -80,7 +68,6 @@
 .reusable-prompt-picker select:focus-visible,
 .reusable-prompt-variable-form textarea:focus-visible,
 .reusable-prompt-picker button:focus-visible,
-.reusable-prompt-compact-picker button:focus-visible,
 .reusable-prompt-variable-form button:focus-visible,
 .reusable-prompt-variable-summary:focus,
 .reusable-prompt-variable-summary a:focus-visible {
@@ -263,7 +250,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .reusable-prompt-picker *,
-  .reusable-prompt-compact-picker *,
   .reusable-prompt-variable-form * {
     scroll-behavior: auto;
     transition: none;

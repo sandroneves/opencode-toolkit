@@ -21,6 +21,7 @@ export interface PromptPickerProps {
   onSelect: (prompt: PromptRecord) => void
   onRouteChange: () => void
   dismiss?: () => void
+  hideHeader?: boolean
 }
 
 function usePromptPickerData(props: PromptPickerProps) {
@@ -33,7 +34,6 @@ function usePromptPickerData(props: PromptPickerProps) {
   let routeCancelled = false
 
   const filteredPrompts = createMemo(() => filterPrompts(prompts(), query(), activeTag()))
-  const sortedPrompts = createMemo(() => filterPrompts(prompts(), "", undefined))
   const tags = createMemo(() => listPromptTags(prompts()))
 
   const load = async () => {
@@ -72,7 +72,6 @@ function usePromptPickerData(props: PromptPickerProps) {
     activeTag,
     setActiveTag,
     filteredPrompts,
-    sortedPrompts,
     tags,
     load,
   }
@@ -93,11 +92,16 @@ export function PromptPicker(props: PromptPickerProps) {
   } = usePromptPickerData(props)
 
   return (
-    <section class="reusable-prompt-picker" aria-label={props.t("reusable.picker.title")}>
-      <header class="reusable-prompt-picker-header">
-        <h2>{props.t("reusable.picker.title")}</h2>
-        <p>{props.t("reusable.picker.description")}</p>
-      </header>
+    <section
+      class="reusable-prompt-picker"
+      aria-label={props.hideHeader ? undefined : props.t("reusable.picker.title")}
+    >
+      <Show when={!props.hideHeader}>
+        <header class="reusable-prompt-picker-header">
+          <h2>{props.t("reusable.picker.title")}</h2>
+          <p>{props.t("reusable.picker.description")}</p>
+        </header>
+      </Show>
 
       <div class="reusable-prompt-picker-filters">
         <label>
@@ -148,47 +152,6 @@ export function PromptPicker(props: PromptPickerProps) {
                     <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
                   </span>
                 </Show>
-              </button>
-            </li>
-          )}
-        </For>
-      </ol>
-    </section>
-  )
-}
-
-export function PromptCompactPicker(props: PromptPickerProps) {
-  const { sortedPrompts, loading, failed, load } = usePromptPickerData(props)
-
-  return (
-    <section class="reusable-prompt-compact-picker" aria-label={props.t("reusable.picker.title")}>
-      <header class="reusable-prompt-compact-picker-header">
-        <h2>{props.t("reusable.picker.title")}</h2>
-      </header>
-
-      <Show when={loading()}>
-        <p class="reusable-prompt-picker-status" role="status">{props.t("reusable.panel.loading")}</p>
-      </Show>
-      <Show when={failed()}>
-        <div class="reusable-prompt-picker-error" role="alert">
-          <p>{props.t("reusable.picker.loadFailed")}</p>
-          <button type="button" onClick={() => void load()}>{props.t("reusable.panel.retry")}</button>
-        </div>
-      </Show>
-      <Show when={!loading() && !failed() && sortedPrompts().length === 0}>
-        <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.empty")}</p>
-      </Show>
-      <ol class="reusable-prompt-picker-list" aria-busy={loading()}>
-        <For each={sortedPrompts()}>
-          {(prompt) => (
-            <li>
-              <button
-                type="button"
-                class="reusable-prompt-picker-option"
-                disabled={loading() || failed()}
-                onClick={() => props.onSelect(prompt)}
-              >
-                <span class="reusable-prompt-picker-option-title">{prompt.title}</span>
               </button>
             </li>
           )}

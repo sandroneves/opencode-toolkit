@@ -331,6 +331,13 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
                 icon: "clock",
                 onSelect: () => ctx.layout.open(scheduledPromptsPanelKey(ctx.id), input.session),
               },
+              {
+                label: t("menu.reusablePrompts"),
+                icon: "file-document",
+                onSelect: () => {
+                  ctx.commands.run(`${ctx.id}.reusable-prompts-open`)
+                },
+              },
             ]}
           />
         </Show>

@@ -45,9 +45,10 @@ not a supported workflow.
 
 ## Insert a prompt into a draft
 
-The implementation offers three entry points:
+The implementation offers these entry points:
 
-1. Open the **Saved prompts** composer pill and select a template.
+1. Open **Actions** in the session header, choose **Saved prompts**, and select
+   a template.
 2. Type `/prompt` and select the Toolkit prompt-picker entry from the inline
    slash menu. Selecting the entry is the supported gesture; typing `/prompt`
    and pressing Enter is not promised to open the picker. A command with the
@@ -91,6 +92,6 @@ being modified adversarially during a library operation.
 
 The source and automated tests were validated locally. The user waived the
 isolated Desktop compatibility gate for source-only update 005 completion. The
-pill-to-form lifecycle, slash-menu collision behavior, focus, Settings access,
+Actions-menu execution, slash-menu collision behavior, focus, Settings access,
 file location in a real Desktop runtime, and visual compatibility have not
 been proven; no Desktop compatibility claim is made.
