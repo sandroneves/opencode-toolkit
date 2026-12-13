@@ -50,6 +50,27 @@ describe("scheduled prompt main lifecycle", () => {
     service.dispose()
   })
 
+  it("excludes an unsupported task status from execution and preserves its raw record on save", async () => {
+    const future = {
+      id: "future-status", title: "Future status", prompt: "Synthetic", serverID: "server", targetSessionID: "target",
+      schedule: { type: "once", at: 1_000 }, status: "future", nextDueAt: 1_000,
+      destination: "target", busyPolicy: "queue", history: [],
+    }
+    const store = {
+      value: { tasks: [future] as readonly unknown[] },
+      set(value: { tasks: unknown[] }) { this.value = value },
+    }
+    const write = vi.spyOn(store, "set")
+    const service = createEditorService(scheduledTaskStorage(store))
+    expect(service.list()).toEqual([])
+    await service.tick(8_000)
+    expect(write).not.toHaveBeenCalled()
+
+    const created = await service.add(editorInput)
+    expect(store.value.tasks).toEqual([created, future])
+    service.dispose()
+  })
+
   it("round-trips creation and edits without a child chat through the Desktop JSON codec", async () => {
     const codec = Schema.toCodecJson(ScheduledTasksStorageSchema)
     const storage = {
@@ -88,6 +109,9 @@ describe("scheduled prompt main lifecycle", () => {
     inboxes?: Record<string, unknown[]>
     formSession?: string
     permissionSession?: string
+    laterPageActivity?: "form" | "permission" | "inbox" | "running"
+    malformedPagination?: "array" | "missing-cursor"
+    malformedSession?: boolean
     failCheck?: boolean
   } = {}) => {
     const storage = { value: [] as any[], set(next: any[]) { this.value = next } }
@@ -95,15 +119,30 @@ describe("scheduled prompt main lifecycle", () => {
     const client = {
       permission: { list: async ({ sessionID }: { sessionID: string }) => {
         if (options.failCheck) throw new Error("unavailable")
-        return sessionID === options.permissionSession ? [{}] : []
+        return sessionID === options.permissionSession || (options.laterPageActivity === "permission" && sessionID === "descendant") ? [{}] : []
       } },
       session: {
-        form: { list: async ({ sessionID }: { sessionID: string }) => sessionID === options.formSession ? [{}] : [] },
+        form: { list: async ({ sessionID }: { sessionID: string }) =>
+          sessionID === options.formSession || (options.laterPageActivity === "form" && sessionID === "descendant") ? [{}] : [] },
         get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
-        active: async () => options.running ?? {},
-        list: async ({ parentID }: { parentID?: string } = {}) =>
-          (options.children?.[parentID ?? ""] ?? []).map((id) => ({ id })),
-        inbox: { list: async ({ sessionID }: { sessionID: string }) => options.inboxes?.[sessionID] ?? [] },
+        active: async () => options.running ?? (options.laterPageActivity === "running" ? { descendant: { type: "running" } } : {}),
+        list: async ({ parentID, cursor }: { parentID?: string; cursor?: string } = {}) => {
+          if (options.malformedSession && parentID === "target") return { data: [{}], cursor: {} }
+          if (options.malformedPagination === "array" && parentID === "target") return []
+          if (options.malformedPagination === "missing-cursor" && parentID === "target") return { data: [] }
+          if (options.laterPageActivity && parentID === "target") {
+            if (!cursor) return { data: [], cursor: { next: "later" } }
+            if (cursor === "later") return { data: [{ id: "descendant" }], cursor: { next: null } }
+          }
+          return {
+            data: (options.children?.[parentID ?? ""] ?? []).map((id) => ({ id })),
+            cursor: {},
+          }
+        },
+        inbox: { list: async ({ sessionID }: { sessionID: string }) =>
+          options.laterPageActivity === "inbox" && sessionID === "descendant"
+            ? [{ delivery: "queue" }]
+            : options.inboxes?.[sessionID] ?? [] },
         fork: async () => ({ id: "child" }),
         prompt: async ({ sessionID }: { sessionID: string }) => { sent.push(sessionID); return {} },
         message: { list: async () => [] },
@@ -140,6 +179,33 @@ describe("scheduled prompt main lifecycle", () => {
     const { sent, task } = await runIdleOnlyTask({ ...options, children: { target: ["descendant"] } })
     expect(sent).toEqual([])
     expect(task.history.at(-1)?.status).toBe("skipped")
+  })
+
+  it.each(["form", "permission", "inbox", "running"] as const)(
+    "does not send idle-only work when a descendant with %s activity is on a later page",
+    async (laterPageActivity) => {
+      const { sent, task } = await runIdleOnlyTask({ laterPageActivity })
+      expect(sent).toEqual([])
+      expect(task.history.at(-1)).toMatchObject({ status: "skipped", reason: "session-not-idle" })
+    },
+  )
+
+  it("fails closed when a paginated session response omits its cursor metadata", async () => {
+    const { sent, task } = await runIdleOnlyTask({ malformedPagination: "missing-cursor" })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)?.status).toBe("failed")
+  })
+
+  it("fails closed when a session endpoint returns a page without pagination metadata", async () => {
+    const { sent, task } = await runIdleOnlyTask({ malformedPagination: "array" })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)?.status).toBe("failed")
+  })
+
+  it("fails closed when a session page contains an entry without an ID", async () => {
+    const { sent, task } = await runIdleOnlyTask({ malformedSession: true })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)?.status).toBe("failed")
   })
 
   it("never sends an idle-only prompt if the pending request check fails", async () => {
@@ -189,7 +255,7 @@ describe("scheduled prompt main lifecycle", () => {
     const client = {
       session: {
         get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
-        active: async () => ({}), list: async () => [],
+        active: async () => ({}), list: async () => ({ data: [], cursor: {} }),
         inbox: { list: async () => [] },
         fork: async () => ({ id: "child" }),
         prompt: async () => {
@@ -230,7 +296,7 @@ describe("scheduled prompt main lifecycle", () => {
     const client = {
       session: {
         get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
-        active: async () => ({}), list: async () => [],
+        active: async () => ({}), list: async () => ({ data: [], cursor: {} }),
         inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
         prompt: async () => {
           enteredPrompt()
@@ -266,7 +332,7 @@ describe("scheduled prompt main lifecycle", () => {
     const client = {
       session: {
         get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
-        active: async () => ({}), list: async () => [],
+        active: async () => ({}), list: async () => ({ data: [], cursor: {} }),
         inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
         prompt: async () => ({}), message: { list: async () => [] },
       },
@@ -341,7 +407,7 @@ describe("scheduled prompt main lifecycle", () => {
     const entered = new Promise<void>((resolve) => { enteredPrompt = resolve })
     const client = {
       session: {
-        get: async () => ({ id: "s" }), active: async () => ({}), list: async () => [],
+        get: async () => ({ id: "s" }), active: async () => ({}), list: async () => ({ data: [], cursor: {} }),
         inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
         prompt: async () => {
           enteredPrompt()
@@ -366,6 +432,65 @@ describe("scheduled prompt main lifecycle", () => {
     await expect(provider.runNow({ id: "locked" })).rejects.toThrow(/in flight/)
     releasePrompt({})
     await running
+    provider.dispose()
+  })
+
+  it.each(["remove", "pause"] as const)("keeps provider and storage state unchanged when %s persistence fails", (action) => {
+    const original = {
+      id: "write-failure", title: "Write failure", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }
+    const storage = {
+      value: [original] as any[],
+      set: vi.fn(() => { throw new Error("write failed") }),
+    }
+    const provider = createScheduledPromptsMain({
+      storage, endpoints: new Map() as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    const beforeList = provider.list()
+    const beforeStorage = structuredClone(storage.value)
+    if (action === "remove") {
+      expect(() => provider.remove({ id: original.id })).toThrow("write failed")
+    } else {
+      expect(() => provider.pause({ id: original.id, paused: true })).toThrow("write failed")
+    }
+    expect(provider.list()).toEqual(beforeList)
+    expect(storage.value).toEqual(beforeStorage)
+    provider.dispose()
+  })
+
+  it("does not change provider or storage state or dispatch runNow when persistence fails", async () => {
+    const original = {
+      id: "run-write-failure", title: "Run write failure", prompt: "hello", serverID: "server", targetSessionID: "s",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 10 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }
+    const storage = {
+      value: [original] as any[],
+      set: vi.fn(() => { throw new Error("write failed") }),
+    }
+    let promptCount = 0
+    const provider = createScheduledPromptsMain({
+      storage,
+      endpoints: new Map([["server", {
+        session: {
+          get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+          active: async () => ({}), list: async () => ({ data: [], cursor: {} }),
+          inbox: { list: async () => [] }, fork: async () => ({ id: "child" }),
+          prompt: async () => { promptCount++; return {} },
+          message: { list: async () => [] },
+        },
+      }]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} }, now: () => 8_000,
+    })
+    const beforeList = provider.list()
+    const beforeStorage = structuredClone(storage.value)
+    await expect(provider.runNow({ id: original.id })).rejects.toThrow("write failed")
+    expect(provider.list()).toEqual(beforeList)
+    expect(storage.value).toEqual(beforeStorage)
+    expect(promptCount).toBe(0)
     provider.dispose()
   })
 
@@ -466,7 +591,7 @@ describe("scheduled prompt main lifecycle", () => {
         },
         active: async () => ({}),
         inbox: { list: async () => [] },
-        list: async () => [],
+        list: async () => ({ data: [], cursor: {} }),
         fork: async () => ({ id: "child" }),
         message: { list: async () => [] },
         messages: async () => ({ data: [] }),

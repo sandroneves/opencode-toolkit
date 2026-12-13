@@ -19,8 +19,9 @@ an update and is not listed here.
 
 Use only:
 
-- `pending` — recorded but not yet actively analyzed or implemented.
-- `in_progress` — analysis or implementation is active.
+- `pending` — recorded or in planning, including active analysis, review, and
+  plan approval; authorized execution has not started.
+- `in_progress` — authorized execution work has actually started.
 - `completed` — all stated completion criteria are met and supported by
   evidence.
 - `cancelled` — the owner stopped or closed work before its completion criteria
@@ -29,17 +30,53 @@ Use only:
 Use the situation and next-action fields to describe phases and blockers;
 do not add ad-hoc status values such as `blocked` or `testing`.
 
+## Dedicated session title
+
+Rename the OpenCode chat or session dedicated to a specific update to
+`Atualização NNN - Assunto resumido - Estado`. Use the permanent ID and
+a recognizable short subject. Map `pending` to `Pendente`, `in_progress`
+to `Em andamento`, `completed` to `Concluída`, and `cancelled` to
+`Cancelada`. Example: `Atualização 006 - Agente por fase - Pendente`.
+
+Set or correct the title when starting or resuming the dedicated session
+and when its update changes status. Do not rename unrelated or multi-topic
+sessions, plan documents, or folders. If the current client cannot rename
+the session, report the limitation and provide the exact title to apply
+manually.
+
+## Planning and implementation gate
+
+1. **Conceptual plan:** Record the problem, objective, expected behavior,
+   deliverables, exclusions, constraints, and success criteria. Resolve
+   product decisions before committing to implementation details.
+2. **Technical plan and checklist:** Inspect the relevant source and
+   contracts. Document the affected modules and interfaces, intended changes,
+   sequencing, dependencies, risks, compatibility, and verification. Map all
+   planned deliverables to stable task IDs in `execution.md`, each with
+   dependencies, observable acceptance criteria, and planned checks.
+3. **Implementation:** Start only when both plans and the checklist are
+   complete for the approved scope, no decision blocking implementation
+   remains, and the owner explicitly authorizes implementation. Record the
+   readiness and authorization in `history.md`. Approval of the plan alone
+   is not authorization to implement. If asked to implement before the gate
+   is met, identify what is missing and continue only with planning; do not
+   start implementation or mark the update `in_progress`.
+
+Keep the update `pending` until authorized execution actually starts. An
+isolated feasibility experiment needed for planning must be separately
+authorized, must not modify the product, and does not waive the gate.
+
 ## Updates
 
 | ID | Title | Status | Situation | Next action | Records |
 |---|---|---|---|---|---|
 | `001` | OpenCode Toolkit Plugin Consolidation | `in_progress` | Multiple execution criteria and the final checkpoint remain open. | Resume at the first remaining unchecked acceptance item in Task 4. | [Plan](001-opencode-toolkit-consolidation/plan.md) · [Execution](001-opencode-toolkit-consolidation/execution.md) · [History](001-opencode-toolkit-consolidation/history.md) |
-| `002` | Integrated Usage and Scheduled Prompts UX Fixes | `in_progress` | The pill summarizes selected active accounts across providers without account identities or OpenRouter's “Crédito” label; 49 focused and 133 full-suite tests pass, as do typecheck, GUI build, and scoped diff review. The installed GUI API cannot extend the exact Home quick-action list; the command-palette alternative awaits the user's choice. Earlier analytics verification still needs a separately authorized host reload. | Ask whether to add the featured/suggested command-palette alternative and request separate authorization before reloading the host to manually verify detailed usage. | [Plan](002-integrated-usage-scheduled-prompts-ux-fixes/plan.md) · [Execution](002-integrated-usage-scheduled-prompts-ux-fixes/execution.md) · [History](002-integrated-usage-scheduled-prompts-ux-fixes/history.md) |
-| `003` | Scheduled Prompt Save and GitHub Reinstall | `in_progress` | GitHub install verified at `82baea8`; storage and idle-only fixes are local. | Verify saving and retention in Desktop after publication. | [Plan](003-scheduled-prompt-save/plan.md) · [Execution](003-scheduled-prompt-save/execution.md) · [History](003-scheduled-prompt-save/history.md) |
+| `002` | Integrated Usage and Scheduled Prompts UX Fixes | `completed` | The user reports validating the delivered result in the host and accepts the changes; automated checks and their evidence are recorded in the execution log. Exact manual steps and host/plugin revision were not specified. | None. User-reported validation is recorded; the agent did not independently load or reload the local build. | [Plan](002-integrated-usage-scheduled-prompts-ux-fixes/plan.md) · [Execution](002-integrated-usage-scheduled-prompts-ux-fixes/execution.md) · [History](002-integrated-usage-scheduled-prompts-ux-fixes/history.md) |
+| `003` | Scheduled Prompt Save and GitHub Reinstall | `in_progress` | Local scheduler fixes pass 148 tests, typecheck, GUI build, and diff check; last checked GitHub/active revision `82decf1` predates the uncommitted fixes. | Complete `003-09` after separately authorized publication and Desktop verification. | [Plan](003-scheduled-prompt-save/plan.md) · [Execution](003-scheduled-prompt-save/execution.md) · [History](003-scheduled-prompt-save/history.md) |
 | `004` | User-Facing Documentation Restructure | `completed` | README and three focused guides are complete; local links, anchors, assets, script names, whitespace, and tracked documentation diff checks passed. GitHub remains unchanged. | No further local work. Publishing is outside this update and was not performed. | [Plan](004-user-facing-documentation/plan.md) · [Execution](004-user-facing-documentation/execution.md) · [History](004-user-facing-documentation/history.md) |
 | `005` | Reusable Prompt Library and Invocation | `pending` | Revised plan approved; Desktop compatibility is not yet proven. | Begin Task `005-00` when implementation is requested. | [Plan](005-reusable-prompt-library/plan.md) · [Execution](005-reusable-prompt-library/execution.md) · [History](005-reusable-prompt-library/history.md) |
 | `006` | Phase-Aware Agent and Model Routing | `pending` | Expanded V1 scope recorded; implementation has not started. | Confirm the remaining profile and transition decisions before the runtime spike. | [Plan](006-phase-aware-agent/plan.md) · [Execution](006-phase-aware-agent/execution.md) · [History](006-phase-aware-agent/history.md) |
-| `007` | Configurable Multi-Agent Workflows | `in_progress` | Initial assessment recorded; V1 product decisions and runtime feasibility remain open. | Confirm the V1 authoring surface, sharing scope, and execution policy before specifying the runtime spike. | [Plan](007-configurable-multi-agent-workflows/plan.md) · [Execution](007-configurable-multi-agent-workflows/execution.md) · [History](007-configurable-multi-agent-workflows/history.md) |
+| `007` | Configurable Multi-Agent Workflows | `pending` | V1 recommendations recorded; no feasibility spike, implementation, or rollout has started. | When requested, specify the native-only comparison and seek authorization for an isolated feasibility spike. | [Plan](007-configurable-multi-agent-workflows/plan.md) · [Execution](007-configurable-multi-agent-workflows/execution.md) · [History](007-configurable-multi-agent-workflows/history.md) |
 
 ## Creating or closing an update
 

@@ -50,7 +50,10 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   if (!["target", "task", "new"].includes(destination)) throw new TypeError("destination")
   const busyPolicy = raw.busyPolicy ?? "queue"
   if (!["queue", "idle-only"].includes(busyPolicy as string)) throw new TypeError("busy policy")
-  const status = ["active", "paused", "done"].includes(raw.status as string) ? raw.status as ScheduledTask["status"] : "active"
+  if (raw.status !== undefined && !["active", "paused", "done"].includes(raw.status as string)) {
+    throw new TypeError("status")
+  }
+  const status = (raw.status ?? "active") as ScheduledTask["status"]
   const createdAt = typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : now
   const id = typeof raw.id === "string" && raw.id ? raw.id : crypto.randomUUID()
   return {
@@ -99,7 +102,7 @@ export async function collectSessionIDs(
 }
 
 export async function collectPages<T>(
-  fetchPage: (cursor?: string) => Promise<{ data: T[]; cursor?: { next?: unknown } }>,
+  fetchPage: (cursor?: string) => Promise<{ data: T[]; cursor?: { next?: unknown } | null }>,
   maxPages = 100,
 ): Promise<T[]> {
   const items: T[] = []
@@ -108,7 +111,17 @@ export async function collectPages<T>(
     const page = await fetchPage(cursor)
     if (!page || !Array.isArray(page.data)) throw new TypeError("invalid page")
     items.push(...page.data)
-    cursor = typeof page.cursor?.next === "string" ? page.cursor.next : undefined
+    const pageCursor = page.cursor
+    if (pageCursor !== undefined && pageCursor !== null &&
+        (typeof pageCursor !== "object" || Array.isArray(pageCursor))) {
+      throw new TypeError("invalid cursor")
+    }
+    const nextCursor = pageCursor?.next
+    if (nextCursor !== undefined && nextCursor !== null &&
+        (typeof nextCursor !== "string" || !nextCursor)) {
+      throw new TypeError("invalid cursor")
+    }
+    cursor = typeof nextCursor === "string" ? nextCursor : undefined
     if (!cursor) return items
   }
   throw new RangeError("page limit exceeded")
@@ -254,15 +267,30 @@ export function createTaskRunner<T extends {
     try {
       const tasks = read()
       let changed = false
+      const dueTasks: T[] = []
+      const previousDueAt = new Map<T, number>()
       for (const task of tasks) {
         if (task.status !== "active" || !Number.isFinite(task.nextDueAt) || task.nextDueAt > now || inflight.has(task.id)) continue
         inflight.add(task.id)
+        dueTasks.push(task)
         changed = true
         if (task.schedule?.type === "interval") {
+          previousDueAt.set(task, task.nextDueAt)
           task.nextDueAt = intervalDueAt(task.nextDueAt, task.schedule.minutes! * 60_000, now)
         }
       }
-      if (changed) write(tasks)
+      if (changed) {
+        try {
+          write(tasks)
+        } catch (error) {
+          for (const task of dueTasks) {
+            const dueAt = previousDueAt.get(task)
+            if (dueAt !== undefined) task.nextDueAt = dueAt
+            inflight.delete(task.id)
+          }
+          throw error
+        }
+      }
       for (const task of tasks) {
         if (!inflight.has(task.id)) continue
         try {

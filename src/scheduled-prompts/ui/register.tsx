@@ -134,6 +134,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     id: "scheduled-prompts-open",
     get title() { return t("panel.title") },
     get description() { return t("command.description") },
+    featured: true,
     keywords: "scheduled prompts agenda tarefas prompts",
     slash: { name: t("command.slash") },
     run: () => {

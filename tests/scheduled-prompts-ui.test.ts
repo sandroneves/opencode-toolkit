@@ -42,6 +42,12 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(register).toContain("ctx.add(SettingsPage")
   })
 
+  it("features the scheduler command in the command palette without requiring a session", () => {
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(register).toMatch(/ctx\.add\(Command,\s*\{[\s\S]*?id: "scheduled-prompts-open"[\s\S]*?featured: true[\s\S]*?else ctx\.toast\.show\(\{ title: t\("panel\.openChat"\) \}\)/)
+  })
+
   it("hides the create action while its editor is open", () => {
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
     expect(panel).toMatch(/<Show when={!editorOpen\(\)}>[\s\S]*?props\.t\("panel\.create"\)[\s\S]*?<\/Show>/)

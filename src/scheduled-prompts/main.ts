@@ -1,6 +1,6 @@
 import type { MainContext } from "@opencode/plugin/gui/main"
 import {
-  appendRun, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, runTask,
+  appendRun, collectPages, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, runTask,
 } from "./core"
 import type { ScheduledTask, TaskForExecution, TaskInput } from "./types"
 
@@ -23,9 +23,28 @@ type Client = {
 
 async function inspectEndpointSession(client: Client, targetSessionID: string, idleOnly: boolean) {
   const ids = await collectSessionIDs(targetSessionID, async (parentID) => {
-    const response = await client.session.list({ parentID })
-    const sessions = Array.isArray(response) ? response : (response as { data?: unknown[] })?.data ?? []
-    return sessions.map((item) => ({ id: (item as { id?: unknown }).id }))
+    const sessions = await collectPages(async (cursor) => {
+      const response = await client.session.list({ parentID, ...(cursor ? { cursor } : {}) })
+      if (!response || typeof response !== "object" || !Array.isArray((response as { data?: unknown }).data)) {
+        throw new TypeError("invalid page")
+      }
+      const page = response as { data: unknown[]; cursor?: unknown }
+      if (!page.cursor || typeof page.cursor !== "object" || Array.isArray(page.cursor)) {
+        throw new TypeError("invalid page")
+      }
+      const next = (page.cursor as { next?: unknown }).next
+      if (next !== undefined && next !== null && typeof next !== "string") throw new TypeError("invalid page")
+      return {
+        data: page.data.map((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) throw new TypeError("invalid page")
+          const id = (item as { id?: unknown }).id
+          if (typeof id !== "string" || !id) throw new TypeError("invalid page")
+          return { id }
+        }),
+        cursor: page.cursor as { next?: unknown },
+      }
+    })
+    return sessions
   })
   const [activeMap, inboxes, requests] = await Promise.all([
     client.session.active(),
@@ -242,16 +261,19 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
     },
     remove: ({ id }: { id: string }) => {
       assertAvailable(id)
-      tasks = tasks.filter((task) => task.id !== id)
-      persist()
+      const next = tasks.filter((task) => task.id !== id)
+      deps.storage.set(next)
+      tasks = next
     },
     pause: ({ id, paused }: { id: string; paused: boolean }) => {
       assertAvailable(id)
       const task = tasks.find((item) => item.id === id)
       if (!task) throw new Error("task not found")
       if (task.status === "done") throw new Error("cannot change a completed task")
-      task.status = paused ? "paused" : "active"
-      persist()
+      const updated = { ...task, status: paused ? "paused" as const : "active" as const }
+      const next = tasks.map((item) => item === task ? updated : item)
+      deps.storage.set(next)
+      tasks = next
     },
     runNow: async ({ id }: { id: string }) => {
       if (disposed) throw new Error("scheduler is disposed")
@@ -259,14 +281,17 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       if (!task) throw new Error("task not found")
       assertAvailable(task.id)
       if (task.status !== "active") throw new Error("only active tasks can run now")
+      const updated = { ...task }
       const startedAt = now()
-      if (task.schedule.type === "interval") {
-        task.nextDueAt = intervalDueAt(startedAt, task.schedule.minutes * 60_000, startedAt)
+      if (updated.schedule.type === "interval") {
+        updated.nextDueAt = intervalDueAt(startedAt, updated.schedule.minutes * 60_000, startedAt)
       } else {
-        task.status = "done"
+        updated.status = "done"
       }
-      persist()
-      return executeTask(task)
+      const next = tasks.map((item) => item === task ? updated : item)
+      deps.storage.set(next)
+      tasks = next
+      return executeTask(updated)
     },
     tick,
     dispose: () => {

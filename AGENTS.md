@@ -43,15 +43,25 @@ For each planned update:
 6. Keep the update's status, situation, and next action synchronized between
    the registry, plan, and history when they change.
 
-Use only these plan states: `pending`, `in_progress`, `completed`, and
-`cancelled`. Record the current phase and blocker in `situation`, not as new
-ad-hoc states. Mark an update `completed` only when its stated completion
-criteria are met. If the user explicitly closes work with technical criteria
-still open, record it as `cancelled` and document the remaining gaps; do not
-claim technical completion.
+For each planned update, finish the conceptual plan first, then complete the
+technical plan and its linked execution checklist. Apply the [implementation
+gate](docs/updates/README.md#planning-and-implementation-gate) even if the user
+asks to implement early. Name the dedicated chat on creation or resumption
+and on status changes using the [session title
+convention](docs/updates/README.md#dedicated-session-title).
 
-An explicit user request to implement authorizes the requested local work and
-its covered subtasks; do not ask for repeated approval at every checklist item.
+Use only these plan states: `pending`, `in_progress`, `completed`, and
+`cancelled`. Keep `pending` throughout planning, including active analysis,
+review, and plan approval; move to `in_progress` only when authorized
+execution work actually starts. Record the current phase and blocker in
+`situation`, not as new ad-hoc states. Mark an update `completed` only when its
+stated completion criteria are met. If the user explicitly closes work with
+technical criteria still open, record it as `cancelled` and document the
+remaining gaps; do not claim technical completion.
+
+Once the implementation gate is satisfied, an explicit user request to
+implement authorizes the requested local work and its covered subtasks; do
+not ask for repeated approval at every checklist item.
 Separate approval is still required for consequential operations outside that
 scope, such as writing user data, migrating a real database, changing installed
 plugin configuration, disabling another plugin, publishing, or deploying.
@@ -146,9 +156,16 @@ checkpoints. An explicit user instruction to defer or omit a section takes
 precedence.
 Put the content of each section in its own fenced code block so it has a separate copy button:
 
-1. **O que foi feito** — concise outcome and relevant changed paths.
-2. **Testes e casos de teste** — tests or checks actually run, exact commands, outcomes, and exit status. Include important
-   behavioral cases covered. If no tests apply or none were run, say so and explain briefly.
+1. **O que foi feito** — concise outcome and relevant changed paths. Briefly
+   summarize automated checks only when useful; keep their exact commands,
+   outcomes, and exit statuses in the canonical update execution record.
+2. **Testes e casos de teste** — actionable manual validation scenarios for the
+   user: setup, steps to perform, and observable expected results. This section
+   tells the user how to validate the delivered behavior; it is not a report of
+   automated tests already run. Do not change or duplicate automated tests to
+   populate it. If the user already reports validating the result, label that
+   as user-reported and do not claim the agent performed it. If no meaningful
+   user-run case applies, say so and explain briefly.
 3. **Título do commit** — follow the commit-state rules below.
 4. **Descrição do commit** — follow the commit-state rules below.
 

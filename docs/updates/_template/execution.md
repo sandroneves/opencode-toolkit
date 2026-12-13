@@ -2,6 +2,11 @@
 
 Plan: [plan.md](plan.md) · History: [history.md](history.md)
 
+Complete this checklist alongside the technical plan before implementation.
+Cover every approved deliverable with stable task IDs, dependencies,
+acceptance criteria, and planned checks. Record actual evidence only during
+authorized execution. See the [implementation gate](../README.md#planning-and-implementation-gate).
+
 Keep task IDs stable. Mark an item complete only when its acceptance criteria
 have evidence. Use `N/A` only with a brief reason. Record exact commands,
 outcomes, and exit status; distinguish automated checks from manual,
@@ -23,12 +28,21 @@ installation, migration, and cutover verification.
 
 **Verification:**
 
-- [ ] <Test/check and behavior covered>
+- [ ] Automated: <Command or check and behavior covered>
+
+**User validation cases (manual):**
+
+- [ ] Setup: <Required app state or environment>
+  Steps: <Actions the user should perform>
+  Expected: <Observable result>
+- [ ] <Use `N/A` with a reason when no user-run case applies>
 
 **Results / evidence:**
 
-- <Exact command, outcome, exit status, report or manual evidence; write
-  `Not run` when relevant.>
+- <Exact automated command/check, outcome, and exit status; write `Not run`
+  when relevant.>
+- <Manual case ID and user-reported or agent-observed result. Identify who
+  performed it; do not present unrun cases as completed.>
 
 ## Phase checkpoint: <Name>
 

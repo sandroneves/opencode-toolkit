@@ -56,14 +56,14 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] The pill indicates additional active providers when its compact label cannot include them all; its accessible name includes all active-provider quotas.
 - [x] Inactive duplicate accounts are excluded from the pill; account identity and explicit account selection remain in the quota dashboard.
 - [x] Inactive configured OpenRouter accounts can be explicitly selected through the existing credential-activation contract; the plugin changes no credential values and stores none.
-- [ ] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration.
+- [x] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration (user-reported validation; see U-1).
 - [x] Read-only database behavior, privacy boundaries, and actionable safe error behavior remain intact.
 
 **Verification:**
 
 - [x] Focused regression tests fail before and pass after the fix.
 - [x] Typecheck/build pass after implementation.
-- [ ] Manually inspect quota and detailed usage UI if an authorized runtime is available; no live provider calls.
+- [x] Manual quota and detailed-usage UI validation is recorded as user-reported; exact steps/environment were not provided (see U-1). No agent-observed host check or live provider call is claimed.
 
 **Results / evidence:**
 
@@ -77,7 +77,7 @@ automated checks from manual verification, installation, migration, and cutover.
 
 ### Task 3: Fix scheduled-prompts layout and session selection
 
-**Description:** Make the SettingsLayout the single settings-page heading/subheading, retain one prompt-creation action outside the editor, discover sessions without depending on a mounted current session, and add a keyboard-accessible local filter for large session lists with reliable server/session selection values.
+**Description:** Make the SettingsLayout the single settings-page heading/subheading, retain one prompt-creation action outside the editor, discover sessions without depending on a mounted current session, add a keyboard-accessible local filter for large session lists with reliable server/session selection values, and feature the existing scheduler command in the command palette.
 
 **Dependencies:** Task 1.
 
@@ -90,6 +90,7 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] The side panel retains an appropriate heading and accessible create flow.
 - [x] The existing Settings-area Prompts Agendados page is retained as the user's approved alternative to a top-level sidebar entry (the plugin API has no global app-sidebar slot).
 - [x] The top-right Ações menu includes an accessible Prompts Agendados item that opens the existing scheduler surface.
+- [x] The existing Prompts Agendados command is featured in the command palette and keeps its no-session fallback.
 - [x] Creating from Settings loads sessions from available server endpoints even when there is no mounted current session and no existing task.
 - [x] The session filter matches title, session ID, and server identity; selection preserves the correct `serverID` and `sessionID`.
 - [x] Session option values round-trip server and session IDs without a control-character delimiter.
@@ -101,8 +102,9 @@ automated checks from manual verification, installation, migration, and cutover.
 
 - [x] Focused tests assert settings/side-panel presentation, no-current-session discovery wiring, server/session key round-tripping, filter/no-match wiring, create-action visibility, responsive-scroll CSS conditions, and Actions-menu opening.
 - [x] Focused source-level regression asserts the session-header Actions item delegates to the existing scheduled-prompts side-panel key.
+- [x] Focused regression asserts the command is featured and retains the no-session fallback.
 - [x] The existing Settings-area Prompts Agendados page is retained as the user's approved alternative to a top-level sidebar entry; current plugin API exposes no global app-sidebar slot.
-- [ ] Manually inspect settings at normal and narrow widths if an authorized runtime is available.
+- [x] Manual settings validation is covered by the user's overall validation report; exact steps/viewport were not provided (see U-1).
 
 **Results / evidence:**
 
@@ -111,6 +113,21 @@ automated checks from manual verification, installation, migration, and cutover.
 - Icon follow-up: regression tests failed when custom icons were passed as raw strings, then passed after using the registered icon tokens; `npm run typecheck` also passes with the setup typed from the declared icon map.
 - `npx tsc --noEmit` — passed, exit 0; `npm run build` — passed.
 - UI was not manually inspected in the host; automated UI checks assert source-level regression conditions.
+
+### 2026-12-13 command-palette follow-up
+
+- The user approved featuring the existing scheduler command in the command palette as the supported alternative to Home's quick-action list.
+- Marked `scheduled-prompts-open` as `featured: true`, so it appears when the command palette opens without a query; it continues to open the existing scheduler panel when a session exists and keeps the informative no-session fallback.
+- RED: `npm test -- tests/scheduled-prompts-ui.test.ts` — failed as expected, 1 failing / 10 passing tests, exit 1.
+- GREEN: same command — passed, 1 file / 11 tests, exit 0.
+- `opencode plugin list` reports the installed package is `opencode-toolkit` version `38150d2` from GitHub, while this checkout is commit `82decf1`. `opencode reload` would reload the installed package, not this local bundle. The user declined the temporary global plugin-reference change required to load the local source; no global reference or installed copy was changed, and no host reload was performed.
+
+#### Final verification after the command-palette follow-up
+
+- `npm test` — passed, 17 files / 134 tests, exit 0.
+- `npm run typecheck` — passed, exit 0.
+- `npm run build:gui` — passed, exit 0; refreshed `dist/gui-experimental.cjs` (176.73 kB, gzip 49.88 kB).
+- `git diff --check` — passed, exit 0. Final scoped diff review covered the scheduled-prompts registration/test, generated bundle, and Update 002 records; concurrent changes to `AGENTS.md`, Update 007, and `docs/updates/_template/plan.md` were preserved and left out of this implementation.
 
 ## Phase 4: Final verification
 
@@ -124,11 +141,12 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Acceptance criteria:**
 
-- [x] Relevant focused tests and full test suite pass for the multi-provider pill follow-up.
-- [x] `npm run typecheck` passes for the multi-provider pill follow-up.
-- [x] `npm run build:gui` passes for the multi-provider pill follow-up.
-- [x] Final review isolates this follow-up to the pill logic, tests, generated bundle, and Update 002 records; concurrent Update 005/006 workspace changes are preserved and untouched.
+- [x] Relevant focused tests and full test suite pass for the multi-provider pill and featured-command follow-ups.
+- [x] `npm run typecheck` passes for the current source.
+- [x] `npm run build:gui` passes for the current source.
+- [x] Final review covers the implementation and this follow-up's Update 002, response-guidance, and template changes; unrelated in-flight working-tree changes are preserved.
 - [x] Manual verification, unavailable checks, and any remaining limitations are recorded accurately.
+- [x] The final response guidance and default update templates distinguish automated test evidence from user-run manual validation cases; no automated tests were changed for this documentation request.
 
 **Verification:**
 
@@ -200,12 +218,20 @@ automated checks from manual verification, installation, migration, and cutover.
 - `npm run build:gui` — passed, exit 0; refreshed `dist/gui-experimental.cjs` (176.72 kB, gzip 49.88 kB).
 - `git diff --check` — passed, exit 0. Reviewed the source/test diff, generated bundle, and Update 002 records. The existing Update 005/006 untracked folders and their registry entries were not edited by this follow-up.
 
+### 2026-12-13 user-reported validation and documentation follow-up
+
+- **U-1 — Manual host validation (user-reported):** The user said they validated the delivered result in the host and agrees with the changes. The exact scenarios, screens, viewport, host/plugin revision, and whether the local build was loaded were not specified. This is user-reported evidence only; the agent did not independently inspect the running UI, change the global plugin reference, install the local build, or reload the host.
+- The user asked to mark Update 002 completed and clarified that “Testes e casos de teste” in the final response must give actionable manual scenarios for the user, not list automated checks already executed. The user also asked that the default update plan/checklist reflect this distinction.
+- Updated `AGENTS.md` and the default plan/execution templates to separate automated checks from user-run manual validation cases and identify who performed manual validation. No automated test code was changed for this documentation follow-up.
+- User-reported validation closes the remaining manual UI criteria. Automated evidence remains as recorded above; no further host operation was performed.
+- Final documentation-state check: `git diff --check` — passed, exit 0. Automated tests, typecheck, and GUI build were not rerun because this follow-up changed documentation only; their latest results remain recorded above.
+
 ## Final checkpoint
 
-- [ ] All required acceptance criteria have evidence (live analytics check remains blocked on a separately authorized host reload).
+- [x] All required acceptance criteria have evidence, including user-reported manual validation (U-1); independent agent runtime verification was not performed.
 - [x] Registry, plan, execution, and history are synchronized.
 - [x] Remaining risks, limitations, migration, and cutover state are recorded.
 
 **Completion evidence:**
 
-- Local source, tests, planning records, typecheck, build, and diff review are complete. Update remains `in_progress` until the rebuilt plugin is loaded into the host and the analytics view is manually verified; no installation/reload operation was authorized or performed.
+- Local source, tests, typecheck, GUI build, and diff review are complete as evidenced above. The user reports validating the result in the host and accepts the changes. Exact manual scenarios and host/plugin revision were not specified, and the agent did not change the active GitHub package at `38150d2`, load the local checkout, or reload the host. Update 002 is `completed` at the user's request with that evidence boundary recorded.

@@ -8,9 +8,23 @@
 - **Last updated:** `<YYYY-MM-DD>`
 - **Situation:** <Current phase or blocker>
 - **Next action:** <Concrete next step>
+- **Dedicated session title:** `Atualização <ID> - <Short subject> - Pendente`
+  (use the [label for the current status](../README.md#dedicated-session-title))
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** <Links or `None`>
+
+**Status rule:** Keep the update `pending` throughout planning, including
+discovery, feasibility analysis, drafting, review, and plan approval.
+Use **Situation** to describe the current planning activity. Move to
+`in_progress` only when authorized execution work actually begins, not when
+the plan is created or approved. Synchronize the registry, plan, and history
+when the status changes.
+
+Follow the [implementation gate](../README.md#planning-and-implementation-gate):
+finish the conceptual plan before completing the technical plan and the linked
+checklist. Keep implementation blocked until those records are complete for
+the approved scope and the owner explicitly authorizes implementation.
 
 ## 1. Request, proposal, and scope
 
@@ -31,6 +45,9 @@ distinguish the request from assumptions.>
 ## 2. Procedure, conditions, and authorization
 
 - Required approvals:
+- Implementation gate: <Conceptual plan, technical plan, checklist, unresolved
+  blockers, and reference to authorization in `history.md`; use `Not ready`
+  until all prerequisites are met.>
 - Operations explicitly covered by the request:
 - Operations requiring separate approval:
 - Preconditions, environments, and rollback constraints:
@@ -78,12 +95,15 @@ not use a percentage unless its denominator and calculation are defined.>
 | | | |
 
 <Fill this after inspecting the current repository state. Keep detailed task
-status and verification results in `execution.md`.>
+status and verification results in `execution.md`. Map each planned change to
+its checklist task(s); record dependencies, compatibility, and planned
+verification before implementation.>
 
 ## 6. Completion boundary
 
 - Required criteria:
-- Required verification:
+- Required verification: <Automated checks and user-run manual validation cases,
+  listed separately in `execution.md`>
 - Documentation to update:
 - Rollback or cutover boundary:
 - Conditions for `completed`:

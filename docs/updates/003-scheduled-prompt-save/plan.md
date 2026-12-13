@@ -3,9 +3,9 @@
 - **ID:** `003`
 - **Status:** `in_progress`
 - **Created:** `2026-12-12`
-- **Last updated:** `2026-12-12`
-- **Situation:** GitHub install verified at `82baea8`; storage and idle-only fixes are local.
-- **Next action:** Verify saving and retention in Desktop after publication.
+- **Last updated:** `2026-12-13`
+- **Situation:** Local scheduler safety fixes and automated checks are complete; the last checked GitHub and installed revision, `82decf1`, predates these uncommitted fixes.
+- **Next action:** Complete `003-09` after separately authorized publication and Desktop verification of the corrected revision.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related spec:** [Scheduled Prompts](../../../spec/SPEC-scheduled-prompts.md)

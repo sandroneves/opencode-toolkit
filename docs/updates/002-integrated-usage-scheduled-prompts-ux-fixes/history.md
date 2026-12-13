@@ -127,3 +127,29 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Decisions / blockers:** The host marks a credential active per integration, so multiple providers can each have an active credential. Do not include inactive accounts in the pill or combine percentages across accounts/providers. Preserve all account rows and identity in the existing dashboard. The host reload for analytics remains separately authorized; the Home action alternative is still undecided.
 - **Verification:** RED: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — 2 files / 6 failing / 19 passing, exit 1 before implementation. An intermediate run exposed two outdated single-provider expectations; updated them to the new requirements. GREEN: same focused command — 2 files / 25 tests, exit 0. Expanded focused command — `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — 4 files / 49 tests, exit 0. Full `npm test` — 17 files / 133 tests, exit 0. `npm run typecheck` — exit 0. `npm run build:gui` — exit 0; regenerated the tracked bundle (176.72 kB, gzip 49.88 kB). `git diff --check` — exit 0. Final scoped review covered the implementation, tests, bundle, and Update 002 records; pre-existing Update 005/006 workspace changes were preserved untouched.
 - **Next action:** Ask whether the user wants the featured/suggested command-palette alternative and, separately, explicit authorization to reload the host for detailed-usage runtime verification.
+
+## 2026-12-13 — Featured Prompts Agendados in the command palette
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** The user approved the command-palette alternative and said yes to reloading the host. The command is now featured; focused/full tests, typecheck, and GUI build pass. Runtime verification is blocked because the installed plugin is sourced from GitHub at `38150d2`, not from this local checkout.
+- **Implementation gate:** The existing conceptual plan, technical plan, and Task 3 checklist scoped the featured palette command and its no-session behavior. The user explicitly approved this local implementation with “sim”; the local source work began under that scope. The separate host-reload authorization does not include changing the global plugin reference or installed package.
+- **Completed since prior entry:** Added `featured: true` to the existing `scheduled-prompts-open` command. It appears in the command palette with no query and retains its existing behavior: open the scheduler panel with a current session, otherwise show the existing no-session toast.
+- **Decisions / blockers:** The user's “sim” authorized featuring the command and reloading OpenCode. `opencode plugin list` identifies the installed package as GitHub version `38150d2`; this checkout is `82decf1`. `opencode reload` would reload that installed package, not `dist/gui-experimental.cjs` from this working tree. Do not alter the global plugin reference or installed copy without separate authorization.
+- **Verification:** RED: `npm test -- tests/scheduled-prompts-ui.test.ts` — 1 failing / 10 passing tests, exit 1. GREEN: same command — 1 file / 11 tests, exit 0. `npm test` — 17 files / 134 tests, exit 0. `npm run typecheck` — exit 0. `npm run build:gui` — exit 0; regenerated bundle (176.73 kB, gzip 49.88 kB). Final `git diff --check` and scoped diff review pass; concurrent `AGENTS.md`, Update 007, and template edits were preserved.
+- **Next action:** Request separate authorization to point the host at the local plugin/build before reloading for detailed-usage runtime verification.
+
+## 2026-12-13 — Kept the installed GitHub plugin active
+
+- **Status:** `in_progress` (unchanged)
+- **Phase / situation:** The user declined temporarily changing the global plugin reference from GitHub to the local checkout. The active installation remains unchanged; no host reload was performed because it would not load the code under test.
+- **Decision:** Preserve `github:sandroneves/opencode-toolkit#main` (`38150d2`) in the global config. Do not substitute the local checkout or claim detailed-usage runtime verification. The user may authorize that operation later if desired.
+- **Next action:** Keep the global installation unchanged. Runtime verification remains pending until the local build is explicitly authorized for loading.
+
+## 2026-12-13 — User validation and update completion
+
+- **Status:** `completed`
+- **Phase / situation:** The user reports validating the result in the host, agrees with the changes, and requested that the validation be logged and Update 002 be closed.
+- **User-reported evidence:** The user said they validated the delivered result in the host. Exact screens, steps, viewport, host/plugin revision, and whether the local build was loaded were not specified. This is not agent-observed runtime evidence; the agent did not change the global plugin reference, install the local build, or reload the host.
+- **Documentation changes:** Updated `AGENTS.md` and the default plan/execution templates so final-response “Testes e casos de teste” are actionable manual scenarios for the user, separate from automated test evidence. Automated tests were not changed or duplicated for this request.
+- **Verification:** Existing automated evidence remains recorded in `execution.md`. Final documentation-state `git diff --check` — passed, exit 0; no automated tests were rerun because this follow-up changed documentation only.
+- **Next action:** None.

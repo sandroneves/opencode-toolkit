@@ -41,6 +41,13 @@ describe("scheduled-prompt schedule rules", () => {
       .toMatchObject({ destination: "new", busyPolicy: "idle-only", status: "done" })
   })
 
+  it("rejects an unsupported stored status instead of restoring it as active", () => {
+    expect(() => normalizeTask({
+      title: "future", prompt: "p", serverID: "local", targetSessionID: "s",
+      schedule: { type: "interval", minutes: 5 }, status: "future",
+    }, 1_000, "restore")).toThrow(/status/)
+  })
+
   it("validates one-time instants and uses them as the due time", () => {
     const task = normalizeTask({
       title: "once", prompt: "p", serverID: "local", targetSessionID: "s",
@@ -84,6 +91,32 @@ describe("scheduled-prompt schedule rules", () => {
     expect(calls).toBe(1)
     expect(paused.status).toBe("paused")
     expect(once.status).toBe("done")
+  })
+
+  it("releases due tasks and restores their schedule when the initial tick write fails", async () => {
+    const task = { id: "retry", status: "active", schedule: { type: "interval", minutes: 5 }, nextDueAt: 100 }
+    let failNextWrite = true
+    let calls = 0
+    const runner = createTaskRunner({
+      read: () => [task],
+      write: () => {
+        if (failNextWrite) {
+          failNextWrite = false
+          throw new Error("storage unavailable")
+        }
+      },
+      execute: async () => { calls++; return { status: "queued" } },
+      notify: () => {},
+    })
+
+    await expect(runner.tick(200)).rejects.toThrow("storage unavailable")
+    expect(runner.isBusy()).toBe(false)
+    expect(task.nextDueAt).toBe(100)
+    expect(calls).toBe(0)
+
+    await runner.tick(200)
+    expect(calls).toBe(1)
+    expect(task.nextDueAt).toBe(300_100)
   })
 
   it("prevents overlapping ticks from executing a due task twice", async () => {
@@ -208,5 +241,12 @@ describe("scheduled-prompt dispatch and eligibility", () => {
     expect(result).toEqual([{ id: "one" }, { id: "two" }])
     expect(requests).toEqual([undefined, "page-2"])
     await expect(collectPages(async () => ({ data: [], cursor: { next: "more" } }), 2)).rejects.toThrow(/page limit/)
+  })
+
+  it("fails closed when pagination metadata is malformed", async () => {
+    await expect(collectPages(async () => ({
+      data: [],
+      cursor: { next: 42 },
+    }))).rejects.toThrow(/cursor/)
   })
 })
