@@ -62,6 +62,13 @@ const result = await runTask(task, dependencies, {
   entries.
 - Verify session activity, descendants, inboxes, pagination, and
   fail-closed behavior when activity cannot be verified.
+- For idle-only delivery, skip a target or descendant with pending forms,
+  permission requests, or inbox items. This checks structured requests, not
+  natural-language questions in a transcript.
+- Omit absent optional fields from stored JSON. Publish new and edited tasks
+  to the runner only after a successful storage write.
+- On reload, keep completed and paused one-time tasks, record missed active
+  runs without replay, and preserve incompatible records without executing them.
 - Verify queue-vs-skip behavior; target, persistent-child, and
   new-child-per-run delivery; run-now; notifications; completion
   observation; and task history.

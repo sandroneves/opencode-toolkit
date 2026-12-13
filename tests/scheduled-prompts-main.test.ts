@@ -1,17 +1,104 @@
 import { describe, expect, it, vi } from "vitest"
+import { Schema } from "effect"
+import { ScheduledTasksStorageSchema } from "../src/scheduled-prompts/contract"
+import type { ScheduledTask } from "../src/scheduled-prompts/types"
 import { normalizeTask } from "../src/scheduled-prompts/core"
-import { createScheduledPromptsMain, resolveServerClient } from "../src/scheduled-prompts/main"
+import { createScheduledPromptsMain, resolveServerClient, scheduledTaskStorage } from "../src/scheduled-prompts/main"
 
 describe("scheduled prompt main lifecycle", () => {
+  const editorInput = {
+    title: "Test", prompt: "Synthetic", serverID: "server", targetSessionID: "target",
+    schedule: { type: "interval", minutes: 1 }, destination: "target", busyPolicy: "idle-only",
+  }
+  const createEditorService = (storage: { value: ScheduledTask[]; set(tasks: ScheduledTask[]): void }) =>
+    createScheduledPromptsMain({
+      storage,
+      endpoints: new Map([["server", { session: { get: async () => ({ id: "target" }) } }]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} },
+      now: () => 8_000,
+    })
+
+  it("keeps completed, missed, paused and recurring records across plugin reloads without replay", async () => {
+    const once = normalizeTask({ ...editorInput, id: "missed", schedule: { type: "once", at: 2_000 } }, 1_000)
+    const done = { ...once, id: "done", status: "done" as const, history: [{ at: 2_000, status: "completed", reason: "ok" }] }
+    const paused = { ...once, id: "paused", status: "paused" as const }
+    const recurring = normalizeTask({ ...editorInput, id: "interval", nextDueAt: 5_000 }, 1_000)
+    const storage = {
+      value: [once, done, paused, recurring],
+      set(tasks: ScheduledTask[]) { this.value = structuredClone(tasks) },
+    }
+    for (let reload = 0; reload < 2; reload++) {
+      const service = createEditorService(storage)
+      await service.tick(8_000)
+      expect(service.list()).toEqual([
+        expect.objectContaining({ id: "missed", status: "done", history: [expect.objectContaining({ reason: "missed-while-offline" })] }),
+        done, paused, { ...recurring, nextDueAt: 65_000 },
+      ])
+      await expect(service.add({ ...editorInput, schedule: once.schedule })).rejects.toThrow("schedule")
+      service.dispose()
+    }
+  })
+
+  it("does not overwrite an empty or incompatible store on startup, or drop unknown records on the next save", async () => {
+    const unknown = { id: "unsupported", schedule: { type: "future" } }
+    const store = { value: { tasks: [unknown] }, set: vi.fn() }
+    const service = createEditorService(scheduledTaskStorage(store))
+    expect(service.list()).toEqual([])
+    expect(store.set).not.toHaveBeenCalled()
+    const created = await service.add(editorInput)
+    expect(store.set).toHaveBeenCalledWith({ tasks: [created, unknown] })
+    service.dispose()
+  })
+
+  it("round-trips creation and edits without a child chat through the Desktop JSON codec", async () => {
+    const codec = Schema.toCodecJson(ScheduledTasksStorageSchema)
+    const storage = {
+      value: { tasks: [] as readonly unknown[] },
+      set(value: { tasks: unknown[] }) {
+        const json = Schema.encodeSync(codec)(value)
+        this.value = Schema.decodeUnknownSync(codec)(json)
+      },
+    }
+    const service = createEditorService(scheduledTaskStorage(storage))
+    const { id } = await service.add(editorInput)
+    await service.update({ ...editorInput, id, prompt: "Edited" })
+    service.dispose()
+    const reopened = createEditorService(scheduledTaskStorage(storage))
+    expect(reopened.list()).toEqual([expect.objectContaining({ ...editorInput, id, prompt: "Edited", nextDueAt: 68_000 })])
+    reopened.dispose()
+  })
+
+  it("does not schedule a failed creation or replace a saved task after a failed edit", async () => {
+    const storage = { value: [], set: vi.fn() }
+    const service = createEditorService(storage)
+    const rejectWrite = () => { throw new Error("write failed") }
+    storage.set.mockImplementationOnce(rejectWrite)
+    await expect(service.add(editorInput)).rejects.toThrow("write failed")
+    expect(service.list()).toEqual([])
+    const saved = await service.add(editorInput)
+    storage.set.mockImplementationOnce(rejectWrite)
+    await expect(service.update({ ...editorInput, id: saved.id, title: "Unsaved" })).rejects.toThrow("write failed")
+    expect(service.list()).toEqual([saved])
+    service.dispose()
+  })
+
   const runIdleOnlyTask = async (options: {
     running?: Record<string, unknown>
     children?: Record<string, string[]>
     inboxes?: Record<string, unknown[]>
+    formSession?: string
+    permissionSession?: string
+    failCheck?: boolean
   } = {}) => {
     const storage = { value: [] as any[], set(next: any[]) { this.value = next } }
     const sent: string[] = []
     const client = {
+      permission: { list: async ({ sessionID }: { sessionID: string }) => {
+        if (options.failCheck) throw new Error("unavailable")
+        return sessionID === options.permissionSession ? [{}] : []
+      } },
       session: {
+        form: { list: async ({ sessionID }: { sessionID: string }) => sessionID === options.formSession ? [{}] : [] },
         get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
         active: async () => options.running ?? {},
         list: async ({ parentID }: { parentID?: string } = {}) =>
@@ -43,6 +130,22 @@ describe("scheduled prompt main lifecycle", () => {
     const { sent, task } = await runIdleOnlyTask()
     expect(sent).toEqual(["target"])
     expect(task.history.at(-1)).toMatchObject({ status: "queued" })
+  })
+
+  it.each([
+    { formSession: "target" },
+    { permissionSession: "descendant" },
+    { inboxes: { target: [{ delivery: "steer" }] } },
+  ])("skips direct idle-only delivery when input or a message is pending: %o", async (options) => {
+    const { sent, task } = await runIdleOnlyTask({ ...options, children: { target: ["descendant"] } })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)?.status).toBe("skipped")
+  })
+
+  it("never sends an idle-only prompt if the pending request check fails", async () => {
+    const { sent, task } = await runIdleOnlyTask({ failCheck: true })
+    expect(sent).toEqual([])
+    expect(task.history.at(-1)?.status).toBe("failed")
   })
 
   it.each(["target", "descendant"])("skips idle-only tasks when the %s session is running", async (runningID) => {

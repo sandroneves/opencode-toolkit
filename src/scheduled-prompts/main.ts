@@ -2,12 +2,14 @@ import type { MainContext } from "@opencode/plugin/gui/main"
 import {
   appendRun, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, runTask,
 } from "./core"
-import type { ScheduledTask, TaskForExecution } from "./types"
+import type { ScheduledTask, TaskForExecution, TaskInput } from "./types"
 
 const STORAGE_KEY = "scheduled-tasks.v1"
 const TICK_MS = 15_000
 type Client = {
+  permission: { list(input: { sessionID: string }): Promise<unknown[]> }
   session: {
+    form: { list(input: { sessionID: string }): Promise<unknown[]> }
     get(input: { sessionID: string }): Promise<unknown>
     list(input?: Record<string, unknown>): Promise<unknown>
     active(): Promise<Record<string, unknown>>
@@ -19,16 +21,21 @@ type Client = {
   experimental?: { session: { wait(input: { sessionID: string }, options?: { signal?: AbortSignal }): Promise<void> } }
 }
 
-async function inspectEndpointSession(client: Client, targetSessionID: string) {
+async function inspectEndpointSession(client: Client, targetSessionID: string, idleOnly: boolean) {
   const ids = await collectSessionIDs(targetSessionID, async (parentID) => {
     const response = await client.session.list({ parentID })
     const sessions = Array.isArray(response) ? response : (response as { data?: unknown[] })?.data ?? []
     return sessions.map((item) => ({ id: (item as { id?: unknown }).id }))
   })
-  const [activeMap, inboxes] = await Promise.all([
+  const [activeMap, inboxes, requests] = await Promise.all([
     client.session.active(),
     Promise.all(ids.map((id) => client.session.inbox.list({ sessionID: id }))),
+    idleOnly ? Promise.all(ids.flatMap((sessionID) => [
+      client.session.form.list({ sessionID }),
+      client.permission.list({ sessionID }),
+    ])) : [],
   ])
+  if (![...inboxes, ...requests].every(Array.isArray)) throw new TypeError("invalid pending activity")
   const running: string[] = []
   for (const id of ids) {
     if (!Object.hasOwn(activeMap, id)) continue
@@ -43,7 +50,7 @@ async function inspectEndpointSession(client: Client, targetSessionID: string) {
   return {
     active: running.length > 0,
     background: running,
-    pending: queued,
+    pending: idleOnly ? [...inboxes, ...requests].some((items) => items.length > 0) : queued,
     activityVerified: true,
   }
 }
@@ -80,10 +87,12 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
   const timers = deps.timers ?? globalThis
   const inFlight = new Set<string>()
   const waiters = new Map<string, AbortController>()
-  let tasks = deps.storage.value.map((task) => normalizeTask(task, now()))
-  recoverTasks(tasks, now())
+  const startup = now()
+  let tasks = deps.storage.value.map((task) => normalizeTask(task, startup, "restore"))
+  const needsRecovery = tasks.some((task) => task.status === "active" && task.nextDueAt <= startup)
+  recoverTasks(tasks, startup)
   const persist = () => deps.storage.set(tasks)
-  persist()
+  if (needsRecovery) persist()
   let disposed = false
   const clientFor = (serverID: string) => {
     if (!serverID || serverID.length > 256) throw new TypeError("server id")
@@ -131,7 +140,7 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
     try {
       const runAt = Math.max(now(), (task.history.at(-1)?.at ?? Number.NEGATIVE_INFINITY) + 1)
       const result = await runTask(task, {
-        inspect: (sessionID) => inspectEndpointSession(clientFor(task.serverID), sessionID),
+        inspect: (sessionID) => inspectEndpointSession(clientFor(task.serverID), sessionID, task.busyPolicy === "idle-only"),
         validateTarget: () => validate(task),
         send: async (forTask, message, options) => {
           if (disposed) throw new Error("scheduler is disposed")
@@ -197,9 +206,13 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
     if (!await validate(normalized)) throw new Error("session unavailable")
     assertAvailable(normalized.id)
     const index = tasks.findIndex((task) => task.id === normalized.id)
-    if (index >= 0) tasks[index] = normalized
-    else tasks.push(normalized)
-    persist()
+    if (tasks[index] !== existing) throw new Error("task changed during save")
+    const next = tasks.slice()
+    if (index >= 0) next[index] = normalized
+    else next.push(normalized)
+    // A rejected write must never leave a runnable task in the scheduler.
+    deps.storage.set(next)
+    tasks = next
     return normalized
   }
 
@@ -267,24 +280,38 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
   return provider
 }
 
+export function scheduledTaskStorage(store: {
+  readonly value: { readonly tasks: readonly unknown[] }
+  set(value: { tasks: unknown[] }): void
+}) {
+  const value: ScheduledTask[] = []
+  const unrecognized: unknown[] = []
+  for (const raw of store.value.tasks) {
+    try {
+      value.push(normalizeTask(raw as TaskInput, Date.now(), "restore"))
+    } catch {
+      // Keep incompatible records on disk, but never schedule them.
+      unrecognized.push(raw)
+    }
+  }
+  return {
+    value,
+    set(tasks: ScheduledTask[]) { store.set({ tasks: [...tasks, ...unrecognized] }) },
+  }
+}
+
 export async function scheduledPromptsMain(ctx: MainContext) {
   const [{ makeServerClient }, { ScheduledPrompts, ScheduledTasksStorageSchema }] = await Promise.all([
     import("./client"), import("./contract"),
   ])
   const store = ctx.storage.store(STORAGE_KEY, { schema: ScheduledTasksStorageSchema, initial: { tasks: [] } })
-  const endpoints = new Map<string, Client>()
   const clientFor = (id: string) => resolveServerClient(
     id,
     (serverID) => ctx.serverEndpoints.get(serverID),
     (endpoint) => makeServerClient(endpoint.url, endpoint.headers),
   )
   const deps = {
-      storage: {
-      get value() { return store.value.tasks.flatMap((raw) => {
-        try { return [normalizeTask(raw as never)] } catch { return [] }
-      }) },
-      set(value: ScheduledTask[]) { store.set({ tasks: value }) },
-    },
+    storage: scheduledTaskStorage(store),
     endpoints: new Map<string, Client>(),
     onRun: (event: ScheduledRunEvent) => {
       ctx.log.write("info", "scheduled prompt run", { status: event.status, reason: event.reason })

@@ -25,7 +25,7 @@ function sanitizeRun(run: unknown): RunRecord | null {
   }
 }
 
-export function normalizeTask(input: TaskInput | null | undefined, now = Date.now()): ScheduledTask {
+export function normalizeTask(input: TaskInput | null | undefined, now = Date.now(), mode: "save" | "restore" = "save"): ScheduledTask {
   if (!input || typeof input !== "object") throw new TypeError("task")
   const raw = input as UnknownRecord
   const title = typeof raw.title === "string" ? raw.title.trim() : ""
@@ -40,7 +40,7 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   const schedule = scheduleInput.type === "once"
     ? { type: "once" as const, at: new Date(scheduleInput.at as string | number).getTime() }
     : { type: "interval" as const, minutes: scheduleInput.minutes as number }
-  if (schedule.type === "once" && (!Number.isFinite(schedule.at) || schedule.at <= now)) throw new TypeError("schedule")
+  if (schedule.type === "once" && (!Number.isFinite(schedule.at) || (mode === "save" && schedule.at <= now))) throw new TypeError("schedule")
   if (schedule.type === "interval" &&
       (!Number.isInteger(schedule.minutes) || schedule.minutes < 1 || schedule.minutes > MAX_INTERVAL_MINUTES)) {
     throw new TypeError("interval")
@@ -60,7 +60,7 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
       ? raw.nextDueAt
       : schedule.type === "once" ? schedule.at : createdAt + schedule.minutes * 60_000,
     ...(typeof raw.createdAt === "number" ? { createdAt: raw.createdAt } : {}),
-    taskSessionID: typeof raw.taskSessionID === "string" ? raw.taskSessionID : undefined,
+    ...(typeof raw.taskSessionID === "string" ? { taskSessionID: raw.taskSessionID } : {}),
     history: Array.isArray(raw.history)
       ? raw.history.slice(-MAX_HISTORY_PER_TASK).map(sanitizeRun).filter((run): run is RunRecord => Boolean(run))
       : [],
