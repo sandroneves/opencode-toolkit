@@ -12,9 +12,10 @@ import {
   formatPercent,
   formatReset,
   knownPercent,
+  quotaPillAccessibleSummary,
   quotaPillSummary,
   quotaSummaryTone,
-  selectComposerPillAccount,
+  selectComposerPillAccounts,
   sortAccounts,
   supportsCredentialActivation,
   usageWindowLabel,
@@ -69,38 +70,42 @@ test("window labels preserve provider names or use reported durations", () => {
 })
 
 test("quota summaries prioritize known windows and never invent an unknown percentage", () => {
-  const result = quotaPillSummary(account({
+  const result = quotaPillSummary([account({
     providerName: "OpenAI",
     email: "person@example.com",
     primary: { windowSeconds: 18_000, remainingPercent: 42 },
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
-  }), 220)
+  })], 220)
   assert.match(result, /5h 42%/)
   assert.match(result, /7d 71%/)
   assert.doesNotMatch(result, /person/)
-  assert.equal(quotaPillSummary(account({
+  assert.equal(quotaPillSummary([account({
     primary: { windowSeconds: 18_000, remainingPercent: 42 },
     secondary: { windowSeconds: 604_800, remainingPercent: 71 },
-  }), 150), "OpenAI · 5h 42%")
-  assert.match(quotaPillSummary(account({ primary: {} }), 220), /uso indisponível/)
+  })], 150), "OpenAI 42%")
+  assert.equal(quotaPillSummary([account({ providerName: "OpenAI", primary: {} })], 220), "OpenAI —")
 })
 
-test("quota summary shows provider and quota windows without account identity", () => {
-  const rich = account({
+test("quota summary shows provider quota windows without account identity", () => {
+  const openAI = account({
+    id: "openai-selected",
     providerName: "OpenAI",
     email: "test-account@example.com",
+    active: true,
     primary: { windowSeconds: 18_000, remainingPercent: 98 },
     secondary: { windowSeconds: 604_800, remainingPercent: 3 },
   })
-  const wide = quotaPillSummary(rich, 874)
+  const wide = quotaPillSummary([openAI], 874)
   assert.match(wide, /OpenAI/)
   assert.doesNotMatch(wide, /test-account/)
   assert.match(wide, /5h 98%/)
   assert.match(wide, /7d 3%/)
-  const narrow = quotaPillSummary(rich, 0)
-  assert.match(narrow, /OpenAI · 5h 98%/)
-  assert.doesNotMatch(narrow, /test-account|7d/)
-  assert.match(quotaPillSummary(account({ providerName: "Other", email: "", label: "Other", windows: [{ label: "day", remainingPercent: 10 }] }), 0), /^Other · day 10%$/)
+  const narrow = quotaPillSummary([openAI], 0)
+  assert.equal(narrow, "OpenAI 3%")
+  assert.doesNotMatch(narrow, /test-account|5h|7d/)
+  assert.equal(quotaPillSummary([
+    account({ providerName: "Other", email: "", label: "Other", active: true, windows: [{ label: "day", remainingPercent: 10 }] }),
+  ], 0), "Other 10%")
 })
 
 test("availability and tones use the most constrained known window", () => {
@@ -202,25 +207,25 @@ test("account display identity preserves credential labels without an email", ()
   })), "conta sem e-mail")
 })
 
-test("composer pill identifies the active OpenRouter credential first", () => {
-  const openAI = account({ id: "openai-active", providerID: "openai", active: true })
+test("composer pill selects only the active account for each provider", () => {
+  const inactiveOpenAI = account({ id: "openai-old", providerID: "openai", providerName: "OpenAI", active: false })
+  const openAI = account({ id: "openai-selected", providerID: "openai", providerName: "OpenAI", active: true })
+  const duplicateActiveOpenAI = account({ id: "openai-duplicate", providerID: "openai", providerName: "OpenAI", active: true })
+  const inactiveRouter = account({ id: "router-old", providerID: "openrouter", providerName: "OpenRouter", active: false })
   const openRouter = account({
     id: "openrouter-active",
     providerID: "openrouter",
     providerName: "OpenRouter",
-    email: "router@example.com",
     active: true,
   })
+  const unselectedAnthropic = account({ id: "anthropic-idle", providerID: "anthropic", providerName: "Anthropic", active: false })
 
-  assert.equal(selectComposerPillAccount([openAI, openRouter])?.id, "openrouter-active")
-})
-
-test("composer pill falls back to other active and successful accounts", () => {
-  const openAI = account({ id: "openai-active", providerID: "openai", active: true })
-  const available = account({ id: "openrouter-available", providerID: "openrouter", active: false })
-
-  assert.equal(selectComposerPillAccount([openAI, available])?.id, "openai-active")
-  assert.equal(selectComposerPillAccount([{ ...available, ok: false }, available])?.id, "openrouter-available")
+  assert.deepEqual(
+    selectComposerPillAccounts([inactiveOpenAI, openAI, duplicateActiveOpenAI, inactiveRouter, openRouter, unselectedAnthropic])
+      .map((item) => item.id),
+    ["openai-selected", "openrouter-active"],
+  )
+  assert.deepEqual(selectComposerPillAccounts([inactiveOpenAI, inactiveRouter]), [])
 })
 
 test("credential switching is supported for OpenAI and OpenRouter accounts", () => {
@@ -229,18 +234,55 @@ test("credential switching is supported for OpenAI and OpenRouter accounts", () 
   assert.equal(supportsCredentialActivation(account({ providerID: "anthropic" })), false)
 })
 
-test("composer pill shows provider and quota information without account identity", () => {
-  const usage = account({
+test("composer pill shows active providers and percentages without account identity or OpenRouter credit label", () => {
+  const openAI = account({
+    id: "openai-selected",
+    providerName: "OpenAI",
+    providerID: "openai",
+    email: "person@example.com",
+    label: "Private account",
+    active: true,
+    primary: { windowSeconds: 18_000, remainingPercent: 84 },
+    secondary: { windowSeconds: 604_800, remainingPercent: 94 },
+  })
+  const inactiveOpenAI = account({
+    id: "openai-inactive",
+    providerName: "OpenAI",
+    providerID: "openai",
+    email: "other@example.com",
+    active: false,
+    primary: { windowSeconds: 18_000, remainingPercent: 0 },
+  })
+  const openRouter = account({
+    id: "openrouter-selected",
     providerName: "OpenRouter",
     providerID: "openrouter",
     email: "",
     label: "OpenRouter 2",
-    windows: [{ label: "Crédito", remainingPercent: 10 }],
+    active: true,
+    windows: [{ label: "Crédito", remainingPercent: 100 }],
   })
-  const summary = quotaPillSummary(usage, 260, "en")
+  const anthropic = account({
+    id: "anthropic-selected",
+    providerName: "Anthropic",
+    providerID: "anthropic",
+    email: "",
+    label: "Claude account",
+    active: true,
+    windows: [{ label: "5h", remainingPercent: 42 }],
+  })
+  const active = selectComposerPillAccounts([openAI, inactiveOpenAI, openRouter, anthropic])
+  const summary = quotaPillSummary(active, 874, "en")
+  const compact = quotaPillSummary(active, 260, "en")
+  const accessible = quotaPillAccessibleSummary(active, "en")
 
-  assert.equal(summary, "OpenRouter · Crédito 10%")
-  assert.doesNotMatch(summary, /OpenRouter 2|person@example\.com/)
+  assert.match(summary, /OpenAI 5h 84%, 7d 94%/)
+  assert.match(summary, /OpenRouter 100%/)
+  assert.match(summary, /Anthropic 5h 42%/)
+  assert.doesNotMatch(summary, /Crédito|Private account|person@example\.com|other@example\.com|Claude account/)
+  assert.match(compact, /OpenAI 84% · OpenRouter 100% \+1/)
+  assert.match(accessible, /OpenAI 5h 84%, 7d 94% · OpenRouter 100% · Anthropic 5h 42%/)
+  assert.doesNotMatch(accessible, /Crédito|Private account|person@example\.com|other@example\.com|Claude account/)
 })
 
 test("best-account suggestion requires multiple complete usable accounts", () => {

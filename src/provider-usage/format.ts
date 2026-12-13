@@ -116,36 +116,84 @@ export function compactAccountLabel(account: AccountUsage): string {
   return email ? email.slice(0, email.indexOf("@")) : account.label
 }
 
-export function selectComposerPillAccount(accounts: readonly AccountUsage[]): AccountUsage | undefined {
-  return accounts.find((account) => account.providerID === "openrouter" && account.active)
-    ?? accounts.find((account) => account.active)
-    ?? accounts.find((account) => account.ok)
-    ?? accounts[0]
+export function selectComposerPillAccounts(accounts: readonly AccountUsage[]): AccountUsage[] {
+  const selected = new Map<string, AccountUsage>()
+  for (const account of accounts) {
+    if (!account.active) continue
+    const provider = account.providerID?.trim().toLowerCase()
+      || account.providerName?.trim().toLowerCase()
+      || "openai"
+    if (!selected.has(provider)) selected.set(provider, account)
+  }
+  return [...selected.values()]
 }
 
 export function supportsCredentialActivation(account: AccountUsage): boolean {
   return account.providerID === "openai" || account.providerID === "openrouter"
 }
 
-export function quotaPillSummary(account: AccountUsage, availableWidth: number, locale: AppLocaleSource = "pt"): string {
-  const provider = account.providerName || "OpenAI"
-  const windows = account.windows?.length ? account.windows : [account.primary, account.secondary].filter((item): item is UsageWindow => Boolean(item))
-  const labels = windows.map((window, index) => {
+function quotaPillWindows(account: AccountUsage, locale: AppLocaleSource): Array<{ label: string; percent: number }> {
+  const windows = account.windows?.length
+    ? account.windows
+    : [account.primary, account.secondary].filter((item): item is UsageWindow => Boolean(item))
+  return windows.flatMap((window, index) => {
+    const percent = knownPercent(window)
+    if (percent === undefined) return []
     const duration = window.windowSeconds
     const hours = duration && duration / 3600
     const days = duration && duration / 86_400
     const label = hours && Number.isInteger(hours) && hours < 24 ? `${hours}h` :
       days && Number.isInteger(days) ? `${days}d` : usageWindowLabel(window, index, locale)
-    return { label, percent: knownPercent(window) }
-  }).filter((item): item is { label: string; percent: number } => item.percent !== undefined)
-    .slice(0, 2)
-    .map((item) => `${item.label} ${formatPercent(item.percent)}`)
-  if (!labels.length) return `${provider} · ${locale.toLowerCase().startsWith("en") ? "usage unavailable" : "uso indisponível"}`
-  const candidates = [
-    `${provider} · ${labels.join(" · ")}`,
-    `${provider} · ${labels[0]}`,
-  ]
-  return candidates.find((label) => label.length * 7 + 40 <= availableWidth) ?? `${provider} · ${labels[0]}`
+    return [{ label, percent }]
+  })
+}
+
+function quotaPillProviderName(account: AccountUsage): string {
+  return account.providerName || account.providerID || "OpenAI"
+}
+
+function isOpenRouterAccount(account: AccountUsage): boolean {
+  return account.providerID?.toLowerCase() === "openrouter"
+    || account.providerName?.toLowerCase() === "openrouter"
+}
+
+function quotaPillProviderDetail(account: AccountUsage, locale: AppLocaleSource): string {
+  const windows = quotaPillWindows(account, locale)
+  const values = windows.map((window) => isOpenRouterAccount(account)
+    ? formatPercent(window.percent)
+    : `${window.label} ${formatPercent(window.percent)}`)
+  return `${quotaPillProviderName(account)} ${values.length ? values.join(", ") : "—"}`
+}
+
+function quotaPillProviderCompact(account: AccountUsage, locale: AppLocaleSource): string {
+  const windows = quotaPillWindows(account, locale)
+  const remaining = windows.map((window) => window.percent)
+  return `${quotaPillProviderName(account)} ${remaining.length ? formatPercent(Math.min(...remaining)) : "—"}`
+}
+
+function fitsComposerPill(label: string, availableWidth: number): boolean {
+  return label.length * 7 + 40 <= availableWidth
+}
+
+export function quotaPillAccessibleSummary(accounts: readonly AccountUsage[], locale: AppLocaleSource = "pt"): string {
+  return accounts.map((account) => quotaPillProviderDetail(account, locale)).join(" · ")
+}
+
+export function quotaPillSummary(accounts: readonly AccountUsage[], availableWidth: number, locale: AppLocaleSource = "pt"): string {
+  if (accounts.length === 0) return ""
+  const detailed = quotaPillAccessibleSummary(accounts, locale)
+  if (fitsComposerPill(detailed, availableWidth)) return detailed
+
+  const compact = accounts.map((account) => quotaPillProviderCompact(account, locale))
+  const allCompact = compact.join(" · ")
+  if (fitsComposerPill(allCompact, availableWidth)) return allCompact
+
+  for (let visibleCount = compact.length - 1; visibleCount > 0; visibleCount -= 1) {
+    const hiddenCount = compact.length - visibleCount
+    const candidate = `${compact.slice(0, visibleCount).join(" · ")} +${hiddenCount}`
+    if (fitsComposerPill(candidate, availableWidth)) return candidate
+  }
+  return compact[0]
 }
 
 export function abbreviateName(name: string, max = 16): string {

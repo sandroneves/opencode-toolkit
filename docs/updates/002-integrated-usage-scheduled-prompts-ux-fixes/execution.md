@@ -41,7 +41,7 @@ automated checks from manual verification, installation, migration, and cutover.
 
 ### Task 2: Correct quota modal presentation and detailed usage loading
 
-**Description:** Implement the modal size/scroll correction using the verified baseline, repair the diagnosed analytics failure, use the registered brand/purpose icons in the corresponding UI surfaces, and render a concise provider/quota pill without account identity.
+**Description:** Implement the modal size/scroll correction using the verified baseline, repair the diagnosed analytics failure, use the registered brand/purpose icons, and render concise quotas for selected active accounts across providers without account identity.
 
 **Dependencies:** Task 1.
 
@@ -52,8 +52,9 @@ automated checks from manual verification, installation, migration, and cutover.
 - [x] Quota modal width and height match the established prior plugin presentation as supported by evidence and adapt to viewport constraints.
 - [x] The modal has one intended vertical scroll owner; all modal content remains reachable by source-level layout rules.
 - [x] The OpenAI account row uses its registered brand mark; the modal title uses the registered quota-purpose icon.
-- [x] The composer pill shows the provider and available quota/credit data without account name/email; its label and accessible name omit account identity.
-- [x] The composer pill prefers the active OpenRouter provider while account identity and explicit account selection remain in the quota dashboard.
+- [x] The composer pill shows one selected active account per provider, omits account name/email, and does not use the “Crédito” label for OpenRouter.
+- [x] The pill indicates additional active providers when its compact label cannot include them all; its accessible name includes all active-provider quotas.
+- [x] Inactive duplicate accounts are excluded from the pill; account identity and explicit account selection remain in the quota dashboard.
 - [x] Inactive configured OpenRouter accounts can be explicitly selected through the existing credential-activation contract; the plugin changes no credential values and stores none.
 - [ ] Detailed usage successfully loads for the supported local OpenCode database/runtime configuration.
 - [x] Read-only database behavior, privacy boundaries, and actionable safe error behavior remain intact.
@@ -123,10 +124,10 @@ automated checks from manual verification, installation, migration, and cutover.
 
 **Acceptance criteria:**
 
-- [x] Relevant focused tests pass and full test suite passes for the latest pill-label follow-up.
-- [x] `npm run typecheck` passes for the latest pill-label follow-up.
-- [x] `npm run build:gui` passes for the latest pill-label follow-up.
-- [x] Final diff contains only requested fixes and their tests/docs, including the tracked package entry bundle.
+- [x] Relevant focused tests and full test suite pass for the multi-provider pill follow-up.
+- [x] `npm run typecheck` passes for the multi-provider pill follow-up.
+- [x] `npm run build:gui` passes for the multi-provider pill follow-up.
+- [x] Final review isolates this follow-up to the pill logic, tests, generated bundle, and Update 002 records; concurrent Update 005/006 workspace changes are preserved and untouched.
 - [x] Manual verification, unavailable checks, and any remaining limitations are recorded accurately.
 
 **Verification:**
@@ -184,6 +185,20 @@ automated checks from manual verification, installation, migration, and cutover.
 - `npm run build:gui` — passed, exit 0; refreshed the tracked `dist/gui-experimental.cjs` bundle (175.98 kB, gzip 49.67 kB).
 - `git diff --check` — passed, exit 0. Final status and diff review found only the pill implementation, related tests, generated bundle, and update records.
 - No manual host UI verification, account activation, provider request, plugin installation, or host reload was performed.
+
+### 2026-12-13 active multi-provider pill follow-up
+
+- The user clarified that the pill should show only each provider's selected active account, not all configured/inactive accounts, and that OpenRouter should not display the word “Crédito”.
+- The current account model marks active credentials per integration; it is normal for OpenAI and OpenRouter to both have a selected account. The former `selectComposerPillAccount` preferred OpenRouter globally, which caused the screenshot behavior.
+- Added per-provider active-account selection, compact summaries with remaining percentages, and a complete account-free accessible summary. OpenRouter's own quota-window label is omitted. When the host-owned pill width cannot fit all provider summaries, the visible text uses `+N`; the accessible name and existing dashboard provide the complete detail.
+- RED: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — failed as expected before implementation, 2 files / 6 failing / 19 passing, exit 1.
+- An intermediate focused run had 2 failures because the prior single-provider fallback expectation and source assertion no longer matched the new active-per-provider behavior; updated those expectations rather than weakening the new behavior.
+- GREEN: `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts` — passed, 2 files / 25 tests, exit 0. Coverage includes per-provider selection, inactive duplicate exclusion, multiple providers, OpenRouter label omission, overflow count, and full accessible details.
+- `npm test -- tests/provider-usage-format.test.ts tests/provider-usage-summary.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts` — passed, 4 files / 49 tests, exit 0.
+- `npm test` — passed, 17 files / 133 tests, exit 0.
+- `npm run typecheck` — passed, exit 0.
+- `npm run build:gui` — passed, exit 0; refreshed `dist/gui-experimental.cjs` (176.72 kB, gzip 49.88 kB).
+- `git diff --check` — passed, exit 0. Reviewed the source/test diff, generated bundle, and Update 002 records. The existing Update 005/006 untracked folders and their registry entries were not edited by this follow-up.
 
 ## Final checkpoint
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ProviderUsageAccount } from "../src/provider-usage/rpc"
-import { availabilityFor, quotaPillSummary } from "../src/provider-usage/format"
+import { availabilityFor, quotaPillAccessibleSummary, quotaPillSummary, selectComposerPillAccounts } from "../src/provider-usage/format"
 import { availableComposerWidth } from "../src/gui"
 
 const account: ProviderUsageAccount = {
@@ -21,7 +21,7 @@ const account: ProviderUsageAccount = {
 
 describe("provider usage composer summary", () => {
   it("shows both quota windows and reflects the more constrained one", () => {
-    const summary = quotaPillSummary(account, 874, "en")
+    const summary = quotaPillSummary([account], 874, "en")
 
     expect(summary).toContain("5h 64%")
     expect(summary).toContain("7d 12%")
@@ -30,25 +30,37 @@ describe("provider usage composer summary", () => {
   })
 
   it("does not invent a quota percentage when all windows are unavailable", () => {
-    const summary = quotaPillSummary({ ...account, primary: undefined, secondary: undefined }, 874, "en")
+    const summary = quotaPillSummary([{ ...account, primary: undefined, secondary: undefined }], 874, "en")
 
-    expect(summary).toContain("usage unavailable")
+    expect(summary).toBe("OpenAI —")
     expect(summary).not.toMatch(/\d+%/)
   })
 
-  it("builds a concise provider/quota pill label without account identity", () => {
+  it("shows the selected account for each active provider without account identity or OpenRouter credit wording", () => {
     const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
-    const usage: ProviderUsageAccount = {
+    const openAI: ProviderUsageAccount = {
       ...account,
+      providerID: "openai",
+      providerName: "OpenAI",
+      primary: { windowSeconds: 18_000, remainingPercent: 64 },
+      secondary: { windowSeconds: 604_800, remainingPercent: 12 },
+    }
+    const openRouter: ProviderUsageAccount = {
+      ...account,
+      id: "openrouter-selected",
       providerID: "openrouter",
       providerName: "OpenRouter",
       label: "OpenRouter 2",
       email: "",
-      windows: [{ label: "Crédito", remainingPercent: 10 }],
+      active: true,
+      windows: [{ label: "Crédito", remainingPercent: 100 }],
     }
-    expect(quotaPillSummary(usage, 260)).toBe("OpenRouter · Crédito 10%")
+    const selected = selectComposerPillAccounts([openAI, openRouter])
+    expect(quotaPillSummary(selected, 260)).toBe("OpenAI 12% · OpenRouter 100%")
+    expect(quotaPillAccessibleSummary(selected)).toBe("OpenAI 5h 64%, 7d 12% · OpenRouter 100%")
+    expect(gui).toContain("selectComposerPillAccounts(accounts)")
     expect(gui).toContain("quotaPillSummary(active, availableComposerWidth(")
-    expect(gui).toContain("title: `${usageTranslate(ctx.locale.locale(), \"Cotas por provedor\")} — ${summary}`")
+    expect(gui).toContain("quotaPillAccessibleSummary(active")
     expect(gui).not.toContain("accountEmail(active)")
   })
 
@@ -70,7 +82,7 @@ describe("provider usage composer summary", () => {
   it("wires OpenRouter account identity and activation into the UI", () => {
     const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
     const dashboard = readFileSync(new URL("../src/provider-usage/ui/dashboard.tsx", import.meta.url), "utf8")
-    expect(gui).toContain("selectComposerPillAccount(accounts)")
+    expect(gui).toContain("selectComposerPillAccounts(accounts)")
     expect(dashboard).toContain("supportsCredentialActivation(props.account)")
     expect(dashboard).toContain("accountDisplayIdentity(props.account, props.locale)")
   })

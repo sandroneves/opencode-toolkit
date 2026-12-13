@@ -8,7 +8,7 @@ import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
 import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } from "./provider-usage/rpc"
-import { accountEmail, availabilityFor, bestAccountID, compactAccountLabel, formatPercent, formatPlan, knownPercent, quotaPillSummary, quotaSummaryTone, selectComposerPillAccount, usageText, usageWindowLabel } from "./provider-usage/format"
+import { accountEmail, bestAccountID, compactAccountLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, selectComposerPillAccounts, usageText, usageWindowLabel } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
 import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
@@ -137,23 +137,32 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       order: 20,
       show: (_input: ComposerPillProps): ComposerPillView | undefined => {
         const accounts = usage()?.accounts ?? []
-        const active = selectComposerPillAccount(accounts)
-        if (!active) {
+        const active = selectComposerPillAccounts(accounts)
+        if (active.length === 0) {
           if (!usage() && !usageError()) return undefined
           return {
-            label: usageTranslate(ctx.locale.locale(), usage() ? "Nenhuma conta de provedor vinculada" : "Cotas indisponíveis"),
+            label: usage()
+              ? accounts.length
+                ? usageTranslate(ctx.locale.locale(), "Cotas por provedor")
+                : usageTranslate(ctx.locale.locale(), "Nenhuma conta de provedor vinculada")
+              : usageTranslate(ctx.locale.locale(), "Cotas indisponíveis"),
              icon: ctx.icons.quota,
             tone: "warning",
             title: usageTranslate(ctx.locale.locale(), "Cotas por provedor"),
           }
         }
         const summary = quotaPillSummary(active, availableComposerWidth(viewportWidth()), ctx.locale.locale())
-        const availability = availabilityFor(active)
+        const tones = active.map(quotaSummaryTone)
+        const tone = tones.includes("danger")
+          ? "danger"
+          : tones.some((item) => item === "warning" || item === "muted")
+            ? "warning"
+            : "success"
         return {
           label: summary,
           icon: ctx.icons.quota,
-          tone: availability.tone === "danger" ? "danger" : availability.tone === "warning" ? "warning" : "success",
-          title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${summary}`,
+          tone,
+          title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${quotaPillAccessibleSummary(active, ctx.locale.locale())}`,
         }
       },
       menu: (input: ComposerPillMenuProps) => (
