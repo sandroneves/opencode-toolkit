@@ -145,7 +145,7 @@ shadows unless a host pattern requires them.
 | Surface/component | Standard |
 |---|---|
 | **Session Actions/menu** | Compose with `ctx.ui.Menu`/host menu items. Keep labels localized, concise, and ordered by task frequency. Do not recreate the host trigger or menu interaction. |
-| **Side panel** | Use the host panel contribution and its available width. Apply container-based adaptation because a panel can be narrow even when the app viewport is wide. Keep one clear title/header; do not duplicate host chrome. |
+| **Side panel** | Use the host panel contribution and its available width. Apply container-based adaptation because a panel can be narrow even when the app viewport is wide. Keep one clear title/header; do not duplicate host chrome. Scheduled and reusable prompts use [`promptPanelLauncher`](src/ui/prompt-panel-launcher.ts) to expose their existing tabs in the native launcher and `+` menu. |
 | **Settings page** | Register through the host Settings API and use `ctx.ui.SettingsLayout` for title and description. Use host controls for Settings rows where available. |
 | **Dialog and confirmation** | Open with the host dialog service and frame content in `ctx.ui.Dialog`; use `ctx.dialogs.confirm` for destructive confirmation. Avoid browser-native `window.confirm`, which escapes the host visual and interaction system. |
 | **Buttons** | Follow the action variants above. Keep one primary action per local form/dialog; place cancel/secondary actions consistently. Show a busy/disabled state while an action is pending and prevent duplicate submissions. |

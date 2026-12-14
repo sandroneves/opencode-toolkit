@@ -1,8 +1,9 @@
-import { Command, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import { Command, MenuItem, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
 import type { DialogHandle } from "@opencode/plugin/gui"
 import { createRoot, getOwner, runWithOwner } from "solid-js"
 import type { JSX, Owner } from "solid-js"
 import { translateText } from "../../i18n"
+import { promptPanelLauncher } from "../../ui/prompt-panel-launcher"
 import { createPromptLibraryApi } from "../api"
 import { ReusablePrompts } from "../contract"
 import type { ReusablePromptsApi } from "../contract"
@@ -181,6 +182,12 @@ export function registerReusablePromptsUi(
     list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
     render: () => manager("panel"),
   })
+  ctx.add(MenuItem, promptPanelLauncher(ctx, {
+    id: "reusable-prompts-open-panel",
+    panelKey,
+    icon: "file-document",
+    title: () => t("panel.title"),
+  }))
 
   ctx.add(SettingsPage, {
     id: REUSABLE_PROMPTS_PANEL_ID,

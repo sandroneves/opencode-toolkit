@@ -1,4 +1,5 @@
-import { Command, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import { Command, MenuItem, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import { promptPanelLauncher } from "../../ui/prompt-panel-launcher"
 import { ScheduledPrompts } from "../contract"
 import { ScheduledPromptsPanel, type ScheduledPromptsApi } from "./panel"
 import type { TranslateText } from "./editor"
@@ -109,6 +110,12 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     list: () => [{ id: panelID, title: t("panel.title"), fallback: false }],
     render: panel,
   })
+  ctx.add(MenuItem, promptPanelLauncher(ctx, {
+    id: "scheduled-prompts-open-panel",
+    panelKey,
+    icon: "clock",
+    title: () => t("panel.title"),
+  }))
   ctx.add(SettingsPage, {
     id: panelID,
     icon: "clock",
