@@ -6,9 +6,9 @@
 - **Status:** `completed`
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-14`
-- **Situation:** Tasks `010-06` and `010-07` are implemented and verified locally. Desktop rendering, contrast, and assistive-technology checks remain a user validation handoff.
-- **Next action:** After the user updates/reloads the plugin, run the Desktop scenarios in `execution.md`; no installation or host operation was performed here.
-- **Dedicated session title:** `Atualização 010 - Polimento de Prompts e Projetos - Concluída`
+- **Situation:** Task `010-08` defers the first route check until the dialog's initial render settles, preserving cancellation for later route changes. All local checks passed; Desktop retry remains for the user.
+- **Next action:** Rebuild/reload the plugin through the user's normal Desktop workflow and verify the picker stays open from both Actions and `/prompt`; no installation or host operation was performed here.
+- **Dedicated session title:** `Atualização 010 - Corrigir fechamento do seletor - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Update 009 — Complete Toolkit Design System Adoption](../009-toolkit-design-system-adoption/plan.md) · [DESIGN.md](../../../DESIGN.md)
@@ -190,6 +190,7 @@ full path as both title and description.
 | 5. Picker correction | `010-05` | Adapt `invocation.tsx`, `invocation.css` and dialog sizing in `register.tsx`; verify search, tag filtering, flexible card height and overflow in the picker, not the manager. |
 | 6. Header parity | `010-06` | Remove the visible picker title/subtitle/close control and align the search header with the project picker, retaining the tag-filter row and accessible dialog name. |
 | 7. Picker cards and usage timeline | `010-07` | Show a short excerpt plus localized prompt/history disclosures; replace whole-card click with explicit Use/Edit/Delete controls, preserving existing flows. |
+| 8. Picker dialog lifecycle correction | `010-08` | Avoid dismissing the picker during its initial route-settling render; still dismiss once when the established route changes. |
 
 ## 5. Technical plan
 
@@ -202,13 +203,14 @@ full path as both title and description.
 | `src/reusable-prompts/ui/invocation.tsx`, `manager.tsx`, `register.tsx` | Render prompt detail and usage-history disclosures and Use/Edit/Delete controls in the picker; connect to the current insertion, shared editor, and delete-confirmation flows. | Task `010-07`; record usage only after successful insertion; preserve route-change dismissal, localization, and filter state. |
 | `src/reusable-prompts/types.ts`, `core.ts`, `store.ts`, `contract.ts`, `main.ts` | Add a bounded per-prompt timestamp history to prompt metadata and a `recordUse` API; keep content revisions independent of usage metadata and preserve history on edits. | Task `010-07`; cap at 20, default legacy files to an empty history, and store no session IDs or prompt text in usage events. |
 | Reusable-prompt UI styles, translation catalog, and tests | Align picker cards with the scheduled prompt hierarchy; cover disclosures, action order/behavior, use recording after insertion, localization, bounded persistence, and legacy-file compatibility. | Task `010-07`; no extra personal/session data. |
+| `src/reusable-prompts/invocation.ts`, `src/reusable-prompts/ui/invocation.tsx` | Establish the initial route baseline after the dialog's first render settles, then preserve cancellation on later route changes for both picker and variable form. | Task `010-08`; never insert into a route other than the captured session visit. |
 | `dist/gui-experimental.cjs` and `package.json` GUI export | Rebuild the tracked GUI bundle so the `./gui-experimental` entry point contains the approved source changes. | Task `010-04`; artifact is included in the local worktree and ready for a follow-up commit; do not commit or install without authorization. |
 | `docs/updates/010-prompt-surfaces-project-picker/*`, `docs/updates/README.md` | Keep scope, checklist, decisions, evidence, status, and next step synchronized. | Orchestrator-owned. |
 
 ## 6. Completion boundary
 
 - **Required criteria:** All acceptance criteria in Tasks `010-01`, `010-02`,
-  `010-04`, `010-05`, `010-06`, and `010-07`.
+  `010-04`, `010-05`, `010-06`, `010-07`, and `010-08`.
 - **Required verification:** Focused tests for changed modules, full test suite,
   typecheck, GUI build, source review, `git diff --check`, and a concrete
   Desktop validation handoff in `execution.md`. Executing the manual Desktop
@@ -224,5 +226,5 @@ full path as both title and description.
 - **Conditions for `completed`:** All stated implementation and automated
   criteria pass, evidence is recorded, manual observations/limitations are
   attributed accurately, and the GUI bundle in the working tree reflects the
-  approved source changes. Persistent usage tracking is excluded pending user
-  decisions. Commit/install/reload remain separate user actions.
+  approved source changes. Usage tracking was approved for successful draft
+  insertions only. Commit/install/reload remain separate user actions.

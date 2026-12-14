@@ -77,11 +77,13 @@ describe("reusable prompt GUI registration", () => {
 
   it("cancels open picker and variable forms on a route change", () => {
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
+    const invocation = source("../src/reusable-prompts/invocation.ts")
 
-    expect(invocationUi).toContain("createEffect")
-    expect(invocationUi).toContain("promptOriginMatches(props.origin, current)")
-    expect(invocationUi).toContain("props.onRouteChange()")
-    expect(invocationUi).toContain("props.dismiss?.()")
+    expect(invocationUi).toContain("watchPromptRoute(")
+    expect(invocationUi).toContain("requestAnimationFrame(")
+    expect(invocationUi).toContain("monitor.settleInitial(currentSession())")
+    expect(invocationUi).toContain("monitor.routeChanged(current)")
+    expect(invocation).toContain("promptOriginMatches(origin, current)")
     expect(invocationUi).toContain("props.dialog.close()")
     expect(invocationUi).toContain("missingPromptVariables(variables, currentValues)")
   })

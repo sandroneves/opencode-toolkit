@@ -357,3 +357,52 @@ success and delete confirmation.
 - `git diff --check` — passed, exit 0.
 - Source review found the requested disclosure/action hierarchy, localized newest-first timestamps, no-use empty state, success-only history writes, no session/content fields, and no additional dependencies. Search/header/tag ordering and dialog accessible title remain.
 - Desktop render, contrast, and assistive-technology verification remain pending user validation. No install, host operation, or commit was performed.
+
+## Task 010-08: Prevent initial route settling from dismissing the dialog
+
+**Description:** The user reports that the saved-prompt picker closes
+immediately when opened from the Actions button or by entering `/prompt`.
+Defer the initial route comparison until the dialog's first render has settled;
+continue dismissing on a subsequent route change.
+
+**Dependencies:** `010-06`, `010-07`
+
+**Acceptance criteria:**
+
+- [x] A transient unavailable or mismatched initial route does not immediately
+  dismiss the dialog before the initial route snapshot settles.
+- [x] Once settled, a route that differs from the captured origin still
+  triggers the route-change notification and dismisses exactly once.
+- [x] Both the prompt picker and variable form use the guarded lifecycle.
+- [x] A route that becomes unavailable after initialization still dismisses.
+
+**Verification:**
+
+- [x] Focused route-monitor and registration tests, with RED/GREEN evidence.
+- [x] Full test suite, typecheck, GUI build, and `git diff --check`.
+
+**Results / evidence:**
+
+- Host contract `node_modules/@opencode/plugin/dist/gui/host-apis.d.ts`
+  documents `Sessions.current()` as reactive and potentially undefined during
+  the screen's first render; `Dialogs.open()` defers opening to a transition.
+  This supports (but does not prove) a transient initial route mismatch as the
+  Desktop cause. The UI has not been independently reproduced in Desktop.
+- The previous route effect closed on any initial mismatch, including an
+  unavailable snapshot. The fix establishes a baseline on the next animation
+  frame and only then watches subsequent route changes. Both the picker and
+  variable form use the same monitor, and cleanup prevents a queued check from
+  acting after close.
+- TDD RED: `npm test -- tests/reusable-prompts-invocation.test.ts` — 2 new
+  route-monitor tests failed (7 passed, exit 1) because the monitor was not yet
+  implemented.
+- Focused GREEN: `npm test -- tests/reusable-prompts-invocation.test.ts tests/reusable-prompts-registration.test.ts tests/reusable-prompts-ui.test.ts` — 3 files and 42 tests passed, exit 0.
+- Full suite: `npm test` — 24 files passed; 238 passed, 1 skipped (239 total),
+  exit 0.
+- `npm run typecheck` — `tsc --noEmit` passed, exit 0.
+- `npm run build:gui` — passed and rebuilt `dist/gui-experimental.cjs`, exit 0.
+- Bundle check — `settleInitial`, `routeChanged`, and `requestAnimationFrame` were all
+  found in the built bundle, exit 0. (Locals are minified.)
+- `git diff --check` — passed after the final documentation edits, exit 0.
+- Desktop runtime retry remains pending. The leading cause is not confirmed
+  without a Desktop repro; no install or host operation was performed.

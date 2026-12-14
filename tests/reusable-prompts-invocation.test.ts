@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { capturePromptOrigin, insertPromptAtOrigin, missingPromptVariables, promptOriginMatches } from "../src/reusable-prompts/invocation"
+import { capturePromptOrigin, createPromptRouteMonitor, insertPromptAtOrigin, missingPromptVariables, promptOriginMatches } from "../src/reusable-prompts/invocation"
 
 describe("reusable prompt invocation routing", () => {
   const session = (key: string, visit: object) => ({ key, visit })
@@ -45,6 +45,54 @@ describe("reusable prompt invocation routing", () => {
     expect(promptOriginMatches(origin, session("session-b", visit))).toBe(false)
     expect(promptOriginMatches(origin, session("session-a", {}))).toBe(false)
     expect(promptOriginMatches(origin, undefined)).toBe(false)
+  })
+
+  it("waits for the initial route to settle, then cancels on a later route change", () => {
+    const visit = {}
+    const origin = capturePromptOrigin(session("session-a", visit))!
+    const onRouteChange = vi.fn()
+    const dismiss = vi.fn()
+    const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
+
+    monitor.routeChanged(undefined)
+    monitor.settleInitial(session("session-a", visit))
+    expect(onRouteChange).not.toHaveBeenCalled()
+    expect(dismiss).not.toHaveBeenCalled()
+
+    monitor.routeChanged(session("session-a", {}))
+    expect(onRouteChange).toHaveBeenCalledOnce()
+    expect(dismiss).toHaveBeenCalledOnce()
+    monitor.routeChanged(session("session-a", visit))
+    expect(onRouteChange).toHaveBeenCalledOnce()
+    expect(dismiss).toHaveBeenCalledOnce()
+  })
+
+  it("dismisses when the current session becomes unavailable after initialization", () => {
+    const visit = {}
+    const onRouteChange = vi.fn()
+    const dismiss = vi.fn()
+    const monitor = createPromptRouteMonitor(
+      capturePromptOrigin(session("session-a", visit))!,
+      onRouteChange,
+      dismiss,
+    )
+
+    monitor.settleInitial(session("session-a", visit))
+    monitor.routeChanged(undefined)
+    expect(onRouteChange).toHaveBeenCalledOnce()
+    expect(dismiss).toHaveBeenCalledOnce()
+  })
+
+  it("dismisses once when the settled initial route no longer matches the origin", () => {
+    const origin = capturePromptOrigin(session("session-a", {}))!
+    const onRouteChange = vi.fn()
+    const dismiss = vi.fn()
+    const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
+
+    monitor.settleInitial(undefined)
+    monitor.routeChanged(session("session-a", {}))
+    expect(onRouteChange).toHaveBeenCalledOnce()
+    expect(dismiss).toHaveBeenCalledOnce()
   })
 
   it("requires nonblank values for every unique template field", () => {

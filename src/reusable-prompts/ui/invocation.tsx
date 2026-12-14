@@ -1,9 +1,9 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import type { JSX } from "solid-js"
 import type { DialogHandle, MountedSession } from "@opencode/plugin/gui"
 import type { ReusablePromptsApi } from "../contract"
 import { promptVariables, renderPrompt } from "../core"
-import { missingPromptVariables, promptOriginMatches } from "../invocation"
+import { createPromptRouteMonitor, missingPromptVariables } from "../invocation"
 import type { PromptOrigin } from "../invocation"
 import type { PromptDraft, PromptRecord } from "../types"
 import { filterPrompts, listPromptTags } from "./filter"
@@ -37,6 +37,30 @@ export interface PromptPickerProps {
   hideHeader?: boolean
 }
 
+function watchPromptRoute(
+  origin: PromptOrigin,
+  currentSession: () => MountedSession | undefined,
+  onRouteChange: () => void,
+  dismiss: () => void,
+): void {
+  const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
+  let initialCheckScheduled = false
+  let disposed = false
+  onCleanup(() => { disposed = true })
+
+  createEffect(() => {
+    const current = currentSession()
+    if (!initialCheckScheduled) {
+      initialCheckScheduled = true
+      requestAnimationFrame(() => {
+        if (!disposed) monitor.settleInitial(currentSession())
+      })
+      return
+    }
+    monitor.routeChanged(current)
+  })
+}
+
 function usePromptPickerData(props: PromptPickerProps) {
   const [prompts, setPrompts] = createSignal<PromptRecord[]>([])
   const [loading, setLoading] = createSignal(true)
@@ -44,7 +68,6 @@ function usePromptPickerData(props: PromptPickerProps) {
   const [query, setQuery] = createSignal("")
   const [activeTag, setActiveTag] = createSignal("")
   const [requestID, setRequestID] = createSignal(0)
-  let routeCancelled = false
 
   const filteredPrompts = createMemo(() => filterPrompts(prompts(), query(), activeTag()))
   const tags = createMemo(() => listPromptTags(prompts()))
@@ -64,15 +87,12 @@ function usePromptPickerData(props: PromptPickerProps) {
     }
   }
 
-  createEffect(() => {
-    if (routeCancelled) return
-    const current = props.currentSession()
-    if (promptOriginMatches(props.origin, current)) return
-
-    routeCancelled = true
-    props.onRouteChange()
-    props.dismiss?.()
-  })
+  watchPromptRoute(
+    props.origin,
+    props.currentSession,
+    props.onRouteChange,
+    () => props.dismiss?.(),
+  )
 
   void load()
 
@@ -324,17 +344,7 @@ export function PromptVariableForm(props: PromptVariableFormProps) {
   const errorID = (index: number) => `${fieldID(index)}-error`
   const isMissing = (name: string) => invalid() && missingVariables().includes(name)
   let summaryRef: HTMLDivElement | undefined
-  let routeCancelled = false
-
-  createEffect(() => {
-    if (routeCancelled) return
-    const current = props.currentSession()
-    if (promptOriginMatches(props.origin, current)) return
-
-    routeCancelled = true
-    props.onRouteChange()
-    props.dialog.close()
-  })
+  watchPromptRoute(props.origin, props.currentSession, props.onRouteChange, () => props.dialog.close())
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault()

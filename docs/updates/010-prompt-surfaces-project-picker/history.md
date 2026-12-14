@@ -163,3 +163,36 @@ collapsed. Implementation and final verification remain in progress.
   operation was performed.
 - **Next action:** User may run the manual Desktop scenarios in `execution.md`
   after separately updating/reloading the plugin.
+
+## 2026-12-14 — Immediate picker dismissal reported
+
+- **Status:** `completed` → `in_progress`
+- **User report:** The modal opened from the Actions button or by typing
+  `/prompt` and pressing Enter closes immediately, before it can be read.
+- **Investigation:** `PromptPicker` checked its captured session origin in a
+  `createEffect` on initial mount and immediately dismissed on any mismatch.
+  The installed host contract documents `Sessions.current()` as reactive and
+  sometimes undefined during initial screen rendering, and `Dialogs.open()`
+  as transition-deferred. This is the leading cause, not a Desktop-reproduced
+  finding.
+- **Next action:** Add a settle-once route monitor, verify with tests and a
+  rebuilt GUI artifact, then request a Desktop retry. No installation or host
+  operation was performed.
+
+## 2026-12-14 — Initial route settling fix verified locally
+
+- **Status:** `in_progress` → `completed`
+- **Implementation:** Added a one-time route baseline on the animation frame
+  after the picker/form's first reactive render, then kept exact
+  session-and-visit cancellation for subsequent route changes. A queued initial
+  check is inert after owner cleanup.
+- **TDD evidence:** RED had 2 new tests fail because the route monitor was
+  absent (7 existing tests passed, exit 1). GREEN focused verification passed
+  3 files / 42 tests, exit 0.
+- **Final verification:** Full suite passed 24 files / 238 tests with 1 skipped;
+  typecheck, GUI build, bundle content check, and `git diff --check` passed,
+  exit 0.
+- **Limitation:** Desktop retry is still required to confirm the user-reported
+  symptom is resolved. No plugin install, host operation, or commit was made.
+- **Next action:** User updates/reloads the plugin and retries both Actions and
+  `/prompt`; report whether the modal remains open.
