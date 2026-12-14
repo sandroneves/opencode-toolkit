@@ -1,4 +1,6 @@
-import { Command, MenuItem, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import { Command, MenuItem, Panel, Plugin, Style } from "@opencode/plugin/gui"
+import { promptCountLabel } from "../../i18n"
+import { createPromptCount } from "../../ui/prompt-count"
 import { promptPanelLauncher } from "../../ui/prompt-panel-launcher"
 import { ScheduledPrompts } from "../contract"
 import { ScheduledPromptsPanel, type ScheduledPromptsApi } from "./panel"
@@ -38,7 +40,7 @@ export const SCHEDULED_PROMPTS_UI_KEYS = [
   "reason.activity-unverifiable", "reason.session-not-idle", "reason.session-unavailable",
   "reason.execution-error", "reason.missed-while-offline", "reason.unknown",
   "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
-  "settings.description", "settings.body", "command.description", "command.slash",
+  "command.description", "command.slash",
 ] as const
 
 const runReasonKeys: Record<string, string> = {
@@ -59,6 +61,12 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     translateText(ctx.locale.locale(), key, variables)
   const panelID = SCHEDULED_PROMPTS_PANEL_ID
   const panelKey = scheduledPromptsPanelKey(ctx.id)
+  const promptCount = createPromptCount(async () => {
+    const tasks = await ipc.list()
+    return tasks.length
+  })
+  const setPromptCount = (count: number | undefined) => promptCount.update(count)
+  void promptCount.refresh()
   const unsubscribe = ipc.on?.("run", (event) => {
     try {
       const failed = event.status === "failed"
@@ -94,6 +102,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
       availableServerIDs={() => ctx.servers.list()}
       locale={ctx.locale.locale()}
       t={t}
+      onCountChange={setPromptCount}
       confirm={(message) => ctx.dialogs.confirm({
         title: message,
         confirm: t("task.delete"),
@@ -110,43 +119,17 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     list: () => [{ id: panelID, title: t("panel.title"), fallback: false }],
     render: panel,
   })
-  ctx.add(MenuItem, promptPanelLauncher(ctx, {
+  const launcherForCount = (count: number | undefined) => promptPanelLauncher(ctx, {
     id: "scheduled-prompts-open-panel",
     panelKey,
     icon: "clock",
     keybind: `${ctx.id}.scheduled-prompts-open`,
     title: () => t("panel.title"),
-  }))
-  ctx.add(SettingsPage, {
-    id: panelID,
-    icon: "clock",
-    get title() { return t("panel.title") },
-    get entries() {
-      return [{
-        id: panelID,
-        title: t("panel.title"),
-        description: t("settings.description"),
-        keywords: "scheduled prompts agenda tarefas prompts",
-      }]
-    },
-    render: () => (
-      <ctx.ui.SettingsLayout title={t("panel.title")} description={t("settings.body")}>
-        <ScheduledPromptsPanel
-          api={ipc}
-          ui={ctx.ui}
-          currentServerID={() => ctx.sessions.current()?.server.id}
-          availableServerIDs={() => ctx.servers.list()}
-          locale={ctx.locale.locale()}
-          t={t}
-          confirm={(message) => ctx.dialogs.confirm({
-            title: message,
-            confirm: t("task.delete"),
-            danger: true,
-          })}
-          hideHeader
-        />
-      </ctx.ui.SettingsLayout>
-    ),
+    description: count === undefined ? undefined : () => promptCountLabel(ctx.locale.locale(), count),
+  })
+  ctx.add(MenuItem, () => {
+    const count = promptCount.value()
+    return launcherForCount(count)
   })
   ctx.add(Command, {
     id: "scheduled-prompts-open",
@@ -164,6 +147,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     },
   })
   return () => {
+    promptCount.dispose()
     if (typeof unsubscribe === "function") unsubscribe()
   }
 }

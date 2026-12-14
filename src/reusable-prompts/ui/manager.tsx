@@ -24,7 +24,6 @@ export interface ReusablePromptsManagerProps {
   changes?: ReusablePromptChanges
   locale: string
   t: PromptManagerTranslator
-  hideHeader?: boolean
   onUse?: (prompt: PromptRecord) => void
   canUse?: () => boolean
   confirm?: (message: string) => boolean | Promise<boolean>
@@ -43,16 +42,13 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
   return (
     <section
       class="reusable-prompts"
-      classList={{ "reusable-prompts-settings": props.hideHeader }}
       aria-label={props.t("reusable.panel.title")}
       aria-busy={library.loading() || library.saving() || Boolean(library.deletingID())}
     >
-      <Show when={!props.hideHeader}>
-        <header class="reusable-prompts-header">
-          <h1>{props.t("reusable.panel.title")}</h1>
-          <p>{props.t("reusable.panel.description")}</p>
-        </header>
-      </Show>
+      <header class="reusable-prompts-header">
+        <h1>{props.t("reusable.panel.title")}</h1>
+        <p>{props.t("reusable.panel.description")}</p>
+      </header>
 
       <Show when={library.loading()}>
         <p class="reusable-prompts-status" role="status">{props.t("reusable.panel.loading")}</p>

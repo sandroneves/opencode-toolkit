@@ -431,6 +431,141 @@ the earlier local results do not confirm the reported Desktop behavior.
 - Lifecycle RED: `npm test -- tests/reusable-prompts-invocation.test.ts` — 3 failed, 8 passed, exit 1. GREEN after removing frame scheduling: `npm test -- tests/reusable-prompts-invocation.test.ts tests/reusable-prompts-registration.test.ts` — 22 passed, exit 0 (before subsequent UI/invocation integration changes).
 - Live Desktop and final artifact visual/runtime verification remain open. No historical image containing user data was copied into the repository.
 
+## Task 010-15: Remove prompt management from Settings
+
+**Description:** Remove the Scheduled Prompts and Reusable Prompts Settings
+pages. Keep their existing side panels and all menu, command, keyboard, and
+`/prompt` entry points. Remove Settings-only rendering branches made obsolete
+by the change.
+
+**Dependencies:** `010-11`, `010-12`; user-approved scope and accepted
+conversation requirement recorded in `plan.md`.
+
+**Files or interfaces:** `src/scheduled-prompts/ui/register.tsx`,
+`src/scheduled-prompts/ui/panel.tsx`,
+`src/reusable-prompts/ui/register.tsx`,
+`src/reusable-prompts/ui/manager.tsx`,
+`tests/scheduled-prompts-ui.test.ts`,
+`tests/reusable-prompts-registration.test.ts`, `docs/reusable-prompts.md`,
+`DESIGN.md`, and the exported GUI bundle.
+
+**Acceptance criteria:**
+
+- [x] Neither feature registers a `SettingsPage` or renders a Settings layout.
+- [x] Settings-only manager/header variants are removed without changing panel
+  content and behavior.
+- [x] Side panels, native `+` launchers, keyboard shortcuts, scheduled-prompt
+  Actions entry, and reusable `/prompt` picker remain registered.
+- [x] Prompt data, persistence, CRUD, and invocation behavior are unchanged.
+- [x] The reusable-prompts guide and design inventory no longer describe
+  Settings as a current management path.
+
+**Verification:**
+
+- [x] Focused scheduled/reusable registration and UI tests (RED/GREEN).
+- [x] `npm test`
+- [x] `npm run typecheck`
+- [x] `npm run build:gui`
+- [x] Verify the rebuilt bundle omits the Settings registrations and preserves
+  the panel commands/shortcuts.
+- [x] `git diff --check`; review the task diff without incorporating unrelated
+  working-tree changes.
+- [x] Record Desktop validation as pending; do not install or reload the host.
+
+**User validation cases (manual):**
+
+- [ ] In OpenCode Desktop, open Settings and confirm neither prompt-management
+  page is listed. In a conversation, open each side panel from the `+` menu or
+  panel launcher and verify the existing prompt records and management actions
+  remain available. Confirm the keyboard shortcuts and `/prompt` still work.
+
+**Results / evidence:**
+
+- TDD RED: `npm test -- tests/scheduled-prompts-ui.test.ts tests/reusable-prompts-registration.test.ts --reporter=dot` — 2 files, 4 failed and 26 passed, exit 1. The updated regression assertions detected both Settings registrations and their settings-only rendering paths.
+- TDD GREEN: same command — 2 files, 30 tests passed, exit 0.
+- Full suite: `npm test` — 26 files passed; 273 passed, 1 skipped (274 total), exit 0.
+- `npm run typecheck` — `tsc --noEmit` passed, exit 0.
+- `npm run build:gui` — passed; rebuilt `dist/gui-experimental.cjs` (247.29 kB), exit 0.
+- Bundle inspection: `node -e "const fs=require('node:fs'),b=fs.readFileSync('dist/gui-experimental.cjs','utf8');const absent=['SettingsPage','SettingsLayout','reusable-prompts-settings'];const present=['scheduled-prompts-open-panel','reusable-prompts-open-panel','ctrl+alt+a','ctrl+alt+u','reusable-prompts-open'];let failed=false;for(const s of absent){const ok=!b.includes(s);console.log((ok?'ABSENT: ':'UNEXPECTED: ')+s);failed ||= !ok}for(const s of present){const ok=b.includes(s);console.log((ok?'PRESENT: ':'MISSING: ')+s);failed ||= !ok}if(failed)process.exitCode=1"` — all three Settings markers absent and all five panel/shortcut/picker markers present, exit 0. Artifact SHA-256: `04B695ECC07DF2ED7470696CFBBFB5D512D6998134A0ADEB54616BE35D203F8A`.
+- `git -c core.safecrlf=false diff --check` — passed, exit 0. Source review confirms the store, CRUD, invocation, data contracts, and non-Settings entry points were not removed.
+- OpenCode Desktop validation remains pending. No plugin install/update, host reload, or commit was performed.
+
+## Task 010-16: Add counts to prompt panel launchers
+
+**Description:** Show the current total after each native side-panel launcher
+title using the same muted secondary-description treatment as Revision. Display
+only the localized prompt count, including zero, with singular/plural grammar.
+
+**Dependencies:** `010-15`; user approved the count-only treatment and
+implementation. The Settings-page removal and existing launch paths remain
+unchanged.
+
+**Files or interfaces:** `src/ui/prompt-panel-launcher.ts`,
+`src/ui/prompt-count.ts`,
+`src/scheduled-prompts/ui/register.tsx`,
+`src/scheduled-prompts/ui/panel.tsx`,
+`src/reusable-prompts/ui/register.tsx`,
+`src/reusable-prompts/ui/manager.tsx`,
+translation catalogs, `tests/prompt-count.test.ts`,
+`tests/prompt-panel-launcher.test.ts`, `tests/i18n.test.ts`,
+`tests/scheduled-prompts-ui.test.ts`,
+`tests/reusable-prompts-registration.test.ts`,
+`DESIGN.md`, `docs/reusable-prompts.md`, and `dist/gui-experimental.cjs`.
+
+**Acceptance criteria:**
+
+- [x] Each launcher shows only its total count in the native secondary
+  description, using localized singular/plural text, including `0`.
+- [x] Scheduled count equals scheduled prompt records; reusable count equals
+  saved prompt records.
+- [x] The user guide and design inventory describe the count-only launcher
+  behavior and clarify that reusable counts are independent of filters.
+- [x] Counts update after create/delete and are initialized/refreshed with the
+  current collection; no stale count survives a failed load as if current.
+- [x] The two panel launchers, shortcuts, session Actions item and `/prompt`
+  picker continue to work; no Settings pages return.
+- [x] No prompt names, status summaries or other text are added to either row.
+
+**Verification:**
+
+- [x] Focused RED/GREEN tests for count formatting, menu descriptions and
+  updates after collection changes.
+- [x] `npm test`
+- [x] `npm run typecheck`
+- [x] `npm run build:gui`
+- [x] Inspect the bundle for localized count strings and preserved entry points.
+- [x] `git -c core.safecrlf=false diff --check`; review the task diff without
+  incorporating unrelated working-tree changes.
+- [x] Record Desktop validation as pending; do not install or reload the host.
+
+**User validation cases (manual):**
+
+- [ ] After a user-managed update/reload, with zero, one, and two entries in
+  each collection, inspect the two right-side launcher rows. Expected: only
+  `0 prompts`, `1 prompt`, or `2 prompts` (localized) appears in the secondary
+  description. Add/delete an entry and confirm the count refreshes.
+
+**Results / evidence:**
+
+- TDD/review RED: `npm test -- tests/prompt-panel-launcher.test.ts --reporter=dot`
+  — 1 failed, 4 passed, exit 1. The dynamic-description regression exposed
+  object spread snapshotting the getter and a non-reactive fixed menu-item
+  registration.
+- Focused GREEN: `npm test -- tests/prompt-count.test.ts tests/prompt-panel-launcher.test.ts tests/i18n.test.ts tests/scheduled-prompts-ui.test.ts tests/reusable-prompts-registration.test.ts --reporter=dot`
+  — 5 files, 62 tests passed, exit 0.
+- Full suite: `npm test` — 27 files passed; 281 passed, 1 skipped (282 total),
+  exit 0.
+- `npm run typecheck` — passed, exit 0.
+- `npm run build:gui` — passed; rebuilt `dist/gui-experimental.cjs` (248.89 kB),
+  exit 0. SHA-256:
+  `A469FFB17BF150D1847478464D5B7249E9BF94CDA7A77EDE93606EF9CC58BFB6`.
+- Bundle marker check: `node -e "const fs=require('node:fs'),b=fs.readFileSync('dist/gui-experimental.cjs','utf8');const absent=['SettingsPage','SettingsLayout','reusable-prompts-settings'];const present=['scheduled-prompts-open-panel','reusable-prompts-open-panel','ctrl+alt+a','ctrl+alt+u','reusable-prompts-open','{count} prompt','{count} prompts'];let failed=false;for(const s of absent){const ok=!b.includes(s);console.log((ok?'ABSENT: ':'UNEXPECTED: ')+s);failed ||= !ok}for(const s of present){const ok=b.includes(s);console.log((ok?'PRESENT: ':'MISSING: ')+s);failed ||= !ok}if(failed)process.exitCode=1"` — `SettingsPage`, `SettingsLayout`, and `reusable-prompts-settings` absent; both panel launcher IDs, both shortcuts, `/prompt`, and both localized count templates present, exit 0.
+- `Get-FileHash dist/gui-experimental.cjs -Algorithm SHA256` — `A469FFB17BF150D1847478464D5B7249E9BF94CDA7A77EDE93606EF9CC58BFB6`.
+- `git -c core.safecrlf=false diff --check` — passed, exit 0. Existing unrelated
+  Update 011 worktree changes were preserved.
+- Installed Desktop validation remains pending. No plugin install/update, host
+  reload, or commit was performed.
+
 ### Settled local implementation and evidence
 
 - `010-09`: `contract.ts` accepts omitted legacy history, and `api.ts` validates and normalizes all record-producing renderer calls before assignment. Required tags and snapshot arrays remain required; malformed history/timestamps fail recoverably; legacy history defaults to an empty array. Shared timestamp validation and the history cap also drive the unchanged Markdown serialization logic. No real data was read or rewritten. `npm test -- tests/reusable-prompts-api.test.ts`: RED codec exit 1 (8 failed), RED adapter exit 1 (13 failed), GREEN exit 0 (23 passed).

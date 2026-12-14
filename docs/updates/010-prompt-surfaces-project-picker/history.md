@@ -253,3 +253,67 @@ collapsed. Implementation and final verification remain in progress.
 - Owner approved `Ctrl+Alt+A` for Scheduled Prompts and `Ctrl+Alt+U` for Reusable Prompts. Both menu entries reference the published command IDs so the host renders the current shortcut. `/prompt` still opens the picker; the new reusable-panel command is separate.
 - No conflict found in Toolkit bindings or the inspected v2.5.1 host command sources. Settings, other plugins and OS-level bindings were not inspected.
 - RED: `npm test -- tests/prompt-panel-launcher.test.ts --reporter=dot` — 2 failed, 2 passed (exit 1). GREEN: `npm test -- tests/prompt-panel-launcher.test.ts tests/reusable-prompts-registration.test.ts tests/scheduled-prompts-ui.test.ts` — 34 passed (exit 0). Typecheck, GUI build and `git -c core.safecrlf=false diff --check` passed (exit 0). Actual key handling and displayed hints still need Desktop validation; no installation or commit.
+
+## 2026-12-14 — Remove prompt management from Settings approved
+
+- User agreed to remove only the Scheduled Prompts and Reusable Prompts pages
+  from Settings and accepted that management will require an open conversation.
+  Keep the side panels, `+` launchers, keyboard shortcuts, scheduled session
+  action, and `/prompt` picker.
+- Added Task `010-15` to the plan and checklist. Renamed the dedicated session
+  to `Atualização 010 - Painéis de Prompts - Em andamento`; the session tool
+  returned that exact title.
+- TDD RED: `npm test -- tests/scheduled-prompts-ui.test.ts tests/reusable-prompts-registration.test.ts --reporter=dot`
+  — 4 failed, 26 passed (exit 1), confirming both Settings registrations and
+  settings-specific manager modes were still present.
+- TDD GREEN: same command — 2 files and 30 tests passed (exit 0) after removing
+  the two Settings contributions and unused rendering branches.
+- Final verification: `npm test` — 26 files passed, 273 passed and 1 skipped
+  (274 total), exit 0; `npm run typecheck` and `npm run build:gui` passed,
+  exit 0. The bundle check found all three Settings markers absent and retained
+  both panel launchers, both shortcuts, and `/prompt`; SHA-256
+  `04B695ECC07DF2ED7470696CFBBFB5D512D6998134A0ADEB54616BE35D203F8A`.
+  `git -c core.safecrlf=false diff --check` passed, exit 0.
+- Desktop validation remains pending. No install, host reload, or commit.
+
+## 2026-12-14 — Prompt launcher counts approved
+
+- User confirmed that each right-side panel launcher should show only a short
+  prompt count beside its title, using the native Revision row's muted
+  secondary-description style. Count saved reusable prompts and scheduled
+  prompt records separately; localize singular/plural wording and show zero for
+  an empty collection.
+- Added Task `010-16` to the plan/checklist. Preserve both existing launchers,
+  keyboard shortcuts, scheduled session action, `/prompt`, and the Settings
+  removal.
+- An orchestrator review ran `npm test -- tests/prompt-panel-launcher.test.ts
+  --reporter=dot` and found the new dynamic-description regression test failing
+  (1 failed, 4 passed, exit 1): object spreading had snapshotted the getter, and
+  the registry contribution did not yet prove reactive updates. Corrective work
+  is in progress; do not treat the earlier focused-test report as final evidence.
+- Implementation and verification are pending. Desktop installation/reload
+  remains outside scope.
+
+## 2026-12-14 — Prompt launcher counts implemented and verified locally
+
+- Added localized count-only descriptions to both native side-panel launcher
+  rows. Counts use the full reusable library or scheduled-task list, update
+  through the existing change/refresh flows, remain hidden during reload or
+  failed lookup, and cannot be overwritten by stale async results.
+- The first dynamic-description regression check failed (1 failed, 4 passed,
+  exit 1) because object spread snapshotted the getter and a fixed menu-item
+  contribution did not establish host reactivity. Replaced it with a
+  signal-backed count and the host's function-form reactive contribution.
+- Focused verification: `npm test -- tests/prompt-count.test.ts
+  tests/prompt-panel-launcher.test.ts tests/i18n.test.ts
+  tests/scheduled-prompts-ui.test.ts
+  tests/reusable-prompts-registration.test.ts --reporter=dot` — 5 files,
+  62 tests passed, exit 0. Full `npm test` — 27 files, 281 passed and 1 skipped
+  (282 total), exit 0. `npm run typecheck`, `npm run build:gui`, bundle
+  inspection and `git -c core.safecrlf=false diff --check` all passed, exit 0.
+- Rebuilt artifact SHA-256:
+  `A469FFB17BF150D1847478464D5B7249E9BF94CDA7A77EDE93606EF9CC58BFB6`.
+  OpenCode Desktop validation remains pending; no install, host reload, or
+  commit was performed.
+- Next action: validate the rebuilt artifact and remaining host cases in
+  Desktop after a user-managed update.

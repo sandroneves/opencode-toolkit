@@ -13,8 +13,10 @@ export function promptPanelLauncher(ctx: LauncherContext, options: {
   icon: PanelMenuItem["icon"]
   keybind: string
   title: () => string
+  description?: () => string | undefined
 }): PanelMenuItem {
-  return {
+  const description = options.description
+  const item: PanelMenuItem = {
     id: options.id,
     menu: "session.panel",
     icon: options.icon,
@@ -29,4 +31,6 @@ export function promptPanelLauncher(ctx: LauncherContext, options: {
       if (session) ctx.layout.open(options.panelKey, session)
     },
   }
+  if (description) Object.defineProperty(item, "description", { get: description, enumerable: true })
+  return item
 }

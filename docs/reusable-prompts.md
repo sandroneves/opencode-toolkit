@@ -11,12 +11,17 @@ automatic execution, or send action.
 
 ## Manage the library
 
-The implementation provides the same manager in the right-side panel and in
-**Settings > Reusable prompts**, including when no chat is open. Create, edit,
-or delete a template there. Titles are required and unique without regard to
-case; lists sort alphabetically. Tags are optional, free-form, trimmed, and
+Manage the library in the right-side **Reusable Prompts** panel. Open a
+conversation, then choose it from the panel launcher or press `Ctrl+Alt+U`.
+The Settings page was removed in Update 010-15. Create, edit, or delete a
+template in the panel. Titles are required and unique without regard to case;
+lists sort alphabetically. Tags are optional, free-form, trimmed, and
 deduplicated without regard to case. The manager supports title search and one
 exact tag filter at a time.
+
+After the library loads successfully, the right-side panel launcher shows the
+localized total number of saved prompts, including zero. This count is
+independent of the active search or tag filter.
 
 Each template is stored as a separate UTF-8 `.md` file under:
 
@@ -95,6 +100,7 @@ isolated Desktop compatibility gate for source-only update 005 completion. The
 user reports passing the documented manual scenarios on the updated build:
 opening the picker from Actions, seeing its heading once, inserting a
 variable-filled prompt without sending, and using `/prompt` and the side-panel
-Use action. Slash-command collisions, focus restoration, Settings behavior,
-actual profile-path isolation, and broader visual/host compatibility remain
-unverified; the manual result is user-reported, not an agent-run test.
+Use action. The removal of the Settings entry, slash-command collisions, focus
+restoration, actual profile-path isolation, and broader visual/host
+compatibility remain unverified in the installed Desktop; the manual result is
+user-reported, not an agent-run test.

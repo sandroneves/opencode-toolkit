@@ -56,7 +56,7 @@ export function ScheduledPromptsPanel(props: {
   locale: string
   t: TranslateText
   confirm: (message: string) => Promise<boolean>
-  hideHeader?: boolean
+  onCountChange?: (count: number | undefined) => void
 }) {
   const UI = props.ui
   const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
@@ -90,12 +90,14 @@ export function ScheduledPromptsPanel(props: {
 
   const refresh = async (loadSessions = true) => {
     const currentRefresh = ++refreshID
+    props.onCountChange?.(undefined)
     setLoading(true)
     setError("")
     try {
       const result = await props.api.list()
       if (currentRefresh !== refreshID) return
       setTasks(result)
+      props.onCountChange?.(result.length)
       if (loadSessions) {
         const sessionsLoaded = await refreshSessions(result)
         if (!sessionsLoaded && currentRefresh === refreshID) setError(props.t("error.sessions"))
@@ -227,7 +229,6 @@ export function ScheduledPromptsPanel(props: {
 
   return (
     <section class="scheduled-prompts-panel" aria-label={props.t("panel.aria")} aria-busy={loading()}>
-      <Show when={!props.hideHeader}>
       <header class="scheduled-prompts-header">
         <div>
           <h1>{props.t("panel.title")}</h1>
@@ -235,7 +236,6 @@ export function ScheduledPromptsPanel(props: {
         </div>
         <UI.Button variant="neutral" size="small" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</UI.Button>
       </header>
-      </Show>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
       <PromptToolbar count={props.t("panel.count", { count: tasks().length })}>
         <Show when={!editorOpen()}>

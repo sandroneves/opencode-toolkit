@@ -3,6 +3,8 @@ const english = {
   "menu.moveSession": "Move session to another project",
   "menu.scheduledPrompts": "Scheduled prompts",
   "menu.reusablePrompts": "Saved prompts",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompts",
   "menu.loadingProjects": "Loading projects…",
   "menu.noProjects": "No other projects found.",
   "menu.projectsFailed": "Could not load projects. Try opening the menu again.",
@@ -27,6 +29,8 @@ const portuguese = {
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.scheduledPrompts": "Prompts agendados",
   "menu.reusablePrompts": "Prompts salvos",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompts",
   "menu.loadingProjects": "Carregando projetos…",
   "menu.noProjects": "Nenhum outro projeto encontrado.",
   "menu.projectsFailed": "Não foi possível carregar os projetos. Tente abrir o menu novamente.",
@@ -48,6 +52,8 @@ const portuguesePortugal = {
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.scheduledPrompts": "Prompts agendados",
   "menu.reusablePrompts": "Prompts guardados",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompts",
   "menu.loadingProjects": "A carregar projetos…",
   "menu.noProjects": "Não foram encontrados outros projetos.",
   "menu.projectsFailed": "Não foi possível carregar os projetos. Volte a abrir o menu.",
@@ -69,6 +75,8 @@ const spanish = {
   "menu.moveSession": "Mover la sesión a otro proyecto",
   "menu.scheduledPrompts": "Prompts programados",
   "menu.reusablePrompts": "Prompts guardados",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompts",
   "menu.loadingProjects": "Cargando proyectos…",
   "menu.noProjects": "No se encontraron otros proyectos.",
   "menu.projectsFailed": "No se pudieron cargar los proyectos. Intenta abrir el menú de nuevo.",
@@ -90,6 +98,8 @@ const italian = {
   "menu.moveSession": "Sposta la sessione in un altro progetto",
   "menu.scheduledPrompts": "Prompt programmati",
   "menu.reusablePrompts": "Prompt salvati",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompt",
   "menu.loadingProjects": "Caricamento dei progetti…",
   "menu.noProjects": "Nessun altro progetto trovato.",
   "menu.projectsFailed": "Impossibile caricare i progetti. Riapri il menu.",
@@ -111,6 +121,8 @@ const french = {
   "menu.moveSession": "Déplacer la session vers un autre projet",
   "menu.scheduledPrompts": "Prompts planifiés",
   "menu.reusablePrompts": "Prompts enregistrés",
+  "menu.promptCountOne": "{count} prompt",
+  "menu.promptCount": "{count} prompts",
   "menu.loadingProjects": "Chargement des projets…",
   "menu.noProjects": "Aucun autre projet trouvé.",
   "menu.projectsFailed": "Impossible de charger les projets. Rouvrez le menu.",
@@ -132,6 +144,8 @@ const german = {
   "menu.moveSession": "Sitzung in ein anderes Projekt verschieben",
   "menu.scheduledPrompts": "Geplante Prompts",
   "menu.reusablePrompts": "Gespeicherte Prompts",
+  "menu.promptCountOne": "{count} Prompt",
+  "menu.promptCount": "{count} Prompts",
   "menu.loadingProjects": "Projekte werden geladen…",
   "menu.noProjects": "Keine weiteren Projekte gefunden.",
   "menu.projectsFailed": "Projekte konnten nicht geladen werden. Öffne das Menü erneut.",
@@ -153,6 +167,8 @@ const chineseSimplified = {
   "menu.moveSession": "将会话移动到另一个项目",
   "menu.scheduledPrompts": "计划提示",
   "menu.reusablePrompts": "已保存的提示",
+  "menu.promptCountOne": "{count} 个提示",
+  "menu.promptCount": "{count} 个提示",
   "menu.loadingProjects": "正在加载项目…",
   "menu.noProjects": "未找到其他项目。",
   "menu.projectsFailed": "无法加载项目。请重新打开菜单。",
@@ -174,6 +190,8 @@ const chineseTraditional = {
   "menu.moveSession": "將工作階段移至另一個專案",
   "menu.scheduledPrompts": "排程提示",
   "menu.reusablePrompts": "已儲存的提示",
+  "menu.promptCountOne": "{count} 個提示",
+  "menu.promptCount": "{count} 個提示",
   "menu.loadingProjects": "正在載入專案…",
   "menu.noProjects": "找不到其他專案。",
   "menu.projectsFailed": "無法載入專案。請重新開啟選單。",
@@ -546,4 +564,9 @@ export function translateText(
     text = text.replaceAll(`{${name}}`, String(value))
   }
   return text
+}
+
+export function promptCountLabel(locale: string, count: number): string {
+  const key = count === 1 ? "menu.promptCountOne" : "menu.promptCount"
+  return translateText(locale, key, { count })
 }

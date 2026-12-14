@@ -6,9 +6,9 @@
 - **Status:** `in_progress`
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-14`
-- **Situation:** Corrective implementation, final local bundle checks and rendered mock comparisons are recorded. The exact artifact loaded at failure and installed Desktop validation remain open.
-- **Next action:** Verify the rebuilt bundle in Desktop through a separately authorized rollout or user-managed update; run the remaining host cases in `execution.md` without claiming them from local evidence.
-- **Dedicated session title:** `Atualização 010 - Prompts e Design System - Em andamento`
+- **Situation:** Tasks `010-15` and `010-16` are implemented and verified locally; installed Desktop validation remains open.
+- **Next action:** Validate the rebuilt artifact in Desktop after a user-managed update, then continue the remaining host cases without claiming local checks as host evidence.
+- **Dedicated session title:** `Atualização 010 - Painéis de Prompts - Em andamento`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Corrective scope:** [corrective-scope.md](corrective-scope.md) · Tasks `010-09`–`010-14` extend this plan and its completion criteria. Previous local checks do not confirm the Desktop fix.
@@ -41,6 +41,27 @@ card, followed by a localized native disclosure for the full prompt; provide
 explicit Use/Edit/Delete buttons in that order instead of making the card itself
 clickable. Show a localized, newest-first timeline of successful insertions.
 Keep the separate scheduled-prompt disclosure behavior unchanged.
+
+### Additional request — remove prompt management from Settings
+
+> Agora que já tem a opção de cadastrar ou visualizar os prompts agendados e reutilizáveis. Aqui nessa barra do lado direito, eu acho que a gente pode remover eles ali de dentro da configuração. O que que tu acha?
+
+The user agreed to remove only the Scheduled Prompts and Reusable Prompts
+Settings pages, keeping their side panels and launchers. Management will require
+an open conversation; the user accepted that trade-off. Preserve the `+` menu,
+panel launchers, keyboard shortcuts, session Actions menu, and `/prompt` picker.
+
+### Additional request — counts on prompt panel launchers
+
+> inclua o numero de prompts dentro Dois. cartões de prompts reutilizáveis e prompts agendados do lado direito deles, assim como acontece aqui com a revisão. Pode usar o mesmo exemplo do design dele, tá bom? E aí você vai colocar só por exemplo um prompt ou dois prompt. Somente isso, entendeu?
+>
+> Beleza, isso mesmo. Continue o que você estava fazendo e inclui na boa na implementação. Esse é o meu último pedido também, tá?
+
+Show only a localized item count after each native side-panel launcher title,
+matching the muted secondary description used by Revision (for example,
+“1 prompt” or “2 prompts”). Count all saved reusable prompts and scheduled
+prompts, with correct singular/plural and a zero count when the collection is
+empty. Do not add status, prompt titles, or any other summary text.
 
 ## 1. Request, proposal, and scope
 
@@ -87,6 +108,12 @@ full path as both title and description.
   - Preserve host-native interaction patterns: the prompt picker and
     move-project command remain dialogs; scheduled-prompt management remains a
     side panel.
+  - Remove Scheduled Prompts and Reusable Prompts from Settings while retaining
+    their side panels, launchers, keyboard shortcuts, session Actions entry, and
+    `/prompt` picker.
+  - Show a localized, singular/plural count of all reusable and scheduled
+    prompts in their respective native side-panel launcher rows; show zero when
+    a collection is empty and no other detail.
   - Keep tracked `dist/gui-experimental.cjs` synchronized with source in the
     working tree because it is the package's exported GUI entry point; prepare
     it for a follow-up commit.
@@ -105,7 +132,11 @@ full path as both title and description.
 ## 2. Procedure, conditions, and authorization
 
 - **Required approvals:** User approved the proposed scope and implementation
-  in this conversation: “De acordo, pode atualizar o plano e fazer a implementação.”
+  in this conversation: “De acuerdo, pode atualizar o plano e fazer a implementação.”
+  The user separately approved removing both prompt-management Settings pages
+  and accepted that management requires an open conversation.
+  The user also approved adding only the current item counts to the two launcher
+  rows, in the same muted secondary style as the Revision description.
   User additionally requested prompt-card disclosures and explicit actions, and
   selected a bounded timeline that records successful draft insertions only.
 - **Implementation gate:** Conceptual plan, source/contract analysis, technical
@@ -192,6 +223,8 @@ full path as both title and description.
 | 6. Header parity | `010-06` | Remove the visible picker title/subtitle/close control and align the search header with the project picker, retaining the tag-filter row and accessible dialog name. |
 | 7. Picker cards and usage timeline | `010-07` | Show a short excerpt plus localized prompt/history disclosures; replace whole-card click with explicit Use/Edit/Delete controls, preserving existing flows. |
 | 8. Picker dialog lifecycle correction | `010-08` | Avoid dismissing the picker during its initial route-settling render; still dismiss once when the established route changes. |
+| 9. Remove prompt management from Settings | `010-15` | Remove the two Settings page registrations and their Settings-only rendering branches while retaining panel-based management and all existing launch paths. |
+| 10. Add counts to prompt panel launchers | `010-16` | Show only an accurate, localized singular/plural item count on each panel launcher and keep it current after prompt CRUD. |
 
 ## 5. Technical plan
 
@@ -205,13 +238,16 @@ full path as both title and description.
 | `src/reusable-prompts/types.ts`, `core.ts`, `store.ts`, `contract.ts`, `main.ts` | Add a bounded per-prompt timestamp history to prompt metadata and a `recordUse` API; keep content revisions independent of usage metadata and preserve history on edits. | Task `010-07`; cap at 20, default legacy files to an empty history, and store no session IDs or prompt text in usage events. |
 | Reusable-prompt UI styles, translation catalog, and tests | Align picker cards with the scheduled prompt hierarchy; cover disclosures, action order/behavior, use recording after insertion, localization, bounded persistence, and legacy-file compatibility. | Task `010-07`; no extra personal/session data. |
 | `src/reusable-prompts/invocation.ts`, `src/reusable-prompts/ui/invocation.tsx` | Establish the initial route baseline after the dialog's first render settles, then preserve cancellation on later route changes for both picker and variable form. | Task `010-08`; never insert into a route other than the captured session visit. |
+| `src/scheduled-prompts/ui/register.tsx`, `src/scheduled-prompts/ui/panel.tsx`, `src/reusable-prompts/ui/register.tsx`, `src/reusable-prompts/ui/manager.tsx` | Remove both Settings page contributions and Settings-only rendering variants; retain the existing side panels, menu launchers, keyboard commands, and prompt invocation. | Task `010-15`; management is available from a conversation, as approved by the user. |
+| `src/ui/prompt-count.ts`, prompt launcher/menu integration, and translation catalog | Populate the native menu item's secondary description with the current scheduled-task or saved-prompt count, using localized singular/plural strings and reactive updates after CRUD. | Task `010-16`; do not add extra metadata or alter prompt management/invocation. |
+| `docs/reusable-prompts.md`, `DESIGN.md` | Update the supported management path, document the launcher count and current prompt-surface inventory, and label former Settings findings as historical. | Tasks `010-15` and `010-16`; retain prior update records as historical evidence. |
 | `dist/gui-experimental.cjs` and `package.json` GUI export | Rebuild the tracked GUI bundle so the `./gui-experimental` entry point contains the approved source changes. | Task `010-04`; artifact is included in the local worktree and ready for a follow-up commit; do not commit or install without authorization. |
 | `docs/updates/010-prompt-surfaces-project-picker/*`, `docs/updates/README.md` | Keep scope, checklist, decisions, evidence, status, and next step synchronized. | Orchestrator-owned. |
 
 ## 6. Completion boundary
 
 - **Required criteria:** All acceptance criteria in Tasks `010-01`, `010-02`,
-  `010-04`, `010-05`, `010-06`, `010-07`, and `010-08`.
+  `010-04`, `010-05`, `010-06`, `010-07`, `010-08`, `010-15`, and `010-16`.
 - **Required verification:** Focused tests for changed modules, full test suite,
   typecheck, GUI build, source review, `git diff --check`, and a concrete
   Desktop validation handoff in `execution.md`. Executing the manual Desktop

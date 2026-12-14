@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { catalogs, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
+import { catalogs, promptCountLabel, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
 
 const canonicalScheduledPromptKeys = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
@@ -80,6 +80,24 @@ describe("translate", () => {
   it("translates the saved-prompts Actions-menu entry", () => {
     expect(translate("en", "menu.reusablePrompts")).toBe("Saved prompts")
     expect(translate("pt-BR", "menu.reusablePrompts")).toBe("Prompts salvos")
+  })
+
+  it("localizes count-only prompt launcher descriptions", () => {
+    expect(translateText("en", "menu.promptCountOne", { count: 1 })).toBe("1 prompt")
+    expect(translateText("en", "menu.promptCount", { count: 2 })).toBe("2 prompts")
+    expect(translateText("en", "menu.promptCount", { count: 0 })).toBe("0 prompts")
+    expect(translateText("pt-BR", "menu.promptCountOne", { count: 1 })).toBe("1 prompt")
+    expect(translateText("pt-BR", "menu.promptCount", { count: 2 })).toBe("2 prompts")
+    expect(translateText("pt-PT", "menu.promptCount", { count: 2 })).toBe("2 prompts")
+  })
+
+  it("formats launcher counts with the localized singular/plural branch", () => {
+    expect(promptCountLabel("en", 0)).toBe("0 prompts")
+    expect(promptCountLabel("en", 1)).toBe("1 prompt")
+    expect(promptCountLabel("en", 2)).toBe("2 prompts")
+    expect(promptCountLabel("pt-BR", 0)).toBe("0 prompts")
+    expect(promptCountLabel("pt-BR", 1)).toBe("1 prompt")
+    expect(promptCountLabel("pt-BR", 2)).toBe("2 prompts")
   })
 
   it("uses provider-neutral copy after activating an account", () => {

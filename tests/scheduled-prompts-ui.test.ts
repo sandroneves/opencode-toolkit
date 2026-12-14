@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
 
-describe("scheduled prompt session picker and settings layout", () => {
+describe("scheduled prompt session picker and panel layout", () => {
   it("loads sessions from listed servers even without a mounted chat or existing task", () => {
     expect(source("../src/scheduled-prompts/ui/register.tsx")).toMatch(/availableServerIDs=\{\(\) => ctx\.servers\.list\(\)\}/)
     expect(source("../src/scheduled-prompts/ui/panel.tsx")).toMatch(/loadScheduledPromptSessions/)
@@ -24,12 +24,15 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(editor).toMatch(/encodeScheduledPromptSessionKey\(session\.serverID,\s*session\.id\)/)
   })
 
-  it("uses one settings heading and one create action", () => {
+  it("keeps scheduled-prompt management in the panel without registering Settings", () => {
     const register = source("../src/scheduled-prompts/ui/register.tsx")
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
-    expect(register).toMatch(/SettingsLayout title=\{t\("panel\.title"\)\}/)
+    expect(register).toContain("ctx.add(Panel")
+    expect(register).not.toContain("SettingsPage")
+    expect(register).not.toContain("SettingsLayout")
+    expect(panel).not.toContain("hideHeader")
+    expect(panel).toMatch(/<header class="scheduled-prompts-header">/)
     expect(panel.match(/props\.t\("panel\.create"\)/g)).toHaveLength(1)
-    expect(panel).toMatch(/!props\.hideHeader/)
     expect(panel).not.toMatch(/scheduled-prompts-empty[\s\S]*?panel\.create/)
   })
 
@@ -39,7 +42,21 @@ describe("scheduled prompt session picker and settings layout", () => {
 
     expect(gui).toMatch(/label: t\("menu\.scheduledPrompts"\)[\s\S]*?onSelect: \(\) => ctx\.layout\.open\(scheduledPromptsPanelKey\(ctx\.id\), input\.session\)/)
     expect(register).toContain("export function scheduledPromptsPanelKey")
-    expect(register).toContain("ctx.add(SettingsPage")
+    expect(register).toContain("ctx.add(Panel")
+    expect(register).not.toContain("SettingsPage")
+  })
+
+  it("shows a count of every scheduled task and refreshes it with panel data", () => {
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+
+    expect(register).toMatch(/createPromptCount\(async \(\) =>[\s\S]*?const tasks = await ipc\.list\(\)[\s\S]*?return tasks\.length/)
+    expect(register).toContain("void promptCount.refresh()")
+    expect(register).toContain("onCountChange={setPromptCount}")
+    expect(register).toContain("promptCount.update(count)")
+    expect(register).toContain("promptCount.dispose()")
+    expect(panel).toContain("props.onCountChange?.(result.length)")
+    expect(panel).toContain("props.onCountChange?.(undefined)")
   })
 
   it("features the scheduler command in the command palette without requiring a session", () => {

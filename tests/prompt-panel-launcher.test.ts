@@ -18,6 +18,7 @@ describe("prompt panel launchers", () => {
     expect(item.menu).toBe("session.panel")
     expect(item.keybind).toBe("toolkit.scheduled-prompts-open")
     expect(item).not.toHaveProperty("primary")
+    expect(item).not.toHaveProperty("description")
     item.run()
     expect(open).not.toHaveBeenCalled()
     expect(item.opened).toBe(false)
@@ -31,6 +32,29 @@ describe("prompt panel launchers", () => {
     expect(open).toHaveBeenLastCalledWith("toolkit:scheduled-prompts", b)
     title = "Prompts agendados"
     expect(item.title).toBe(title)
+  })
+
+  it("exposes a live count as the launcher's secondary description", () => {
+    type Context = Parameters<typeof promptPanelLauncher>[0]
+    type Session = NonNullable<ReturnType<Context["sessions"]["current"]>>
+    let description: string | undefined
+    const item = promptPanelLauncher(
+      { sessions: { current: () => undefined as Session | undefined }, layout: { state: () => "closed", open: vi.fn() } },
+      {
+        id: "reusable-prompts-open-panel",
+        panelKey: "toolkit:reusable-prompts",
+        icon: "file-document",
+        keybind: "toolkit.reusable-prompts-open-panel",
+        title: () => "Reusable prompts",
+        description: () => description,
+      },
+    )
+
+    expect(item.description).toBeUndefined()
+    description = "0 prompts"
+    expect(item.description).toBe("0 prompts")
+    description = "1 prompt"
+    expect(item.description).toBe("1 prompt")
   })
 
   it("links the displayed shortcuts to distinct side-panel commands, not the /prompt picker", () => {
@@ -47,6 +71,7 @@ describe("prompt panel launchers", () => {
     const source = readFileSync(new URL(`../src/${feature}/ui/register.tsx`, import.meta.url), "utf8")
     expect(source).toContain("promptPanelLauncher(ctx, {")
     expect(source).toContain("ctx.add(MenuItem,")
+    expect(source).toMatch(/ctx\.add\(MenuItem,\s*\(\) => \{\s*const count = promptCount\.value\(\)/)
     expect(source).toContain(`id: "${feature}-open-panel"`)
     expect(source).toContain("panelKey,")
   })

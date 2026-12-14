@@ -4,14 +4,26 @@ import { describe, expect, it } from "vitest"
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
 
 describe("reusable prompt GUI registration", () => {
-  it("registers a side panel and Settings management without requiring a session", () => {
+  it("registers side-panel management without exposing a Settings page", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
 
     expect(registration).toContain("ctx.add(Panel")
     expect(registration).toContain('region: "side"')
-    expect(registration).toContain("ctx.add(SettingsPage")
-    expect(registration).toContain("<ctx.ui.SettingsLayout")
+    expect(registration).toContain("ctx.add(MenuItem")
+    expect(registration).not.toContain("SettingsPage")
+    expect(registration).not.toContain("SettingsLayout")
+    expect(registration).not.toContain('manager("settings")')
     expect(registration).toContain("<ReusablePromptsManager")
+  })
+
+  it("loads and refreshes the launcher count from the validated saved-prompt library", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+
+    expect(registration).toMatch(/createPromptCount\(async \(\) =>[\s\S]*?const snapshot = await api\.list\(\)[\s\S]*?return snapshot\.prompts\.length/)
+    expect(registration).toContain('changes.subscribe(() => { void promptCount.refresh() })')
+    expect(registration).toContain("void promptCount.refresh()")
+    expect(registration).toContain("promptCount.dispose()")
+    expect(registration).toContain("count === undefined ? undefined : () => promptCountLabel")
   })
 
   it("registers the featured /prompt command without a reusable-prompt composer pill", () => {
@@ -129,10 +141,12 @@ describe("reusable prompt GUI registration", () => {
 
   it("shares the validated library but only offers Use in chat-facing surfaces", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
     expect(registration).toContain("createPromptLibraryApi(ctx.main(ReusablePrompts)")
-    expect(registration).toContain('render: () => manager("panel")')
-    expect(registration).toContain('{manager("settings")}')
-    expect(registration).toContain('onUse={surface === "panel" ? useInCurrentChat : undefined}')
+    expect(registration).toContain("render: () => manager()")
+    expect(registration).not.toContain('surface === "settings"')
+    expect(manager).not.toContain("hideHeader")
+    expect(registration).toContain("onUse={useInCurrentChat}")
     expect(registration).toContain("const useInCurrentChat = (prompt: PromptRecord) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)")
     expect(registration).toContain(".then(changes.recordChanged, notifyHistoryFailure)")
     expect(registration).toContain("if (insertAndRecordUse(origin, prompt, text)) dialog.close()")

@@ -1,8 +1,9 @@
-import { Command, MenuItem, Panel, Plugin, SettingsPage, Style } from "@opencode/plugin/gui"
+import { Command, MenuItem, Panel, Plugin, Style } from "@opencode/plugin/gui"
 import type { DialogHandle } from "@opencode/plugin/gui"
 import { createRoot, getOwner, runWithOwner } from "solid-js"
 import type { JSX, Owner } from "solid-js"
-import { translateText } from "../../i18n"
+import { promptCountLabel, translateText } from "../../i18n"
+import { createPromptCount } from "../../ui/prompt-count"
 import { promptPanelLauncher } from "../../ui/prompt-panel-launcher"
 import { createPromptLibraryApi } from "../api"
 import { ReusablePrompts } from "../contract"
@@ -37,6 +38,12 @@ export function registerReusablePromptsUi(
   const api = createPromptLibraryApi(ctx.main(ReusablePrompts) as unknown as ReusablePromptsApi)
   const changes = createReusablePromptChanges()
   const panelKey = reusablePromptsPanelKey(ctx.id)
+  const promptCount = createPromptCount(async () => {
+    const snapshot = await api.list()
+    return snapshot.prompts.length
+  })
+  const unsubscribeCount = changes.subscribe(() => { void promptCount.refresh() })
+  void promptCount.refresh()
   const activeTab = () => ctx.tabs.list().find((tab) => tab.active)?.key
   let dialogOwner: Owner | null = null
   const disposeDialogOwner = createRoot((dispose) => {
@@ -154,16 +161,15 @@ export function registerReusablePromptsUi(
   }
 
   const useInCurrentChat = (prompt: PromptRecord) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)
-  const manager = (surface: "panel" | "settings") => (
+  const manager = () => (
     <ReusablePromptsManager
       ui={ctx.ui}
       api={api}
       changes={changes}
       t={t}
       locale={ctx.locale.locale()}
-      hideHeader={surface === "settings"}
       canUse={() => canUse(capturePromptOrigin(ctx.sessions.current()))}
-      onUse={surface === "panel" ? useInCurrentChat : undefined}
+      onUse={useInCurrentChat}
       confirm={(message) => ctx.dialogs.confirm({
         title: message,
         confirm: t("panel.delete"),
@@ -180,34 +186,21 @@ export function registerReusablePromptsUi(
     region: "side",
     wide: true,
     list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
-    render: () => manager("panel"),
+    render: () => manager(),
   })
-  const launcher = promptPanelLauncher(ctx, {
+  const launcherForCount = (count: number | undefined) => promptPanelLauncher(ctx, {
     id: "reusable-prompts-open-panel",
     panelKey,
     icon: "file-document",
     keybind: `${ctx.id}.reusable-prompts-open-panel`,
     title: () => t("panel.title"),
+    description: count === undefined ? undefined : () => promptCountLabel(ctx.locale.locale(), count),
   })
-  ctx.add(MenuItem, launcher)
-
-  ctx.add(SettingsPage, {
-    id: REUSABLE_PROMPTS_PANEL_ID,
-    icon: "file-document",
-    get title() { return t("panel.title") },
-    get entries() {
-      return [{
-        id: REUSABLE_PROMPTS_PANEL_ID,
-        title: t("panel.title"),
-        description: t("panel.description"),
-        keywords: "saved reusable prompts templates markdown",
-      }]
-    },
-    render: () => (
-      <ctx.ui.SettingsLayout title={t("panel.title")} description={t("panel.description")}>
-        {manager("settings")}
-      </ctx.ui.SettingsLayout>
-    ),
+  let launcher = launcherForCount(promptCount.value())
+  ctx.add(MenuItem, () => {
+    const count = promptCount.value()
+    launcher = launcherForCount(count)
+    return launcher
   })
 
   ctx.add(Command, {
@@ -241,6 +234,8 @@ export function registerReusablePromptsUi(
   })
 
   return () => {
+    promptCount.dispose()
+    unsubscribeCount()
     dialogOwner = null
     disposeDialogOwner()
   }
