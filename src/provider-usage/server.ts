@@ -2,6 +2,7 @@ import type { Plugin } from "@opencode/plugin"
 import type { ConnectionCredentialInfo, ConnectionInfo } from "@opencode/client"
 import {
   readProviderQuotaAccounts,
+  safeGoogleQuotaError,
   type ProviderQuotaAccount,
   type QuotaIntegrationApi,
 } from "./quota-adapters"
@@ -188,7 +189,9 @@ export function createProviderUsageHandlers(options: ProviderUsageOptions) {
               ...account,
               error: account.authStatus === "expired"
                 ? "Autenticação expirada"
-                : "Falha ao consultar o provedor",
+                : account.providerID === "google-gemini-cli" || account.providerID === "google-agy"
+                  ? safeGoogleQuotaError(account.providerID, new Error(account.error))
+                  : "Falha ao consultar o provedor",
             }
           : account))
       }

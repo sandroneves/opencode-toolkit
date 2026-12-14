@@ -48,6 +48,7 @@ export function PanelTabs(props: {
             onClick={() => setTab("quota")}
             onKeyDown={onTabKeyDown}
           >
+            <props.ui.Icon name="speed-test" size="small" />
             {translate(props.locale, "Cotas")}
           </button>
           <Show when={props.usage}>
@@ -64,6 +65,7 @@ export function PanelTabs(props: {
               onClick={() => setTab("usage")}
               onKeyDown={onTabKeyDown}
             >
+              <props.ui.Icon name="window-analytics" size="small" />
               {translate(props.locale, "Uso")}
             </button>
           </Show>

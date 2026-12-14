@@ -78,6 +78,11 @@ return accounts.map((account) => ({
 - Verify the native side panel exposes both `Cotas` and `Uso` from session
   Actions, the right-side panel launcher, the `+` menu, and its dedicated
   keyboard shortcut; keep the composer popover available independently.
+- Verify the native side panel fills its host-provided height without
+  inheriting the ComposerPill's height cap, and the shared refresh button
+  remains trailing and vertically centered in the tab row on both surfaces.
+- Verify Cotas/Uso tab labels are left-aligned and have a small leading
+  host icon without changing tab names or accessibility semantics.
 - Verify simultaneous composer-popover and side-panel rendering has unique
   tab/analytics ARIA IDs and keyboard-accessible analytics-table overflow.
 - Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
@@ -104,7 +109,10 @@ return accounts.map((account) => ({
   automatic refresh, reset notifications, and account actions.
 - The complete quota and usage views are accessible from both the composer
   pill popover and the native session side panel; Actions, side-panel
-  launcher/`+`, and the dedicated shortcut open the same side panel.
+  launcher/`+`, and the dedicated shortcut open the same side panel. Its
+  content adapts to the host block's available height, and refresh stays
+  trailing and vertically centered in the shared tab row. Tabs are left
+  aligned and show a host icon before each localized label.
 - The integrated usage view retains all source time ranges, session and
   provider filters, token/cost totals, activity, and model breakdowns.
 - Usage history is read-only and stays on the machine; credentials remain

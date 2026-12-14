@@ -426,7 +426,7 @@ async function localCredential(providerID: string): Promise<ResolvedProviderCred
   }
 }
 
-function safeGoogleQuotaError(providerID: string, error: unknown): string {
+export function safeGoogleQuotaError(providerID: string, error: unknown): string {
   const route = providerID === "google-agy" ? "Google AGY" : "Gemini CLI"
   const message = error instanceof Error ? error.message : ""
   if (

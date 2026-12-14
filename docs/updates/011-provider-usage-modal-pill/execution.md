@@ -17,6 +17,7 @@ Implementation is authorized. Complete each task with focused tests and evidence
 **Acceptance criteria:**
 
 - [x] On both `Cotas` and `Uso` tabs, the refresh control is the trailing control in the tab row (source/CSS structure verified; rendered Desktop placement remains for user validation).
+- [x] The refresh control is vertically centered against the tab row on both the ComposerPill popover and native side panel (CSS assertion verified; rendered Desktop alignment remains for owner validation).
 - [x] Activating refresh invokes the existing refresh callback and keeps the existing busy/disabled behavior (source assertions verified; Desktop interaction remains for user validation).
 
 **Verification:**
@@ -25,7 +26,7 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin available in Desktop. Steps: open the usage modal and select each tab. Expected: refresh remains at the far right of the tab row on both tabs.
+- [ ] Setup: updated plugin available in Desktop. Steps: open the usage modal and select each tab in both the ComposerPill and side panel. Expected: refresh remains at the far right and is vertically centered in the tab row.
 - [ ] Setup: updated plugin available in Desktop. Steps: activate refresh. Expected: refresh runs once and the existing busy state is visible until it finishes.
 
 **Results / evidence:**
@@ -75,11 +76,13 @@ Implementation is authorized. Complete each task with focused tests and evidence
 - [x] A supported OAuth fixture with a project ID produces the correct quota window for both Google routes using their respective endpoint response shapes (synthetic fixtures).
 - [x] A resolved Google API key is not sent to either OAuth-only endpoint and does not produce a successful quota result (mocked fetch count is zero).
 - [x] Missing project ID, unsupported credential, HTTP failure and malformed response are represented as unavailable/failed data without invented percentages or exposed credentials (synthetic fixtures).
+- [x] Sanitized Google quota diagnostics survive the public server handler for actionable user-visible failures; unexpected provider/raw diagnostics and non-Google errors remain generic.
 
 **Verification:**
 
 - [x] Automated: focused adapter tests mock fetch and credential resolution for both routes, success and failure cases.
-- [x] Automated: adapter diagnostics are tested for secret removal; the existing server handler replaces failed-provider diagnostics with generic safe copy.
+- [x] Automated: adapter diagnostics are tested for secret removal; the server preserves only the adapter's allowlisted Google messages and keeps unexpected/non-Google diagnostics generic.
+- [x] Automated: the server preserves only allowlisted/sanitized Google quota diagnostics and keeps unexpected errors generic (synthetic handler fixture).
 - [ ] Manual/authenticated: not planned without separate authorization; mock evidence does not establish live provider support.
 
 **User validation cases (manual):**
@@ -90,6 +93,8 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 - `npm test -- tests/quota-adapters.test.ts` — PASS, exit 0; 1 file, 16 tests at the Google-lane checkpoint. The final combined focused suite and full suite also pass.
 - Only mocked credentials/HTTP fixtures were used; endpoint/auth/project metadata support was not verified live.
+- Owner-provided Desktop screenshots still show both Gemini CLI and Google AGY as `Gemini API key`, `Autenticação não verificada`, `Dados parciais`, and `Falha ao consultar o provedor`. This confirms the user-visible failure remains for the shown connections; the screenshots alone do not establish whether an OAuth connection is available or identify the account-specific cause. Diagnosis is reopened; no authenticated request was made.
+- Read-only diagnosis found that the server was replacing all non-expired Google adapter failures—including already allowlisted safe explanations such as missing project ID or HTTP status—with `Falha ao consultar o provedor`. A synthetic `createProviderUsageHandlers.read()` regression verifies preserved adapter-approved messages and continued sanitization. The connection label is not a reliable credential-method indicator; source inspection does not establish the account-specific root cause.
 
 ### Task 011-04: Clarify the OpenRouter key-limit percentage
 
@@ -200,28 +205,36 @@ Implementation is authorized. Complete each task with focused tests and evidence
 - [x] A localized session Actions item opens the same native panel; it does not open a second popover/modal.
 - [x] The existing ComposerPill popover remains registered alongside the right-side panel. Per-instance tab and analytics heading/section IDs are distinct, and both tabpanel targets remain present with matching ARIA references.
 - [x] Dashboard links/settings actions work from either surface; only the ComposerPill surface closes its popover before navigation.
-- [ ] The side panel uses native available width/height without clipping the tabs or content; the ComposerPill-specific width/height frame is unchanged.
-- [ ] The analytics table's horizontal overflow can be focused and traversed with a keyboard at narrow panel widths.
+- [x] The side panel content fills the height supplied by its host block without a fixed viewport/modal cap or clipping; the ComposerPill-specific width/height frame is unchanged (CSS assertion; rendered Desktop fit remains pending).
+- [x] The analytics table's horizontal overflow can be focused and traversed with a keyboard at narrow panel widths (source and focus-style assertions; Desktop keyboard traversal remains pending).
+- [x] The shared refresh control is vertically centered in the tabs row in both the side panel and ComposerPill popover (CSS assertions; rendered Desktop alignment remains pending).
+- [x] Both tab labels start at the left and show their small host icon before the localized text; existing tab names and accessibility relationships remain unchanged (source/CSS assertions; Desktop appearance remains pending).
 
 **Verification:**
 
-- [x] Automated: focused tests cover the Panel/launcher/Actions registrations, retained ComposerPill, distinct tab/analytics IDs, optional close behavior, stable panel-tab identity, and keyboard-scrollable analytics table.
+- [x] Automated: focused tests cover the Panel/launcher/Actions registrations, retained ComposerPill, distinct tab/analytics IDs, optional close behavior, stable panel-tab identity, keyboard-scrollable analytics table, side-panel available-height layout, shared refresh centering, and left-aligned icon tabs.
 - [x] Automated: typecheck and GUI build validate the pinned host contribution and SolidJS contracts.
 - [ ] Manual/Desktop: owner validates panel dimensions, focus/close behavior, table scrolling, both tabs, refresh and account actions; the agent does not install/reload the plugin or make provider requests.
 
 **User validation cases (manual):**
 
-- [ ] Setup: owner loads the updated build. Steps: open provider usage from the session Actions item, the right-side panel options, and the top `+` menu; switch between `Cotas` and `Uso`, refresh, use account actions, close/reopen the side panel, and open the ComposerPill popover while the side panel is present. Repeat at a narrow/short window size and navigate the analytics table with the keyboard. Expected: all routes open the same usable panel; existing content/actions remain available; popover and panel do not interfere or duplicate accessibility IDs; content stays within the host panel and table overflow is keyboard-usable.
+- [ ] Setup: owner loads the updated build. Steps: open provider usage from the session Actions item, the right-side panel options, and the top `+` menu; switch between `Cotas` and `Uso`, refresh, use account actions, close/reopen the side panel, and open the ComposerPill popover while the side panel is present. Repeat at a narrow/short window size and navigate the analytics table with the keyboard. Expected: all routes open the same usable panel; existing content/actions remain available; popover and panel do not interfere or duplicate accessibility IDs; content fills the available host block without a leftover fixed-height gap; refresh is vertically centered in the tabs row; table overflow is keyboard-usable.
 
 **Results / evidence:**
 
 - CSS review: `git diff --check -- src/provider-usage/ui/dashboard.css` — PASS, exit 0. Side-panel sizing is scoped to its wrapper; the analytics scroller's visible focus treatment is shared by the popover and side panel. The ComposerPill sizing selector and unscoped `.codex-panel` rules remain unchanged.
+- Owner-provided Desktop screenshots show the quota content ending well above the side panel's lower edge and the refresh button higher than the tab row's vertical center. The owner requested host-block-driven panel height and a vertically centered refresh button. New source/CSS regression tests were added first: `npm test -- tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 1 file, 11 tests, 2 failed and 9 passed.
+- CSS fix: `npm test -- tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 1 file, 11 tests after the panel-height and refresh-centering CSS changes. The Desktop layout still needs the owner's visual recheck.
+- Tab presentation: `npm test -- tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 1 file, 12 tests after adding the leading host icons and left alignment assertions. Desktop visual verification remains pending.
+- Google diagnostic regression: first `npm test -- tests/provider-usage.test.ts` — expected RED, exit 1; 1 file, 6 tests because the server replaced a safe provider diagnostic with generic text. The first implementation run also exposed a test expectation mismatch (missing-project message is intentionally allowlisted); the expectation was corrected to retain safe diagnostics and genericize only unexpected errors.
+- Google failure-message propagation: `npm test -- tests/provider-usage.test.ts tests/quota-adapters.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 3 files, 37 tests. Safe missing-project/HTTP diagnostics remain visible, unexpected credential/raw diagnostics stay generic, and tab presentation regressions pass. Synthetic evidence only; the live Google quota cause remains unknown.
 - TDD baseline: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 2 files, 12 tests, 6 failed and 6 passed. The failures covered the missing side panel/entry points/localization, fixed IDs, and non-focusable analytics overflow.
 - Initial integration-focused run: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts tests/prompt-panel-launcher.test.ts tests/scheduled-prompts-ui.test.ts` — PASS, exit 0; 4 files, 36 tests, before the later ARIA-target and stable-tab refinements.
 - ARIA target regression: `npm test -- tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 1 file, 9 tests, 1 failed and 8 passed because only one tabpanel target existed. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` first had an obsolete single-panel source assertion (exit 1; 2 files, 13 tests, 1 failed and 12 passed); after updating it, the command passed (exit 0; 2 files, 13 tests passed).
 - Stable SDK tab identity regression: `npm test -- tests/provider-usage-panel.test.ts` — expected RED, exit 1; 1 file, 5 tests, 1 failed and 4 passed. An interim run had the same outcome because the new source matcher stopped at the title getter; after correcting the matcher, the command passed (exit 0; 1 file, 5 tests passed).
 - The first final `npm test` was run concurrently with typecheck/build and exited 1; 28 files passed while `tests/reusable-prompts-storage.test.ts` exceeded its 5-second timeout (305 passed, 1 failed, 1 skipped; 307 total) and cleanup reported `ENOTEMPTY`. `npm test -- tests/reusable-prompts-storage.test.ts` passed in isolation (exit 0; 1 file, 11 passed, 1 skipped), then `npm test` passed when run alone (exit 0; 29 files, 306 passed, 1 skipped; 307 total).
 - `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (259.89 kB, gzip 71.49 kB).
+- Settled follow-up checks after height, refresh alignment, icon tabs, and Google diagnostic propagation: `npm test` — PASS, exit 0; 29 files, 310 passed, 1 skipped (311 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (260.36 kB, gzip 71.56 kB). Final `git diff --check` — PASS, exit 0; Git emitted only LF-to-CRLF working-copy notices.
 - Desktop validation will be reported by the owner; no installation/reload or authenticated provider request was performed.
 
 ### Task 011-08: Add a dedicated keyboard shortcut for the panel
@@ -272,6 +285,6 @@ Run focused tests while implementing; run all final checks after reconciling all
 
 **Automated verification before scope extension:** `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts tests/provider-usage-settings.test.ts tests/provider-usage-summary.test.ts tests/provider-usage-format.test.ts tests/quota-adapters.test.ts` — PASS, exit 0; 6 files, 60 tests. `npm test` — PASS, exit 0; 28 files, 298 passed, 1 skipped (299 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (256.14 kB, gzip 70.63 kB). Re-run final checks after tasks 011-07/08 are implemented.
 
-**Final automated verification after scope extension:** `npm test -- tests/provider-usage-panel.test.ts` — PASS, exit 0; 1 file, 5 tests after the stable-tab fix. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` — PASS, exit 0; 2 files, 13 tests after the ARIA target fix. `npm test -- tests/reusable-prompts-storage.test.ts` — PASS, exit 0; 1 file, 11 passed, 1 skipped. Final `npm test` — PASS, exit 0; 29 files, 306 passed, 1 skipped (307 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (259.89 kB, gzip 71.49 kB). `git diff --check` — PASS, exit 0 (Git reports only working-copy LF-to-CRLF notices). The initial concurrent full-suite attempt timed out in the unrelated storage test; its isolated run and the subsequent full suite run without concurrent build/typecheck passed.
+**Final automated verification after scope extension:** `npm test -- tests/provider-usage-panel.test.ts` — PASS, exit 0; 1 file, 5 tests after the stable-tab fix. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` — PASS, exit 0; 2 files, 13 tests after the ARIA target fix. `npm test -- tests/reusable-prompts-storage.test.ts` — PASS, exit 0; 1 file, 11 passed, 1 skipped. Full suite before the latest follow-up: `npm test` — PASS, exit 0; 29 files, 306 passed, 1 skipped (307 total). Latest settled full suite: `npm test` — PASS, exit 0; 29 files, 310 passed, 1 skipped (311 total). Latest `npm run typecheck` — PASS, exit 0. Latest `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (260.36 kB, gzip 71.56 kB). Latest `git diff --check` — PASS, exit 0 (Git reports only working-copy LF-to-CRLF notices). The initial concurrent full-suite attempt timed out in the unrelated storage test; its isolated run and the later full-suite runs passed when run without concurrent build/typecheck.
 
-**Not performed:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google tests use mocked credentials and responses only. Owner will validate the manual cases after the new implementation is delivered; the update remains `in_progress` until evidence is recorded.
+**Not performed:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google tests use mocked credentials and responses only. Owner will validate the manual cases after the new implementation is delivered; specifically, report the newly visible safe Gemini CLI/Google AGY error text. The update remains `in_progress` until evidence is recorded.

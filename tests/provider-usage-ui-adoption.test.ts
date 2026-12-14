@@ -105,3 +105,34 @@ test("analytics table overflow is keyboard-focusable, named, and visibly focused
   assert.match(scroller, /aria-label=\{text\(props\.locale, "Uso por modelo"\)\}/)
   assert.match(css, /\.codex-analytics-table-wrap:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--v2-text-text-accent\)/)
 })
+
+test("side-panel quota view fills the host panel without changing the composer popover frame", () => {
+  assert.match(
+    css,
+    /\.codex-provider-usage-side-panel \.codex-panel-content-quota\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/,
+  )
+  assert.match(
+    css,
+    /\.codex-provider-usage-side-panel \.codex-usage\s*\{[^}]*flex:\s*1\s+1\s+auto[^}]*max-height:\s*none/,
+  )
+  assert.match(
+    css,
+    /\[data-composer-pill-panel\]\[aria-label\^="Cotas por provedor"\]\s*\{[^}]*max-height:\s*min\(820px,\s*calc\(100vh\s*-\s*128px\)\)/,
+  )
+})
+
+test("refresh control is vertically centered in the shared tab row", () => {
+  assert.match(css, /\.codex-panel-tabs\s*\{[^}]*align-items:\s*center/)
+  assert.match(css, /\.codex-panel-refresh\s*\{[^}]*margin:\s*0\s*;/)
+})
+
+test("provider tab labels are left-aligned with a leading icon", () => {
+  const quotaTab = panel.match(/<button[\s\S]*?id=\{`\$\{props\.idPrefix\}-tab-quota`\}[\s\S]*?<\/button>/)?.[0]
+  const usageTab = panel.match(/<button[\s\S]*?id=\{`\$\{props\.idPrefix\}-tab-usage`\}[\s\S]*?<\/button>/)?.[0]
+  assert.ok(quotaTab, "expected the quota tab")
+  assert.ok(usageTab, "expected the usage tab")
+  assert.match(quotaTab, /<props\.ui\.Icon name="speed-test" size="small"\s*\/>[\s\S]*?translate\(props\.locale, "Cotas"\)/)
+  assert.match(usageTab, /<props\.ui\.Icon name="window-analytics" size="small"\s*\/>[\s\S]*?translate\(props\.locale, "Uso"\)/)
+  assert.match(css, /\.codex-panel-tablist\s*\{[^}]*justify-content:\s*flex-start/)
+  assert.match(css, /\.codex-panel-tab\s*\{[^}]*justify-content:\s*flex-start[^}]*text-align:\s*left/)
+})

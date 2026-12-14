@@ -62,6 +62,42 @@ test("OpenAI authentication errors report expired auth without exposing credenti
   }
 })
 
+test("Google quota failures retain only sanitized diagnostics in the public result", async () => {
+  const accounts = [
+    ["google-gemini-cli", "ID do projeto Google indisponível"],
+    ["google-agy", "Consulta de cotas falhou (HTTP 503)"],
+    ["google-gemini-cli", "upstream echoed google-access-secret"],
+    ["openrouter", "private provider diagnostic"],
+  ] as const
+  const handlers = createProviderUsageHandlers({
+    integration: integration([]).api,
+    activate: async () => {},
+    readQuotaAccounts: async () => accounts.map(([providerID, error], index) => ({
+      id: `${providerID}-${index}`,
+      providerID,
+      providerName: providerID,
+      label: providerID,
+      email: "",
+      active: false,
+      ok: false,
+      authStatus: "unknown" as const,
+      planType: "",
+      limitReached: false,
+      fetchedAt: 1,
+      windows: [],
+      error,
+    })),
+  })
+
+  const result = await handlers.read({ fresh: true })
+  assert.equal(result.accounts[0]?.error, "ID do projeto Google indisponível")
+  assert.equal(result.accounts[1]?.error, "Consulta de cotas falhou (HTTP 503)")
+  assert.equal(result.accounts[2]?.error, "Falha ao consultar Gemini CLI")
+  assert.equal(result.accounts[3]?.error, "Falha ao consultar o provedor")
+  assert.equal(JSON.stringify(result).includes("google-access-secret"), false)
+  assert.equal(JSON.stringify(result).includes("private provider diagnostic"), false)
+})
+
 test("activation clears cached usage and returns a safe failure result", async () => {
   const { api } = integration()
   let activations = 0

@@ -566,12 +566,23 @@
   height: 100%;
 }
 
+.codex-provider-usage-side-panel .codex-panel-content-quota {
+  display: flex;
+  flex-direction: column;
+}
+
+.codex-provider-usage-side-panel .codex-usage {
+  flex: 1 1 auto;
+  max-height: none;
+}
+
 .codex-panel-tabs {
   width: 100%;
   box-sizing: border-box;
   flex: none;
   zoom: var(--codex-panel-scale);
   display: flex;
+  align-items: center;
   min-height: 36px;
   gap: 4px;
   padding: 4px 12px 0;
@@ -581,6 +592,7 @@
 
 .codex-panel-tablist {
   display: flex;
+  justify-content: flex-start;
   min-width: 0;
   gap: 4px;
 }
@@ -590,10 +602,14 @@
 }
 
 .codex-panel-refresh {
-  margin: 0 0 4px;
+  margin: 0;
 }
 
 .codex-panel-tab {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   min-width: 72px;
   padding: 7px 12px;
   border: 0;
@@ -603,6 +619,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
