@@ -36,9 +36,11 @@ describe("reusable prompt codec", () => {
     const normalized = normalizePromptDraft(draft)
     const raw = serializePromptFile(draft)
     expect(raw).toContain('title: "A: \\"quoted\\"\\nline"')
+    expect(raw).toContain("use-history: []")
     expect(parsePromptFile("f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10", raw)).toEqual({
       id: "f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10",
       ...normalized,
+      useHistory: [],
     })
   })
 
@@ -59,6 +61,7 @@ describe("reusable prompt codec", () => {
       id: "f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10",
       title: "Revisão de código",
       tags: ["revisão", "testes"],
+      useHistory: [],
       body: [
         "Revise o trecho abaixo para {{cliente}}:",
         "",
@@ -70,6 +73,20 @@ describe("reusable prompt codec", () => {
     })
   })
 
+  it("round-trips only the latest 20 canonical use timestamps", () => {
+    const history = Array.from({ length: 22 }, (_, index) =>
+      `2026-01-01T00:00:${String(index).padStart(2, "0")}.000Z`)
+    const draft = { title: "Recent uses", tags: ["test"], body: "Body" }
+    const raw = serializePromptFile(draft, history)
+
+    expect(raw).toContain("use-history: [")
+    expect(parsePromptFile("f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10", raw)).toEqual({
+      id: "f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10",
+      ...draft,
+      useHistory: history.slice(-20),
+    })
+  })
+
   it.each([
     "not front matter",
     "---\ntitle: Missing tags\n---\nBody",
@@ -78,6 +95,8 @@ describe("reusable prompt codec", () => {
     "---\ntitle: Good\ntags: [one, two\n---\nBody",
     "---\ntitle: Good\ntags: [one, 3]\n---\nBody",
     "---\ntitle: Good\ntags: []\nunknown: value\n---\nBody",
+    '---\ntitle: Good\ntags: []\nuse-history: ["not-a-timestamp"]\n---\nBody',
+    '---\ntitle: Good\ntags: []\nuse-history: ["2026-02-30T00:00:00.000Z"]\n---\nBody',
     "---\ntitle: Good\ntags: []\n---\n \n",
   ])("rejects unsupported or invalid front matter: %s", (raw) => {
     expect(() => parsePromptFile("f7c63052-66cc-4e79-8c1f-4b5ad2ff5c10", raw)).toThrow()

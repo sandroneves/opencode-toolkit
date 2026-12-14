@@ -115,3 +115,51 @@ Changed the picker itself to inline search, tag buttons and flexible cards.
 Six isolated Chrome cases passed, 225 tests passed (1 skipped), typecheck
 and GUI build passed. Retained the tracked bundle. Next: user validation
 in Desktop after updating; no installation or commit performed.
+
+## 2026-12-14 — Header parity requested
+
+`completed` → `in_progress`. User explicitly requested removal of the saved
+prompt modal's visible title, subtitle, and close button, with its search row
+matching the move-project picker and tag filters remaining below. This directly
+authorizes the local change. Inspect host `UiDialogProps`/`ctx.dialogs.select`
+behavior before implementation, then run the 010-06 checks.
+
+TDD checkpoint: focused RED had 1 new assertion fail (19 pass, exit 1);
+GREEN passes all 20 focused tests (exit 0). Kept the host title prop for its
+documented accessible name, removed description, set `closable={false}`, and
+hide only this dialog's host header. Full verification remains pending.
+
+## 2026-12-14 — Prompt-card actions and usage timeline requested
+
+User authorized a prompt disclosure plus explicit Use/Edit/Delete actions in
+the invocation picker. User selected a bounded timeline that records successful
+insertions into the draft, not message sends. Technical scope set to the latest
+20 timestamps per prompt, with no session identifiers or prompt text stored.
+Task 010-07 and its persistence/compatibility verification are recorded in the
+plan and checklist; implementation is pending.
+
+User then selected “Trecho + expandir (Recomendado)”: invocation cards must show
+a short excerpt followed by a disclosure of the full prompt. The plan/checklist
+now reflect this instead of assuming the body stays fully hidden while
+collapsed. Implementation and final verification remain in progress.
+
+## 2026-12-14 — Picker actions, use history, and final verification complete
+
+- **Status:** `in_progress` → `completed`
+- **Phase / situation:** The saved-prompt picker now shows a 160-character
+  excerpt, a full-prompt disclosure, explicit Use/Edit/Delete buttons, and a
+  localized newest-first use timeline. Empty histories show a localized status.
+- **Completed since prior entry:** Added timestamp-only usage persistence
+  (maximum 20 events, no session/content fields), recording only after a
+  successful draft insertion. Legacy Markdown prompt files remain readable and
+  edits preserve the history. Rebuilt `dist/gui-experimental.cjs`.
+- **Verification:** Focused UI/registration/i18n — 3 files, 51 tests passed,
+  exit 0; focused storage/core — 2 files, 30 passed, 1 skipped, exit 0; full
+  `npm test` — 24 files, 235 passed, 1 skipped, exit 0; `npm run typecheck`,
+  `npm run build:gui`, bundle content checks, and `git diff --check` — passed,
+  exit 0.
+- **Limitations / boundary:** Desktop rendering, contrast, and assistive
+  technology remain unverified. No commit, plugin install/update, or host
+  operation was performed.
+- **Next action:** User may run the manual Desktop scenarios in `execution.md`
+  after separately updating/reloading the plugin.

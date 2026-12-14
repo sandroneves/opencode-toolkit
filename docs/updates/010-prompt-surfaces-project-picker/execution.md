@@ -251,3 +251,109 @@ layout check where available, full tests, typecheck, GUI build and diff review.
 - Read-only final source review — no actionable findings.
 - Manual Desktop cases are pending; the agent did not install or launch the
   updated plugin and makes no rendered/contrast/AT claim.
+
+## Task 010-06: Match the project picker dialog header
+
+**Description:** Remove the visible saved-prompt dialog heading, subtitle, and
+close button. Match the top search row to `ctx.dialogs.select` while keeping the
+existing tag-filter buttons directly below the search.
+
+**Dependencies:** `010-05`
+
+**Files or interfaces:** `src/reusable-prompts/ui/register.tsx`,
+`src/reusable-prompts/ui/invocation.tsx`,
+`src/reusable-prompts/ui/invocation.css`,
+`tests/reusable-prompts-ui.test.ts`, and the host `UiDialogProps` contract.
+
+**Acceptance criteria:**
+
+- [x] No visible “Escolher um prompt” heading, description, or close X.
+- [x] Search stays at the top with the existing localized placeholder and
+  accessible label; left magnifier and input resemble the project picker.
+- [x] Tag filters remain directly under search.
+- [x] The dialog remains accessibly named and dismissible by Escape/outside
+  behavior; selection, keyboard operation, filtering, localization, and
+  scrolling remain intact.
+
+**Verification:**
+
+- [x] Focused UI regression: `npm test -- tests/reusable-prompts-ui.test.ts`
+- [x] Full suite, `npm run typecheck`, `npm run build:gui`, and
+  `git diff --check` after the final UI and record updates.
+- [x] Preserve an explicit limitation: host-rendered Desktop appearance remains
+  unverified; do not imply the plugin was installed.
+
+**Results / evidence:**
+
+- RED: `npm test -- tests/reusable-prompts-ui.test.ts` — 1 header assertion
+  failed, 19 passed, exit 1; confirms the dialog still displayed the title,
+  subtitle, and close control.
+- GREEN: Same command — 20 passed, exit 0.
+- Implementation retains the localized `title` prop (host API documents it as
+  the accessible dialog name), omits the visible description, disables only
+  the close button, and hides the host header for this dialog. Escape/outside
+  dismissal remains the host behavior.
+- The search row uses the host `SearchList`/`TextInput` component data-slot
+  contract and the existing host theme styles; tag controls remain immediately
+  beneath it. The native title remains available to name the dialog.
+- Final verification is recorded under Task `010-07` below.
+
+## Task 010-07: Add picker details, actions, and usage timeline
+
+**Description:** On each saved-prompt card in the invocation dialog, show a
+short excerpt, disclose the full prompt and bounded usage timeline, and provide
+explicit Use, Edit, and Delete buttons. Use must be first; clicking the card
+background must not invoke. Persist only the latest 20 timestamps for successful
+insertions into the draft.
+
+**Dependencies:** `010-05`, `010-06`
+
+**Files or interfaces:** Picker UI, shared `PromptEditor`, translation catalog
+and tests; `src/reusable-prompts/{types,core,store,contract,main}.ts` for usage
+metadata and recording; `src/reusable-prompts/ui/register.tsx` for insertion
+success and delete confirmation.
+
+**Acceptance criteria:**
+
+- [x] Each card shows a compact prompt excerpt (up to 160 characters), followed
+  by a localized “Show full prompt” disclosure that reveals the complete body.
+- [x] Use, Edit, Delete actions appear on the card in that order; the card is
+  not itself an action.
+- [x] Use follows the existing prompt insertion/variable flow; Edit opens the
+  existing editor; Delete retains confirmation and refreshes the list.
+- [x] Filtering, keyboard activation, and route-change dismissal still work.
+- [x] A localized usage-history disclosure lists the latest 20 timestamps,
+  newest first; cards with no usage show a localized empty state. Legacy prompts
+  without history remain readable and edits preserve history.
+- [x] Only successful Use insertions are recorded; failed insertions do not
+  create events. History contains no session IDs or prompt content.
+
+**Verification:**
+
+- [x] Focused UI, storage, core, and registration tests (RED/GREEN recorded).
+- [x] Full suite, typecheck, GUI build, bundle inspection, and
+  `git diff --check`.
+
+**User validation cases (manual):**
+
+- [ ] Setup: Load the rebuilt Toolkit GUI in OpenCode Desktop with a saved
+  prompt. Steps: expand the prompt disclosure, expand use history, edit it,
+  cancel, delete another prompt after confirmation, and use a prompt with and
+  without variables. Expected: only Use inserts; edit/delete use existing flows;
+  successful insertions add a timestamp; failed insertions do not; no content
+  or session identifier is displayed in the history.
+
+**Results / evidence:**
+
+- User selected a timeline (2026-12-14): record successful draft insertions,
+  not message sends; retain timestamps only and cap each prompt at 20 entries.
+- Storage/core TDD: `npm test -- tests/reusable-prompts-core.test.ts tests/reusable-prompts-storage.test.ts` — RED had 5 failures (exit 1); GREEN passed 2 files, 30 tests passed, 1 skipped (exit 0). Added legacy-file compatibility, timestamp validation/cap, history preservation on edit, and content-revision independence coverage.
+- UI/registration/i18n TDD: `npm test -- tests/reusable-prompts-ui.test.ts tests/reusable-prompts-registration.test.ts tests/i18n.test.ts` — RED had 5 failures and 45 passed (exit 1); final GREEN passed 3 files and 51 tests (exit 0). The UI tests cover the bounded visible excerpt, full-body disclosure, empty-history status, action order, host confirmation, insertion tracking boundary, and all locales.
+- Excerpt regression RED: `npm test -- tests/reusable-prompts-ui.test.ts` — 1 failed, 19 passed (exit 1), because no visible excerpt existed. Follow-up runs exposed a too-short nested-list test slice and the missing 12px article gap; corrected the test boundary and card spacing before final GREEN.
+- Final full suite: `npm test` — 24 files passed; 235 passed, 1 skipped (236 total), exit 0.
+- `npm run typecheck` — passed (`tsc --noEmit`), exit 0.
+- `npm run build:gui` — passed; rebuilt `dist/gui-experimental.cjs`, exit 0.
+- Bundle content check: `node -e "const fs=require('node:fs'),b=fs.readFileSync('dist/gui-experimental.cjs','utf8');const checks=[['full prompt disclosure','Show full prompt'],['Portuguese prompt disclosure','Exibir prompt completo'],['empty use history','Not used yet'],['Portuguese empty state','Ainda n'+String.fromCharCode(0xe3)+'o usado'],['usage metadata','use-history'],['usage failure notice','Prompt inserted, but its use could not be recorded.']];let failed=false;for(const [label,needle] of checks){const ok=b.includes(needle);console.log((ok?'FOUND: ':'MISSING: ')+label);failed ||= !ok;}if(failed)process.exitCode=1"` — all six required content checks found, exit 0.
+- `git diff --check` — passed, exit 0.
+- Source review found the requested disclosure/action hierarchy, localized newest-first timestamps, no-use empty state, success-only history writes, no session/content fields, and no additional dependencies. Search/header/tag ordering and dialog accessible title remain.
+- Desktop render, contrast, and assistive-technology verification remain pending user validation. No install, host operation, or commit was performed.

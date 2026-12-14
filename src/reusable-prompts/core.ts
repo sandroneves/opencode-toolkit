@@ -1,6 +1,7 @@
 import type { PromptDraft } from "./types"
 
 const VARIABLE_PATTERN = /\\?\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g
+const MAX_USE_HISTORY = 20
 type NormalizedPromptDraft = Omit<PromptDraft, "tags"> & { tags: string[] }
 
 function invalidDraft(): TypeError {
@@ -92,15 +93,29 @@ function parseInlineTags(value: string): string[] {
   return elements.map(parseYamlString)
 }
 
-function parseHeader(header: string): { title: string; tags: string[] } {
+function isCanonicalTimestamp(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false
+  const timestamp = Date.parse(value)
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value
+}
+
+function normalizeUseHistory(history: readonly string[]): string[] {
+  if (!Array.isArray(history) || !history.every(isCanonicalTimestamp)) {
+    throw new TypeError("Invalid prompt file.")
+  }
+  return history.slice(-MAX_USE_HISTORY)
+}
+
+function parseHeader(header: string): { title: string; tags: string[]; useHistory: string[] } {
   const lines = header.split(/\r?\n/)
   let title: string | undefined
   let tags: string[] | undefined
+  let useHistory: string[] | undefined
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     if (!line.trim()) throw new TypeError("Invalid prompt file.")
-    const match = /^(title|tags):(?:[ \t]*(.*))?$/.exec(line)
+    const match = /^(title|tags|use-history):(?:[ \t]*(.*))?$/.exec(line)
     if (!match) throw new TypeError("Invalid prompt file.")
     const key = match[1]
     const rawValue = match[2] ?? ""
@@ -110,24 +125,30 @@ function parseHeader(header: string): { title: string; tags: string[] } {
       title = parseYamlString(rawValue)
       continue
     }
-    if (tags !== undefined) throw new TypeError("Invalid prompt file.")
-    if (rawValue.trim()) {
-      tags = parseInlineTags(rawValue)
+    if (key === "tags") {
+      if (tags !== undefined) throw new TypeError("Invalid prompt file.")
+      if (rawValue.trim()) {
+        tags = parseInlineTags(rawValue)
+        continue
+      }
+
+      const blockTags: string[] = []
+      while (index + 1 < lines.length && /^  -(?:[ \t]+.+)$/.test(lines[index + 1])) {
+        const item = /^  -[ \t]+(.+)$/.exec(lines[index + 1])
+        if (!item) throw new TypeError("Invalid prompt file.")
+        blockTags.push(parseYamlString(item[1]))
+        index += 1
+      }
+      tags = blockTags
       continue
     }
 
-    const blockTags: string[] = []
-    while (index + 1 < lines.length && /^  -(?:[ \t]+.+)$/.test(lines[index + 1])) {
-      const item = /^  -[ \t]+(.+)$/.exec(lines[index + 1])
-      if (!item) throw new TypeError("Invalid prompt file.")
-      blockTags.push(parseYamlString(item[1]))
-      index += 1
-    }
-    tags = blockTags
+    if (useHistory !== undefined || !rawValue.trim()) throw new TypeError("Invalid prompt file.")
+    useHistory = normalizeUseHistory(parseInlineTags(rawValue))
   }
 
   if (title === undefined || tags === undefined) throw new TypeError("Invalid prompt file.")
-  return { title, tags }
+  return { title, tags, useHistory: useHistory ?? [] }
 }
 
 export function parsePromptFile(id: string, raw: string): {
@@ -135,6 +156,7 @@ export function parsePromptFile(id: string, raw: string): {
   title: string
   tags: string[]
   body: string
+  useHistory: string[]
 } {
   if (typeof id !== "string" || !id || typeof raw !== "string") {
     throw new TypeError("Invalid prompt file.")
@@ -145,14 +167,16 @@ export function parsePromptFile(id: string, raw: string): {
   const metadata = parseHeader(frontMatter[1])
   const body = raw.slice(frontMatter[0].length)
   const normalized = normalizePromptDraft({ ...metadata, body })
-  return { id, ...normalized }
+  return { id, ...normalized, useHistory: metadata.useHistory }
 }
 
-export function serializePromptFile(draft: PromptDraft): string {
+export function serializePromptFile(draft: PromptDraft, useHistory: readonly string[] = []): string {
   const normalized = normalizePromptDraft(draft)
+  const normalizedUseHistory = normalizeUseHistory(useHistory)
   const title = JSON.stringify(normalized.title)
   const tags = normalized.tags.map((tag) => JSON.stringify(tag)).join(", ")
-  return `---\ntitle: ${title}\ntags: [${tags}]\n---\n${normalized.body}`
+  const history = `use-history: [${normalizedUseHistory.map((timestamp) => JSON.stringify(timestamp)).join(", ")}]\n`
+  return `---\ntitle: ${title}\ntags: [${tags}]\n${history}---\n${normalized.body}`
 }
 
 export function promptVariables(body: string): string[] {

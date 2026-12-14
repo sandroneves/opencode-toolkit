@@ -66,10 +66,23 @@ export function registerReusablePromptsUi(
     return true
   }
 
+  const insertAndRecordUse = (origin: PromptOrigin | undefined, prompt: PromptRecord, text: string): boolean => {
+    if (!insert(origin, text)) return false
+    const notifyHistoryFailure = () => {
+      ctx.toast.show({ title: t("toast.useHistoryFailed"), variant: "default" })
+    }
+    try {
+      void api.recordUse({ id: prompt.id }).catch(notifyHistoryFailure)
+    } catch {
+      notifyHistoryFailure()
+    }
+    return true
+  }
+
   const beginPrompt = (origin: PromptOrigin | undefined, prompt: PromptRecord) => {
     const variables = promptVariables(prompt.body)
     if (variables.length === 0) {
-      insert(origin, renderPrompt(prompt.body, {}))
+      insertAndRecordUse(origin, prompt, renderPrompt(prompt.body, {}))
       return
     }
     if (!origin) {
@@ -87,7 +100,7 @@ export function registerReusablePromptsUi(
         t={t}
         onRouteChange={() => toastOriginFailure(origin)}
         onInsert={(text) => {
-          insert(origin, text)
+          insertAndRecordUse(origin, prompt, text)
           dialog.close()
         }}
       />
@@ -100,13 +113,19 @@ export function registerReusablePromptsUi(
       return
     }
     openOwnedDialog((dialog) => (
-      <ctx.ui.Dialog title={t("picker.title")} description={t("picker.description")} size="large">
+      <ctx.ui.Dialog title={t("picker.title")} closable={false} size="large">
         <PromptPicker
           ui={ctx.ui}
           api={api}
           origin={origin}
+          locale={ctx.locale.locale()}
           currentSession={() => ctx.sessions.current()}
           t={t}
+          confirm={(message) => ctx.dialogs.confirm({
+            title: message,
+            confirm: t("panel.delete"),
+            danger: true,
+          })}
           hideHeader
           onRouteChange={() => toastOriginFailure(origin)}
           dismiss={() => dialog.close()}

@@ -22,6 +22,7 @@ export async function reusablePromptsMain(ctx: MainContext): Promise<(() => void
     list: () => store.list(),
     create: (draft) => store.create(draft),
     update: (input) => store.update(input),
+    recordUse: (input) => store.recordUse(input),
     delete: (input) => store.delete(input),
   })
   return () => provider.dispose()

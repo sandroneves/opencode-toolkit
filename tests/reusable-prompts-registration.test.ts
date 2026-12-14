@@ -88,11 +88,44 @@ describe("reusable prompt GUI registration", () => {
 
   it("does not log prompt data or persist filled values through the library API", () => {
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
+    const variableForm = invocationUi.slice(invocationUi.indexOf("export function PromptVariableForm"))
     const store = source("../src/reusable-prompts/store.ts")
     const main = source("../src/reusable-prompts/main.ts")
 
-    expect(invocationUi).not.toMatch(/api\.(?:create|update|delete)\s*\(/)
+    expect(variableForm).not.toMatch(/api\.(?:create|update|delete)\s*\(/)
     expect(`${store}\n${main}`).not.toMatch(/console\.(?:log|info|warn|error)|ctx\.log\.write/)
+  })
+
+  it("records only successful prompt insertions as content-free uses", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+    const trackedInsert = registration.slice(
+      registration.indexOf("const insertAndRecordUse"),
+      registration.indexOf("const beginPrompt"),
+    )
+    const variableInsert = registration.slice(
+      registration.indexOf("onInsert={(text)"),
+      registration.indexOf("</PromptVariableForm>"),
+    )
+
+    expect(trackedInsert).toMatch(/if \(!insert\(origin, text\)\) return/)
+    expect(trackedInsert).toContain('api.recordUse({ id: prompt.id })')
+    expect(trackedInsert).toContain('t("toast.useHistoryFailed")')
+    expect(trackedInsert).not.toMatch(/recordUse\(\{[^}]*text|recordUse\(\{[^}]*session/i)
+    expect(registration).toContain("insertAndRecordUse(origin, prompt, renderPrompt(prompt.body, {}))")
+    expect(variableInsert).toContain("insertAndRecordUse(origin, prompt, text)")
+    expect(registration).not.toMatch(/composer\.send|session\.prompt/)
+  })
+
+  it("passes the active locale and host deletion confirmation into the picker", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+    const picker = registration.slice(
+      registration.indexOf("const openPicker"),
+      registration.indexOf("const manager"),
+    )
+
+    expect(picker).toContain('locale={ctx.locale.locale()}')
+    expect(picker).toContain("confirm={(message) => ctx.dialogs.confirm")
+    expect(picker).toContain("ctx.dialogs.confirm({")
   })
 
   it("registers the per-user file store only in the GUI main entry", () => {

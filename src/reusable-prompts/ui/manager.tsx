@@ -297,7 +297,7 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
   )
 }
 
-function PromptEditor(props: {
+export interface PromptEditorProps {
   ui: ReusablePromptsManagerProps["ui"]
   prompt?: PromptRecord
   saving: boolean
@@ -307,7 +307,9 @@ function PromptEditor(props: {
   onCancel: () => void
   onReload: () => void
   onSave: (draft: PromptDraft) => void
-}) {
+}
+
+export function PromptEditor(props: PromptEditorProps) {
   const [title, setTitle] = createSignal(props.prompt?.title ?? "")
   const [titleInvalid, setTitleInvalid] = createSignal(false)
   const [tags, setTags] = createSignal<string[]>([...(props.prompt?.tags ?? [])])

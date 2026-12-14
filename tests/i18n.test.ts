@@ -41,7 +41,7 @@ const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromp
 
 const canonicalReusablePromptKeys = [
   "command.title", "command.description",
-  "toast.noSession", "toast.navigationChanged", "toast.unavailable",
+  "toast.noSession", "toast.navigationChanged", "toast.unavailable", "toast.useHistoryFailed",
   "panel.title", "panel.description", "panel.create", "panel.empty", "panel.loading",
   "panel.failure", "panel.retry", "panel.search", "panel.tagFilter", "panel.allTags",
   "panel.noMatches", "panel.count", "panel.use", "panel.edit", "panel.delete", "panel.issues",
@@ -49,13 +49,14 @@ const canonicalReusablePromptKeys = [
   "form.variables", "form.saving", "form.save", "form.cancel", "error.saveFailed",
   "error.deleteFailed", "error.loadFailed", "error.invalidFile", "error.unreadableFile", "error.unsafeFile",
   "confirm.delete", "picker.title", "picker.description", "picker.search", "picker.tagFilter",
-  "picker.allTags", "picker.empty", "picker.noMatches", "picker.loadFailed",
+  "picker.showFullPrompt", "picker.useHistory", "picker.notUsedYet", "picker.allTags", "picker.empty", "picker.noMatches", "picker.loadFailed",
   "variables.title", "variables.description", "variables.required", "variables.insert",
   "variables.cancel", "variables.invalid",
 ] as const
 const reusablePromptPlaceholders: Partial<Record<typeof canonicalReusablePromptKeys[number], readonly string[]>> = {
   "panel.count": ["count"],
   "confirm.delete": ["title"],
+  "picker.useHistory": ["count"],
 }
 
 describe("translate", () => {
@@ -198,5 +199,15 @@ describe("translate", () => {
     expect(translate("en", "reusable.command.title")).toBe("Open saved prompts")
     expect(translate("pt-BR", "reusable.command.title")).toBe("Abrir prompts salvos")
     expect(translateText("pt-BR", "reusable.confirm.delete", { title: "Revisão" })).toBe("Excluir “Revisão”?")
+  })
+
+  it("localizes the prompt disclosure, usage history, and content-free history warning", () => {
+    expect(translate("en", "reusable.picker.showFullPrompt")).toBe("Show full prompt")
+    expect(translate("pt-BR", "reusable.picker.showFullPrompt")).toBe("Exibir prompt completo")
+    expect(translateText("en", "reusable.picker.useHistory", { count: 2 })).toBe("Usage history (2)")
+    expect(translateText("pt-BR", "reusable.picker.useHistory", { count: 2 })).toBe("Histórico de uso (2)")
+    expect(translate("pt-BR", "reusable.picker.notUsedYet")).toBe("Ainda não usado")
+    expect(translate("en", "reusable.toast.useHistoryFailed")).toMatch(/use could not be recorded/i)
+    expect(translate("pt-BR", "reusable.toast.useHistoryFailed")).toMatch(/não foi possível registrar o uso/i)
   })
 })

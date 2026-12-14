@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { translate } from "../src/i18n"
 import { filterPrompts, listPromptTags } from "../src/reusable-prompts/ui/filter"
 import { isPromptTitleValid } from "../src/reusable-prompts/ui/manager"
+import { promptExcerpt } from "../src/reusable-prompts/ui/invocation"
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
 
@@ -12,6 +13,7 @@ const prompts = [
     title: "Zebra",
     tags: ["Research"],
     body: "body",
+    useHistory: [],
     revision: "3",
   },
   {
@@ -19,6 +21,7 @@ const prompts = [
     title: "Alpha Notes",
     tags: ["Writing", "research"],
     body: "body",
+    useHistory: [],
     revision: "2",
   },
   {
@@ -26,11 +29,19 @@ const prompts = [
     title: "Alpha",
     tags: ["Writing"],
     body: "body",
+    useHistory: [],
     revision: "1",
   },
 ]
 
 describe("reusable prompt manager filters", () => {
+  it("normalizes and truncates the visible prompt excerpt to 160 characters", () => {
+    expect(promptExcerpt("  First line\n second line  ")).toBe("First line second line")
+    const excerpt = promptExcerpt("é".repeat(180))
+    expect(Array.from(excerpt)).toHaveLength(160)
+    expect(excerpt.endsWith("…")).toBe(true)
+  })
+
   it("sorts prompts alphabetically by title", () => {
     expect(filterPrompts(prompts, "", undefined).map((prompt) => prompt.title))
       .toEqual(["Alpha", "Alpha Notes", "Zebra"])
@@ -217,12 +228,25 @@ describe("reusable prompt manager component contract", () => {
     expect(picker).toMatch(/max-width:\s*100%/)
     expect(picker).not.toMatch(/max-height|overflow/)
     expect(styles).toMatch(/\.reusable-prompt-picker-search\s*\{[^}]*position:\s*sticky/)
-    expect(styles).toMatch(/\.reusable-prompt-picker-search input\s*\{[^}]*width:\s*100%[^}]*border:\s*0/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-search\s*\{[^}]*background:\s*var\(--v2-background-bg-base\)/)
+  })
+
+  it("hides the saved-picker dialog header and close control without dropping its accessible name", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+    const styles = source("../src/reusable-prompts/ui/invocation.css")
+    expect(registration).toMatch(/<ctx\.ui\.Dialog title=\{t\("picker\.title"\)\} closable=\{false\} size="large">/)
+    expect(registration).not.toContain('description={t("picker.description")}')
+    expect(styles).toMatch(/\[role="dialog"\]:has\(\.reusable-prompt-picker\)\s+\[data-slot="dialog-header"\]\s*\{[^}]*display:\s*none/)
   })
 
   it("provides a localized inline search and a named, resettable exact tag group", () => {
     const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
     expect(invocation).toContain('<props.ui.Icon name="magnifying-glass"')
+    expect(invocation).toContain('data-component="search-list"')
+    expect(invocation).toContain('data-slot="search-list-search"')
+    expect(invocation).toContain('data-component="text-input-v2"')
+    expect(invocation).toContain('data-slot="text-input-v2-leading-icon"')
+    expect(invocation).toContain('data-slot="text-input-v2-input"')
     expect(invocation).toContain('aria-label={props.t("reusable.picker.search")}')
     expect(invocation).toContain('placeholder={props.t("reusable.picker.search")}')
     expect(invocation).toContain("setQuery(event.currentTarget.value)")
@@ -233,18 +257,37 @@ describe("reusable prompt manager component contract", () => {
     expect(invocation).toContain("filterPrompts(prompts(), query(), activeTag())")
   })
 
-  it("renders each picker option as a wrapping, keyboard-operable scheduled-style card", () => {
+  it("renders picker cards with explicit actions, prompt disclosure, and usage history", () => {
     const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
     const styles = source("../src/reusable-prompts/ui/invocation.css")
-    const options = invocation.slice(invocation.indexOf("<ol"), invocation.indexOf("</ol>"))
-    expect(options).toMatch(/<button\s+type="button"[\s\S]*?props\.onSelect\(prompt\)[\s\S]*?prompt.title[\s\S]*?prompt.tags[\s\S]*?<\/button>/)
-    expect(options).not.toContain("prompt.body")
+    const optionStart = invocation.indexOf("<For each={filteredPrompts()}>")
+    const options = invocation.slice(
+      optionStart,
+      invocation.indexOf("</article>", optionStart),
+    )
+    expect(options).toMatch(/<article class="reusable-prompt-picker-option"/)
+    expect(options).toContain("prompt.title")
+    expect(options).toContain("prompt.tags")
+    expect(options).not.toMatch(/<button[^>]*class="reusable-prompt-picker-option"/)
+    expect(options).toMatch(/promptExcerpt\(prompt\.body\)/)
+    expect(options).toMatch(/<details class="reusable-prompt-picker-prompt">[\s\S]*?reusable\.picker\.showFullPrompt[\s\S]*?<pre>\{prompt\.body\}<\/pre>/)
+    expect(options).toMatch(/<Show when=\{prompt\.useHistory\.length > 0\}>[\s\S]*?<details class="reusable-prompt-picker-history">[\s\S]*?reusable\.picker\.useHistory[\s\S]*?prompt\.useHistory[\s\S]*?<\/details>[\s\S]*?<\/Show>/)
+    expect(options).toContain("[...prompt.useHistory].reverse()")
+    expect(options).toMatch(/<Show when=\{prompt\.useHistory\.length === 0\}>[\s\S]*?reusable\.picker\.notUsedYet/)
+    expect(options.indexOf('props.t("reusable.panel.use")')).toBeLessThan(options.indexOf('props.t("reusable.panel.edit")'))
+    expect(options.indexOf('props.t("reusable.panel.edit")')).toBeLessThan(options.indexOf('props.t("reusable.panel.delete")'))
+    expect(invocation).toContain("PromptEditor")
+    expect(invocation).toContain('props.api.update({')
+    expect(invocation).toContain('props.api.delete({')
+    expect(invocation).toContain("new Intl.DateTimeFormat(props.locale")
     const card = styles.match(/\.reusable-prompt-picker-option\s*\{([^}]+)\}/)?.[1] ?? ""
-    for (const rule of ["height: auto", "white-space: normal", "text-align: left", "gap: 12px", "padding: 12px",
+    for (const rule of ["display: flex", "flex-direction: column", "height: auto", "white-space: normal", "text-align: left", "gap: 12px", "padding: 12px",
       "border: 1px solid var(--v2-border-border-muted)", "border-radius: 8px", "background: var(--v2-background-bg-layer-02)"]) {
       expect(card).toContain(rule)
     }
     expect(styles).toMatch(/\.reusable-prompt-picker-option-tags\s*\{[^}]*flex-wrap:\s*wrap/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-history\s*\{[^}]*border-top:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-option-excerpt\s*\{[^}]*overflow-wrap:\s*anywhere/)
   })
 
   it("uses host controls for supported text, choice, and action controls", () => {
@@ -258,7 +301,7 @@ describe("reusable prompt manager component contract", () => {
     expect(invocation).toContain("ui.Button")
     expect(manager).not.toMatch(/<button|<input|<select/)
     expect(invocation.match(/<input\b/g)).toHaveLength(1)
-    expect(invocation).toMatch(/<input\s+type="search"/)
+    expect(invocation).toMatch(/<input[\s\S]*?type="search"/)
     expect(invocation).not.toMatch(/<select|ui\.Select|ui\.TextInput/)
     expect(invocation).toContain("<textarea")
   })

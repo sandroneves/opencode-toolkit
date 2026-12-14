@@ -39,6 +39,7 @@ export type PromptStore = {
   list(): Promise<PromptLibrarySnapshot>
   create(draft: PromptDraft): Promise<PromptRecord>
   update(input: { id: string; revision: string; draft: PromptDraft }): Promise<PromptRecord>
+  recordUse(input: { id: string }): Promise<PromptRecord>
   delete(input: { id: string; revision: string }): Promise<void>
 }
 
@@ -72,8 +73,9 @@ function isInside(root: string, candidate: string): boolean {
   return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
 }
 
-function revisionOf(raw: string): string {
-  return `sha256:${createHash("sha256").update(raw, "utf8").digest("hex")}`
+function revisionOf(draft: PromptDraft): string {
+  const content = serializePromptFile(draft)
+  return `sha256:${createHash("sha256").update(content, "utf8").digest("hex")}`
 }
 
 function normalizeForStore(input: PromptDraft): ReturnType<typeof normalizePromptDraft> {
@@ -231,7 +233,7 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
     }
   }
 
-  async function readRecord(id: string, realRoot: string): Promise<{ record: PromptRecord; raw: string }> {
+  async function readRecord(id: string, realRoot: string): Promise<{ record: PromptRecord }> {
     const filePath = await safePromptPath(id, realRoot)
     let raw: string
     try {
@@ -241,7 +243,7 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
     }
     try {
       const parsed = parsePromptFile(id, raw)
-      return { record: { ...parsed, revision: revisionOf(raw) }, raw }
+      return { record: { ...parsed, revision: revisionOf(parsed) } }
     } catch {
       throw storeError("invalid-file")
     }
@@ -289,7 +291,7 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
         }
         try {
           const parsed = parsePromptFile(id, raw)
-          prompts.push({ ...parsed, revision: revisionOf(raw) })
+          prompts.push({ ...parsed, revision: revisionOf(parsed) })
         } catch {
           issues.push({ id, code: "invalid-file" })
         }
@@ -354,7 +356,7 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
       const id = randomUUID()
       const filePath = path.join(realRoot, `${id}.md`)
       await stageAndCommit(filePath, id, raw, true)
-      return { id, ...draft, revision: revisionOf(raw) }
+      return { id, ...draft, useHistory: [], revision: revisionOf(draft) }
     })
   }
 
@@ -369,10 +371,27 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
       const { record: current } = await readRecord(input.id, realRoot)
       if (current.revision !== input.revision) throw storeError("stale")
       await assertUniqueTitle(draft.title, realRoot, input.id)
-      const raw = serializePromptFile(draft)
+      const raw = serializePromptFile(draft, current.useHistory)
       const filePath = await safePromptPath(input.id, realRoot)
       await stageAndCommit(filePath, input.id, raw, false)
-      return { id: input.id, ...draft, revision: revisionOf(raw) }
+      return { id: input.id, ...draft, useHistory: current.useHistory, revision: revisionOf(draft) }
+    })
+  }
+
+  async function recordUse(input: { id: string }): Promise<PromptRecord> {
+    if (!input || typeof input !== "object" || typeof input.id !== "string") {
+      throw storeError("invalid-input")
+    }
+    return serializeMutation(async () => {
+      const realRoot = await existingRoot()
+      if (!realRoot) throw storeError("not-found")
+      const { record: current } = await readRecord(input.id, realRoot)
+      const useHistory = [...current.useHistory, new Date().toISOString()].slice(-20)
+      const draft = { title: current.title, tags: current.tags, body: current.body }
+      const raw = serializePromptFile(draft, useHistory)
+      const filePath = await safePromptPath(input.id, realRoot)
+      await stageAndCommit(filePath, input.id, raw, false)
+      return { ...current, useHistory }
     })
   }
 
@@ -395,5 +414,5 @@ export function createPromptStore(options: PromptStoreOptions): PromptStore {
     })
   }
 
-  return { list, create, update, delete: remove }
+  return { list, create, update, recordUse, delete: remove }
 }

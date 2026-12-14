@@ -3,6 +3,7 @@ export type PromptRecord = {
   title: string
   tags: string[]
   body: string
+  useHistory: string[]
   revision: string
 }
 

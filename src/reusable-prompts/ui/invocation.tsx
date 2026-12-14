@@ -5,22 +5,32 @@ import type { ReusablePromptsApi } from "../contract"
 import { promptVariables, renderPrompt } from "../core"
 import { missingPromptVariables, promptOriginMatches } from "../invocation"
 import type { PromptOrigin } from "../invocation"
-import type { PromptRecord } from "../types"
+import type { PromptDraft, PromptRecord } from "../types"
 import { filterPrompts, listPromptTags } from "./filter"
+import { PromptEditor } from "./manager"
+import type { PromptEditorProps, ReusablePromptsManagerProps } from "./manager"
 
 export type PromptInvocationTranslator = (
   key: string,
   variables?: Record<string, string | number>,
 ) => string
 
+export function promptExcerpt(body: string): string {
+  const text = body.replace(/\s+/g, " ").trim()
+  const characters = Array.from(text)
+  return characters.length > 160 ? `${characters.slice(0, 159).join("").trimEnd()}…` : text
+}
+
 export interface PromptPickerProps {
-  ui: Pick<PromptVariableFormProps["ui"], "Button"> & {
+  ui: Pick<ReusablePromptsManagerProps["ui"], "Button" | "TextInput" | "Select"> & {
     Icon(props: { name: "magnifying-glass" }): JSX.Element
   }
   api: ReusablePromptsApi
   origin: PromptOrigin
+  locale: string
   currentSession: () => MountedSession | undefined
   t: PromptInvocationTranslator
+  confirm: NonNullable<ReusablePromptsManagerProps["confirm"]>
   onSelect: (prompt: PromptRecord) => void
   onRouteChange: () => void
   dismiss?: () => void
@@ -68,6 +78,7 @@ function usePromptPickerData(props: PromptPickerProps) {
 
   return {
     prompts,
+    setPrompts,
     loading,
     failed,
     query,
@@ -83,6 +94,7 @@ function usePromptPickerData(props: PromptPickerProps) {
 export function PromptPicker(props: PromptPickerProps) {
   const {
     prompts,
+    setPrompts,
     loading,
     failed,
     query,
@@ -93,6 +105,48 @@ export function PromptPicker(props: PromptPickerProps) {
     tags,
     load,
   } = usePromptPickerData(props)
+  const [editingPrompt, setEditingPrompt] = createSignal<PromptRecord>()
+  const [saving, setSaving] = createSignal(false)
+  const [editorError, setEditorError] = createSignal("")
+  const [actionError, setActionError] = createSignal("")
+  const [deletingID, setDeletingID] = createSignal("")
+
+  const saveEdit: PromptEditorProps["onSave"] = async (draft: PromptDraft) => {
+    const prompt = editingPrompt()
+    if (!prompt || saving()) return
+
+    setSaving(true)
+    setEditorError("")
+    try {
+      const saved = await props.api.update({ id: prompt.id, revision: prompt.revision, draft })
+      setPrompts((current) => [...current.filter((item) => item.id !== saved.id), saved])
+      setEditingPrompt(undefined)
+    } catch {
+      setEditorError(props.t("reusable.error.saveFailed"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const requestDelete = async (prompt: PromptRecord) => {
+    if (deletingID()) return
+    setActionError("")
+    setDeletingID(prompt.id)
+    try {
+      if (!await props.confirm(props.t("reusable.confirm.delete", { title: prompt.title }))) return
+      await props.api.delete({ id: prompt.id, revision: prompt.revision })
+      setPrompts((current) => current.filter((item) => item.id !== prompt.id))
+    } catch {
+      setActionError(props.t("reusable.error.deleteFailed"))
+    } finally {
+      setDeletingID("")
+    }
+  }
+
+  const formatUseTime = (timestamp: string) => new Intl.DateTimeFormat(props.locale || undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(timestamp))
 
   return (
     <section
@@ -106,65 +160,138 @@ export function PromptPicker(props: PromptPickerProps) {
         </header>
       </Show>
 
-      <label class="reusable-prompt-picker-search">
-        <span aria-hidden="true"><props.ui.Icon name="magnifying-glass" /></span>
-        <input
-          type="search"
-          autofocus
-          aria-label={props.t("reusable.picker.search")}
-          placeholder={props.t("reusable.picker.search")}
-          value={query()}
-          onInput={(event) => setQuery(event.currentTarget.value)}
-        />
-      </label>
-      <Show when={tags().length > 0}>
-        <div class="reusable-prompt-picker-filters" role="group" aria-label={props.t("reusable.picker.tagFilter")}>
-          <For each={["", ...tags()]}>
-            {(tag) => (
-              <button type="button" aria-pressed={activeTag() === tag} onClick={() => setActiveTag(tag)}>
-                {tag || props.t("reusable.picker.allTags")}
-              </button>
+      <div class="reusable-prompt-picker-search" data-component="search-list">
+        <div data-slot="search-list-search">
+          <label data-component="text-input-v2" data-appearance="large" data-leading-icon="">
+            <span data-slot="text-input-v2-leading-icon" aria-hidden="true">
+              <props.ui.Icon name="magnifying-glass" />
+            </span>
+            <input
+              data-slot="text-input-v2-input"
+              type="search"
+              autofocus
+              aria-label={props.t("reusable.picker.search")}
+              placeholder={props.t("reusable.picker.search")}
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
+            />
+          </label>
+        </div>
+      </div>
+
+      <Show when={actionError()}>
+        <div class="reusable-prompt-picker-error" role="alert">{actionError()}</div>
+      </Show>
+      <Show when={!editingPrompt()}>
+        <Show when={tags().length > 0}>
+          <div class="reusable-prompt-picker-filters" role="group" aria-label={props.t("reusable.picker.tagFilter")}>
+            <For each={["", ...tags()]}>
+              {(tag) => (
+                <button type="button" aria-pressed={activeTag() === tag} onClick={() => setActiveTag(tag)}>
+                  {tag || props.t("reusable.picker.allTags")}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+
+        <Show when={loading()}>
+          <p class="reusable-prompt-picker-status" role="status">{props.t("reusable.panel.loading")}</p>
+        </Show>
+        <Show when={failed()}>
+          <div class="reusable-prompt-picker-error" role="alert">
+            <p>{props.t("reusable.picker.loadFailed")}</p>
+            <props.ui.Button onClick={() => void load()}>{props.t("reusable.panel.retry")}</props.ui.Button>
+          </div>
+        </Show>
+        <Show when={!loading() && !failed() && prompts().length === 0}>
+          <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.empty")}</p>
+        </Show>
+        <Show when={!loading() && !failed() && prompts().length > 0 && filteredPrompts().length === 0}>
+          <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.noMatches")}</p>
+        </Show>
+        <ol class="reusable-prompt-picker-list" aria-busy={loading()}>
+          <For each={filteredPrompts()}>
+            {(prompt) => (
+              <li>
+                <article class="reusable-prompt-picker-option" aria-busy={deletingID() === prompt.id}>
+                  <span class="reusable-prompt-picker-option-title">{prompt.title}</span>
+                  <Show when={prompt.tags.length > 0}>
+                    <span class="reusable-prompt-picker-option-tags">
+                      <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
+                    </span>
+                  </Show>
+                  <p class="reusable-prompt-picker-option-excerpt">{promptExcerpt(prompt.body)}</p>
+                  <details class="reusable-prompt-picker-prompt">
+                    <summary>{props.t("reusable.picker.showFullPrompt")}</summary>
+                    <pre>{prompt.body}</pre>
+                  </details>
+                  <div class="reusable-prompt-picker-actions">
+                    <props.ui.Button
+                      variant="contrast"
+                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
+                      onClick={() => props.onSelect(prompt)}
+                    >
+                      {props.t("reusable.panel.use")}
+                    </props.ui.Button>
+                    <props.ui.Button
+                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
+                      onClick={() => {
+                        setEditorError("")
+                        setEditingPrompt(prompt)
+                      }}
+                    >
+                      {props.t("reusable.panel.edit")}
+                    </props.ui.Button>
+                    <props.ui.Button
+                      variant="danger"
+                      busy={deletingID() === prompt.id}
+                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
+                      onClick={() => void requestDelete(prompt)}
+                    >
+                      {props.t("reusable.panel.delete")}
+                    </props.ui.Button>
+                  </div>
+                  <Show when={prompt.useHistory.length > 0}>
+                    <details class="reusable-prompt-picker-history">
+                      <summary>{props.t("reusable.picker.useHistory", { count: prompt.useHistory.length })}</summary>
+                      <ol>
+                        <For each={[...prompt.useHistory].reverse()}>
+                          {(timestamp) => (
+                            <li><time datetime={timestamp}>{formatUseTime(timestamp)}</time></li>
+                          )}
+                        </For>
+                      </ol>
+                    </details>
+                  </Show>
+                  <Show when={prompt.useHistory.length === 0}>
+                    <p class="reusable-prompt-picker-history-empty">{props.t("reusable.picker.notUsedYet")}</p>
+                  </Show>
+                </article>
+              </li>
             )}
           </For>
-        </div>
+        </ol>
       </Show>
-
-      <Show when={loading()}>
-        <p class="reusable-prompt-picker-status" role="status">{props.t("reusable.panel.loading")}</p>
+      <Show when={editingPrompt()} keyed>
+        {(prompt) => (
+          <PromptEditor
+            prompt={prompt}
+            ui={props.ui}
+            saving={saving()}
+            reloading={loading()}
+            error={editorError()}
+            t={props.t}
+            onReload={() => void load()}
+            onCancel={() => {
+              if (saving()) return
+              setEditingPrompt(undefined)
+              setEditorError("")
+            }}
+            onSave={saveEdit}
+          />
+        )}
       </Show>
-      <Show when={failed()}>
-        <div class="reusable-prompt-picker-error" role="alert">
-          <p>{props.t("reusable.picker.loadFailed")}</p>
-          <props.ui.Button onClick={() => void load()}>{props.t("reusable.panel.retry")}</props.ui.Button>
-        </div>
-      </Show>
-      <Show when={!loading() && !failed() && prompts().length === 0}>
-        <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.empty")}</p>
-      </Show>
-      <Show when={!loading() && !failed() && prompts().length > 0 && filteredPrompts().length === 0}>
-        <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.noMatches")}</p>
-      </Show>
-      <ol class="reusable-prompt-picker-list" aria-busy={loading()}>
-        <For each={filteredPrompts()}>
-          {(prompt) => (
-            <li>
-              <button
-                type="button"
-                class="reusable-prompt-picker-option"
-                disabled={loading() || failed()}
-                onClick={() => props.onSelect(prompt)}
-              >
-                <span class="reusable-prompt-picker-option-title">{prompt.title}</span>
-                <Show when={prompt.tags.length > 0}>
-                  <span class="reusable-prompt-picker-option-tags">
-                    <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
-                  </span>
-                </Show>
-              </button>
-            </li>
-          )}
-        </For>
-      </ol>
     </section>
   )
 }

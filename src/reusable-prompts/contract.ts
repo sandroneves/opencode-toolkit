@@ -13,6 +13,7 @@ const PromptRecordSchema = Schema.Struct({
   title: Schema.String,
   tags: Schema.Array(Schema.String),
   body: Schema.String,
+  useHistory: Schema.Array(Schema.String),
   revision: Schema.String,
 })
 
@@ -29,6 +30,10 @@ const PromptVersionSchema = Schema.Struct({
   revision: Schema.String,
 })
 
+const PromptUseSchema = Schema.Struct({
+  id: Schema.String,
+})
+
 const PromptUpdateSchema = Schema.Struct({
   id: Schema.String,
   revision: Schema.String,
@@ -41,6 +46,7 @@ export const ReusablePrompts = Ipc.define({
     list: { output: PromptLibrarySnapshotSchema as any },
     create: { input: PromptDraftSchema as any, output: PromptRecordSchema as any },
     update: { input: PromptUpdateSchema as any, output: PromptRecordSchema as any },
+    recordUse: { input: PromptUseSchema as any, output: PromptRecordSchema as any },
     delete: { input: PromptVersionSchema as any },
   },
 })
@@ -49,5 +55,6 @@ export interface ReusablePromptsApi {
   list(): Promise<PromptLibrarySnapshot>
   create(draft: PromptDraft): Promise<PromptRecord>
   update(input: { id: string; revision: string; draft: PromptDraft }): Promise<PromptRecord>
+  recordUse(input: { id: string }): Promise<PromptRecord>
   delete(input: { id: string; revision: string }): Promise<void>
 }

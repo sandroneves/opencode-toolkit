@@ -52,6 +52,46 @@ describe("reusable prompt file store", () => {
     expect((await latestStore.list()).prompts).toContainEqual(renamed)
   })
 
+  it("records uses without changing the content revision and preserves history on edits", async () => {
+    const root = await makeRoot()
+    const store = createPromptStore({ root })
+    const saved = await store.create(draft("Reusable"))
+
+    const used = await store.recordUse({ id: saved.id })
+    expect(used.revision).toBe(saved.revision)
+    expect(used.useHistory).toHaveLength(1)
+    expect(used.useHistory[0]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(await nodeFs.readFile(path.join(root, `${saved.id}.md`), "utf8"))
+      .toContain(`use-history: ["${used.useHistory[0]}"]`)
+
+    const reopened = createPromptStore({ root })
+    expect((await reopened.list()).prompts).toContainEqual(used)
+
+    const edited = await reopened.update({
+      id: saved.id,
+      revision: saved.revision,
+      draft: draft("Edited", "Updated body"),
+    })
+    expect(edited.useHistory).toEqual(used.useHistory)
+    expect(edited.revision).not.toBe(saved.revision)
+    expect((await createPromptStore({ root }).list()).prompts).toContainEqual(edited)
+  })
+
+  it("retains no more than the latest 20 timestamps after repeated uses", async () => {
+    const root = await makeRoot()
+    const store = createPromptStore({ root })
+    const saved = await store.create(draft("Frequently used"))
+
+    let latest = saved
+    for (let index = 0; index < 22; index += 1) {
+      latest = await store.recordUse({ id: saved.id })
+    }
+
+    expect(latest.useHistory).toHaveLength(20)
+    expect((await createPromptStore({ root }).list()).prompts[0]).toEqual(latest)
+    expect(latest.revision).toBe(saved.revision)
+  })
+
   it("serializes concurrent creates and rejects normalized duplicate titles", async () => {
     const root = await makeRoot()
     const store = createPromptStore({ root })
