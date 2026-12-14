@@ -1,7 +1,8 @@
 # OpenCode Toolkit Design System
 
-**Status:** Normative visual guidance for Toolkit-owned UI; not yet implemented
-as a shared token stylesheet.
+**Status:** Normative visual guidance for Toolkit-owned UI. Shared prompt
+compositions have a scoped stylesheet; the general alias inventory below is
+not a promise that those aliases exist across the Toolkit.
 
 ## 1. Scope and source of truth
 
@@ -26,10 +27,10 @@ and coral accent modest; in embedded UI, prefer the host’s monochrome icon,
 colors, and fonts. Do not use the brand coral as a status color or introduce a
 separate font or functional palette.
 
-This document records a **static source audit**. No Desktop render review,
-contrast measurement, or visual regression test was performed. Findings below
-are source-backed risks and recommendations, not claims about the rendered
-result.
+The canonical inventory below describes implementation. The historical static
+audit is separate and does not establish the current rendered result. For
+Desktop evidence and outstanding checks see
+[Update 010](docs/updates/010-prompt-surfaces-project-picker/execution.md).
 
 ## 2. Design principles
 
@@ -154,6 +155,31 @@ shadows unless a host pattern requires them.
 | **Quota/analytics metrics** | Align numeric columns and use tabular numerals. Label units and ranges. Do not make a color-only chart. Keep data tables readable; horizontal scrolling is acceptable only when the table remains usable and its overflow is apparent. |
 | **Status/feedback** | Provide a concise text status or accessible announcement for loading, errors, stale data, and partial results. Pair an icon/color with text; preserve the last good data visibly when a refresh fails. |
 
+### Canonical prompt compositions
+
+| Pattern | Canonical implementation | Consumers and rules |
+|---|---|---|
+| Count and create | `PromptToolbar` and `PromptCreateButton` in [`prompt-surfaces.tsx`](src/ui/prompt-surfaces.tsx) | Scheduled and reusable management. The count leads; the native contrast/normal create button trails. Do not repaint or resize it in a feature stylesheet. The reusable count reports the library total separately from filtered results. |
+| Card, action row and history | `PromptCard`, `PromptActions`, `PromptDisclosure`, `PromptHistory` and [`prompt-surfaces.css`](src/ui/prompt-surfaces.css) | Share border, surface, spacing, wrapping and disclosure behavior; callers own domain data and actions. Scheduled retains status, execution metadata, fixed prompt label and conditional execution history. |
+| Reusable card | [`prompt-card.tsx`](src/reusable-prompts/ui/prompt-card.tsx) | Settings, side panel and picker: title/tags, bounded plain-text preview, full literal prompt disclosure, Use/Edit/Delete, divider and expandable usage history including zero. Only explicit buttons act; disabled Use has a localized explanation. |
+| Management facilities | [`manager.tsx`](src/reusable-prompts/ui/manager.tsx) and [`library.ts`](src/reusable-prompts/ui/library.ts) | Compose the native Settings layout or side panel with the shared toolbar, library, existing editor, host confirmation and retry states. Independent search and tag controls sit below the toolbar with roughly 70/30 desktop proportions; reflow without overlap in a narrow container. |
+| Search dialog | [`invocation.tsx`](src/reusable-prompts/ui/invocation.tsx) and [`invocation.css`](src/reusable-prompts/ui/invocation.css) | Host dialog with an accessible name and scoped hidden visual header. Full-width search comes first, then wrapping pressed-state chips and a single list. Do not emulate flat option semantics when cards contain their own controls. |
+
+Use the scoped shared styles for card gaps, borders and disclosures; feature
+styles are for genuine layout or domain needs. Style owned elements, not all
+descendant `button`, `input` or `select` elements. Use confirmed host semantic
+variables, inherited typography and host control variants. Do not introduce
+literal color fallbacks, a parallel palette or `!important` to force parity.
+
+Validate the scheduled Settings count/button parity, reusable card order and
+equal composition in all three contexts, and picker search-first appearance
+against the references in [Update 010](docs/updates/010-prompt-surfaces-project-picker/corrective-scope.md).
+Use both themes, a narrow window, long translated labels, zoom, keyboard and
+focus, reduced motion, empty/retry states and destructive confirmation.
+Capture evidence without user content. Source checks and synthetic renderer
+results are not screenshots or proof that the installed Desktop renders the
+same artifact.
+
 ### Documented native-control exceptions
 
 Use a host control when its API preserves the required semantics. The following
@@ -171,7 +197,8 @@ equivalent or because native semantics are required:
 | Reusable prompt body `<textarea>` | `src/reusable-prompts/ui/manager.tsx` | Native multiline editing is appropriate for reusable prompt content. |
 | Reusable prompt variable `<textarea>` | `src/reusable-prompts/ui/invocation.tsx` | Native multiline editing is appropriate for variable values supplied to prompts. |
 | Prompt picker `<input type="search">` | `src/reusable-prompts/ui/invocation.tsx` | A native search field shares one borderless, full-width row with the host magnifier. This avoids the host text field's separate frame and sizing while preserving a localized accessible name and placeholder. |
-| Prompt picker filter and result `<button>` elements | `src/reusable-prompts/ui/invocation.tsx` | Tag filters expose `aria-pressed`; result cards grow to fit multiline titles and wrapping tags instead of clipping inside a fixed-height action. Both retain native keyboard activation. |
+| Prompt picker filter `<button>` elements | `src/reusable-prompts/ui/invocation.tsx` | Chips expose `aria-pressed`; the host button contract does not expose that toggle state. Cards themselves are not buttons. |
+| Native `<details>` and dialog header suppression | `src/ui/prompt-surfaces.tsx`, `src/reusable-prompts/ui/invocation.css` | Native disclosure preserves keyboard semantics. The pinned host has no hide-heading prop; a picker-only header hook retains the accessible title and must be checked when the host version changes. |
 
 ### Required component states
 
@@ -220,11 +247,13 @@ Specify and test these states wherever the component supports them:
   must be tested at narrow panel widths and zoom. Keep an accessible table
   header and do not make scrolling the only way to discover critical status.
 
-## 6. Static UI audit
+## 6. Historical static UI audit
 
 ### Method and evidence boundary
 
-The audit reviewed the first-party GUI source/styles and localization along
+This is an earlier baseline, not an inventory of current defects; the canonical
+inventory above takes precedence where the code has evolved. The audit reviewed
+the first-party GUI source/styles and localization along
 with the pinned GUI declarations in
 `node_modules/@opencode/plugin/dist/gui/host-apis.d.ts` and
 `node_modules/@opencode/plugin/dist/gui/registries.d.ts`.

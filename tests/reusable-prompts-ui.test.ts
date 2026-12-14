@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { translate } from "../src/i18n"
 import { filterPrompts, listPromptTags } from "../src/reusable-prompts/ui/filter"
 import { isPromptTitleValid } from "../src/reusable-prompts/ui/manager"
+import { newestUseFirst } from "../src/reusable-prompts/ui/prompt-card"
 import { promptExcerpt } from "../src/reusable-prompts/ui/invocation"
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
@@ -72,15 +73,23 @@ describe("reusable prompt manager filters", () => {
 })
 
 describe("reusable prompt manager component contract", () => {
-  it("uses canonical API types and passes revisions to updates and deletes", () => {
+  it("composes the same card and library state in both surfaces, with a separate Settings filter row", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
-    expect(manager).toMatch(/import type\s*\{\s*PromptDraft,\s*PromptLibrarySnapshot,\s*PromptRecord\s*\}\s*from\s*"\.\.\/types"/)
-    expect(manager).not.toContain("export interface PromptRecord")
-    expect(manager).not.toContain("export interface PromptDraft")
-    expect(manager).not.toContain("export interface PromptLibrarySnapshot")
-    expect(manager).toMatch(/api\.update\(\{[\s\S]*?id:[\s\S]*?revision:[\s\S]*?draft/)
-    expect(manager).toMatch(/api\.delete\(\{[\s\S]*?id:[\s\S]*?revision:/)
-    expect(manager).toContain("props.confirm")
+    const picker = source("../src/reusable-prompts/ui/invocation.tsx")
+    for (const surface of [manager, picker]) {
+      expect(surface).toContain("<ReusablePromptCard")
+      expect(surface).toContain("createReusablePromptLibrary(props)")
+    }
+    expect(manager).toMatch(/<PromptToolbar[\s\S]*?<\/PromptToolbar>\s*<div class="reusable-prompts-filters">/)
+    expect(picker).not.toMatch(/data-slot="(?:search-list|text-input-v2)/)
+  })
+
+  it("uses canonical API types and passes revisions to updates and deletes", () => {
+    const library = source("../src/reusable-prompts/ui/library.ts")
+    expect(library).toMatch(/import type\s*\{\s*PromptDraft,\s*PromptLibrarySnapshot,\s*PromptRecord\s*\}\s*from\s*"\.\.\/types"/)
+    expect(library).toMatch(/api\.update\(\{[\s\S]*?id:[\s\S]*?revision:[\s\S]*?draft/)
+    expect(library).toMatch(/api\.delete\(\{[\s\S]*?id:[\s\S]*?revision:/)
+    expect(library).toContain("props.confirm")
   })
 
   it("keeps failed edits in place and explains the safe save and delete recovery path", () => {
@@ -93,8 +102,9 @@ describe("reusable prompt manager component contract", () => {
     expect(saveFailure).toMatch(/reopen the latest prompt/i)
     expect(saveFailure).toMatch(/reapply/i)
     expect(deleteFailure).toMatch(/reload|reopen/i)
-    expect(manager).toContain('setFormError(props.t("reusable.error.saveFailed"))')
-    expect(manager).toMatch(/<Show when={actionError\(\)}>[\s\S]*?onClick=\{\(\) => void refresh\(\)\}/)
+    const library = source("../src/reusable-prompts/ui/library.ts")
+    expect(library).toContain('setFormError(props.t("reusable.error.saveFailed"))')
+    expect(manager).toMatch(/<Show when={library\.actionError\(\)}>[\s\S]*?onClick=\{\(\) => void library\.refresh\(\)\}/)
     expect(manager).toMatch(/<Show when={props\.error}>[\s\S]*?onClick=\{props\.onReload\}/)
     expect(manager).toContain('props.t("reusable.panel.retry")')
     expect(manager).not.toContain("error.message")
@@ -102,6 +112,7 @@ describe("reusable prompt manager component contract", () => {
 
   it("offers search, exact-tag filtering, use, edit, delete, and all documented list states", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const combined = manager + source("../src/reusable-prompts/ui/library.ts") + source("../src/reusable-prompts/ui/prompt-card.tsx")
     for (const key of [
       "reusable.panel.title", "reusable.panel.description", "reusable.panel.create", "reusable.panel.empty",
       "reusable.panel.loading", "reusable.panel.failure", "reusable.panel.retry", "reusable.panel.search",
@@ -114,7 +125,7 @@ describe("reusable prompt manager component contract", () => {
       "reusable.form.variables", "reusable.form.saving", "reusable.form.save", "reusable.form.cancel",
       "reusable.confirm.delete",
     ]) {
-      expect(manager).toContain(`"${key}"`)
+      expect(combined).toContain(`"${key}"`)
     }
     expect(manager).not.toMatch(/props\.t\([^)]*"(?:panel|form|error|confirm)\./)
     expect(manager).toContain("onUse")
@@ -124,7 +135,8 @@ describe("reusable prompt manager component contract", () => {
 
   it("maps invalid, unreadable, and unsafe files to distinct issue messages", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
-    const mapping = manager.match(/const issueTranslationKeys:[\s\S]*?= \{([\s\S]*?)\n  \}/)?.[1] ?? ""
+    const library = source("../src/reusable-prompts/ui/library.ts")
+    const mapping = library.match(/const issueTranslationKeys = \{([\s\S]*?)\n\}/)?.[1] ?? ""
     const issueKeys = [
       ["invalid-file", "reusable.error.invalidFile"],
       ["unreadable-file", "reusable.error.unreadableFile"],
@@ -149,7 +161,7 @@ describe("reusable prompt manager component contract", () => {
     expect(manager).toContain('props.t("reusable.form.title")')
     expect(manager).toContain('props.t("reusable.form.tags")')
     expect(manager).toContain('props.t("reusable.form.body")')
-    expect(manager).toContain('props.t("reusable.error.saveFailed")')
+    expect(manager).toContain("error={props.library.formError()}")
   })
 
   it("blocks blank and whitespace-only titles and announces the field error", () => {
@@ -195,28 +207,16 @@ describe("reusable prompt manager component contract", () => {
   })
 
   it("keeps saved prompt cards concise and aligned with scheduled prompt cards", () => {
-    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const reusable = source("../src/reusable-prompts/ui/prompt-card.tsx")
+    const scheduled = source("../src/scheduled-prompts/ui/panel.tsx")
     const reusableStyles = source("../src/reusable-prompts/ui/reusable-prompts.css")
-    const scheduledStyles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
-    const promptRow = manager.slice(manager.indexOf("function PromptRow"))
-    const reusableCard = reusableStyles.match(/\.reusable-prompts-card,\s*\.reusable-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
-    const scheduledCard = scheduledStyles.match(/\.scheduled-prompts-card,\s*\.scheduled-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
-    const reusableActions = reusableStyles.match(/\.reusable-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
-    const scheduledActions = scheduledStyles.match(/\.scheduled-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
-
-    expect(promptRow).not.toContain("prompt.body")
-    expect(reusableStyles).toMatch(/\.reusable-prompts-list\s*\{[^}]*gap:\s*12px/)
-    expect(reusableCard).toMatch(/gap:\s*12px/)
-    expect(reusableCard).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
-    expect(reusableCard).toMatch(/border-radius:\s*8px/)
-    expect(reusableCard).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
-    expect(scheduledCard).toMatch(/gap:\s*12px/)
-    expect(scheduledCard).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
-    expect(scheduledCard).toMatch(/border-radius:\s*8px/)
-    expect(scheduledCard).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
-    expect(reusableActions).toMatch(/gap:\s*8px/)
-    expect(scheduledActions).toMatch(/gap:\s*8px/)
-    expect(reusableStyles).not.toMatch(/\.reusable-prompts-card\s*\{[^}]*box-shadow/i)
+    for (const surface of [reusable, scheduled]) {
+      for (const part of ["PromptCard", "PromptActions", "PromptDisclosure", "PromptHistory"]) {
+        expect(surface).toContain(`<${part}`)
+      }
+    }
+    expect(reusable).toContain("promptExcerpt(props.prompt.body)")
+    expect(reusableStyles).not.toMatch(/\.reusable-prompts-primary|\.reusable-prompts (?:button|input|select)\b/)
   })
 
   it("fills the large dialog and keeps search visible in the host's single scrollport", () => {
@@ -236,58 +236,39 @@ describe("reusable prompt manager component contract", () => {
     const styles = source("../src/reusable-prompts/ui/invocation.css")
     expect(registration).toMatch(/<ctx\.ui\.Dialog title=\{t\("picker\.title"\)\} closable=\{false\} size="large">/)
     expect(registration).not.toContain('description={t("picker.description")}')
-    expect(styles).toMatch(/\[role="dialog"\]:has\(\.reusable-prompt-picker\)\s+\[data-slot="dialog-header"\]\s*\{[^}]*display:\s*none/)
+    expect(styles).toMatch(/\[role="dialog"\]:has\(\.reusable-prompt-picker\)\s+\[data-slot="dialog-header"\]\s*\{[^}]*clip-path:\s*inset\(50%\)/)
   })
 
   it("provides a localized inline search and a named, resettable exact tag group", () => {
     const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
     expect(invocation).toContain('<props.ui.Icon name="magnifying-glass"')
-    expect(invocation).toContain('data-component="search-list"')
-    expect(invocation).toContain('data-slot="search-list-search"')
-    expect(invocation).toContain('data-component="text-input-v2"')
-    expect(invocation).toContain('data-slot="text-input-v2-leading-icon"')
-    expect(invocation).toContain('data-slot="text-input-v2-input"')
+    expect(invocation).not.toMatch(/data-(?:component|slot)=/)
     expect(invocation).toContain('aria-label={props.t("reusable.picker.search")}')
     expect(invocation).toContain('placeholder={props.t("reusable.picker.search")}')
     expect(invocation).toContain("setQuery(event.currentTarget.value)")
     expect(invocation).toContain('aria-label={props.t("reusable.picker.tagFilter")}')
     expect(invocation).toContain('props.t("reusable.picker.allTags")')
-    expect(invocation).toContain("aria-pressed={activeTag() === tag}")
+    expect(invocation).toContain("aria-pressed={library.activeTag() === tag}")
     expect(invocation).toContain("setActiveTag(tag)")
-    expect(invocation).toContain("filterPrompts(prompts(), query(), activeTag())")
   })
 
   it("renders picker cards with explicit actions, prompt disclosure, and usage history", () => {
-    const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
-    const styles = source("../src/reusable-prompts/ui/invocation.css")
-    const optionStart = invocation.indexOf("<For each={filteredPrompts()}>")
-    const options = invocation.slice(
-      optionStart,
-      invocation.indexOf("</article>", optionStart),
-    )
-    expect(options).toMatch(/<article class="reusable-prompt-picker-option"/)
+    const options = source("../src/reusable-prompts/ui/prompt-card.tsx")
+    expect(options).toContain("<PromptCard")
     expect(options).toContain("prompt.title")
     expect(options).toContain("prompt.tags")
-    expect(options).not.toMatch(/<button[^>]*class="reusable-prompt-picker-option"/)
-    expect(options).toMatch(/promptExcerpt\(prompt\.body\)/)
-    expect(options).toMatch(/<details class="reusable-prompt-picker-prompt">[\s\S]*?reusable\.picker\.showFullPrompt[\s\S]*?<pre>\{prompt\.body\}<\/pre>/)
-    expect(options).toMatch(/<Show when=\{prompt\.useHistory\.length > 0\}>[\s\S]*?<details class="reusable-prompt-picker-history">[\s\S]*?reusable\.picker\.useHistory[\s\S]*?prompt\.useHistory[\s\S]*?<\/details>[\s\S]*?<\/Show>/)
-    expect(options).toContain("[...prompt.useHistory].reverse()")
-    expect(options).toMatch(/<Show when=\{prompt\.useHistory\.length === 0\}>[\s\S]*?reusable\.picker\.notUsedYet/)
+    expect(options).not.toMatch(/<PromptCard[^>]*onClick/)
+    expect(options).toMatch(/promptExcerpt\(props\.prompt\.body\)/)
+    expect(options).toMatch(/<PromptDisclosure[^>]*showLabel=[\s\S]*?hideLabel=[\s\S]*?\{props\.prompt\.body\}/)
+    expect(options).toMatch(/<PromptHistory[^>]*reusable\.picker\.useHistory[\s\S]*?reusable\.picker\.notUsedYet/)
+    expect(newestUseFirst([
+      "2026-12-01T10:00:00.000Z", "2026-12-03T10:00:00.000Z", "2026-12-02T10:00:00.000Z",
+    ])).toEqual([
+      "2026-12-03T10:00:00.000Z", "2026-12-02T10:00:00.000Z", "2026-12-01T10:00:00.000Z",
+    ])
     expect(options.indexOf('props.t("reusable.panel.use")')).toBeLessThan(options.indexOf('props.t("reusable.panel.edit")'))
     expect(options.indexOf('props.t("reusable.panel.edit")')).toBeLessThan(options.indexOf('props.t("reusable.panel.delete")'))
-    expect(invocation).toContain("PromptEditor")
-    expect(invocation).toContain('props.api.update({')
-    expect(invocation).toContain('props.api.delete({')
-    expect(invocation).toContain("new Intl.DateTimeFormat(props.locale")
-    const card = styles.match(/\.reusable-prompt-picker-option\s*\{([^}]+)\}/)?.[1] ?? ""
-    for (const rule of ["display: flex", "flex-direction: column", "height: auto", "white-space: normal", "text-align: left", "gap: 12px", "padding: 12px",
-      "border: 1px solid var(--v2-border-border-muted)", "border-radius: 8px", "background: var(--v2-background-bg-layer-02)"]) {
-      expect(card).toContain(rule)
-    }
-    expect(styles).toMatch(/\.reusable-prompt-picker-option-tags\s*\{[^}]*flex-wrap:\s*wrap/)
-    expect(styles).toMatch(/\.reusable-prompt-picker-history\s*\{[^}]*border-top:\s*1px solid var\(--v2-border-border-muted\)/)
-    expect(styles).toMatch(/\.reusable-prompt-picker-option-excerpt\s*\{[^}]*overflow-wrap:\s*anywhere/)
+    expect(options).toContain("new Intl.DateTimeFormat")
   })
 
   it("uses host controls for supported text, choice, and action controls", () => {
@@ -296,7 +277,7 @@ describe("reusable prompt manager component contract", () => {
     expect(manager).toContain("ui.TextInput")
     expect(manager).toContain("ui.Select")
     expect(manager).toContain("ui.Button")
-    expect(manager).toContain('variant="danger"')
+    expect(source("../src/reusable-prompts/ui/prompt-card.tsx")).toContain('variant="danger"')
     expect(manager).toContain('variant="contrast"')
     expect(invocation).toContain("ui.Button")
     expect(manager).not.toMatch(/<button|<input|<select/)
@@ -311,7 +292,7 @@ describe("reusable prompt manager component contract", () => {
     const invocationStyles = source("../src/reusable-prompts/ui/invocation.css")
     expect(managerStyles).not.toMatch(/font-size:\s*(?:10|11|12)(?:px|\.5px)/)
     expect(invocationStyles).not.toMatch(/font-size:\s*(?:10|11|12)(?:px|\.5px)/)
-    expect(invocationStyles).toMatch(/@container/)
-    expect(invocationStyles).toMatch(/prefers-reduced-motion:\s*reduce/)
+    expect(managerStyles).toMatch(/@container/)
+    expect(`${managerStyles}\n${invocationStyles}`).not.toMatch(/animation:|transition:|scroll-behavior:\s*smooth/)
   })
 })

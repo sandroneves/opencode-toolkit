@@ -3,6 +3,7 @@ import type { DialogHandle } from "@opencode/plugin/gui"
 import { createRoot, getOwner, runWithOwner } from "solid-js"
 import type { JSX, Owner } from "solid-js"
 import { translateText } from "../../i18n"
+import { createPromptLibraryApi } from "../api"
 import { ReusablePrompts } from "../contract"
 import type { ReusablePromptsApi } from "../contract"
 import { renderPrompt, promptVariables } from "../core"
@@ -11,6 +12,7 @@ import type { PromptOrigin } from "../invocation"
 import type { PromptRecord } from "../types"
 import { ReusablePromptsManager } from "./manager"
 import { PromptPicker, PromptVariableForm } from "./invocation"
+import { createReusablePromptChanges } from "./library"
 import styles from "./reusable-prompts.css?inline"
 import invocationStyles from "./invocation.css?inline"
 
@@ -31,8 +33,10 @@ export function registerReusablePromptsUi(
     key.startsWith("reusable.") ? key : `reusable.${key}`,
     variables,
   )
-  const api = ctx.main(ReusablePrompts) as unknown as ReusablePromptsApi
+  const api = createPromptLibraryApi(ctx.main(ReusablePrompts) as unknown as ReusablePromptsApi)
+  const changes = createReusablePromptChanges()
   const panelKey = reusablePromptsPanelKey(ctx.id)
+  const activeTab = () => ctx.tabs.list().find((tab) => tab.active)?.key
   let dialogOwner: Owner | null = null
   const disposeDialogOwner = createRoot((dispose) => {
     dialogOwner = getOwner()
@@ -66,45 +70,55 @@ export function registerReusablePromptsUi(
     return true
   }
 
+  const canUse = (origin: PromptOrigin | undefined) =>
+    promptOriginMatches(origin, ctx.sessions.current()) && Boolean(ctx.screen.current()?.composer.quotable())
+
   const insertAndRecordUse = (origin: PromptOrigin | undefined, prompt: PromptRecord, text: string): boolean => {
-    if (!insert(origin, text)) return false
+    try {
+      if (!insert(origin, text)) return false
+    } catch {
+      toastOriginFailure(origin)
+      return false
+    }
     const notifyHistoryFailure = () => {
       ctx.toast.show({ title: t("toast.useHistoryFailed"), variant: "default" })
     }
     try {
-      void api.recordUse({ id: prompt.id }).catch(notifyHistoryFailure)
+      void api.recordUse({ id: prompt.id }).then(changes.recordChanged, notifyHistoryFailure)
     } catch {
       notifyHistoryFailure()
     }
     return true
   }
 
-  const beginPrompt = (origin: PromptOrigin | undefined, prompt: PromptRecord) => {
-    const variables = promptVariables(prompt.body)
-    if (variables.length === 0) {
-      insertAndRecordUse(origin, prompt, renderPrompt(prompt.body, {}))
-      return
-    }
-    if (!origin) {
+  const beginPrompt = (origin: PromptOrigin | undefined, prompt: PromptRecord, closePicker?: () => void) => {
+    if (!origin || !canUse(origin)) {
       toastOriginFailure(origin)
       return
     }
+    const variables = promptVariables(prompt.body)
+    if (variables.length === 0) {
+      if (insertAndRecordUse(origin, prompt, renderPrompt(prompt.body, {}))) closePicker?.()
+      return
+    }
 
-    openOwnedDialog((dialog) => (
+    const form = openOwnedDialog((dialog) => (
       <PromptVariableForm
         ui={ctx.ui}
         dialog={dialog}
         prompt={prompt}
         origin={origin}
         currentSession={() => ctx.sessions.current()}
+        activeTab={activeTab}
+        canUse={() => canUse(origin)}
         t={t}
         onRouteChange={() => toastOriginFailure(origin)}
         onInsert={(text) => {
-          insertAndRecordUse(origin, prompt, text)
-          dialog.close()
+          if (insertAndRecordUse(origin, prompt, text)) dialog.close()
         }}
       />
     ))
+    if (form) closePicker?.()
   }
 
   const openPicker = (origin: PromptOrigin | undefined) => {
@@ -117,9 +131,12 @@ export function registerReusablePromptsUi(
         <PromptPicker
           ui={ctx.ui}
           api={api}
+          changes={changes}
           origin={origin}
           locale={ctx.locale.locale()}
           currentSession={() => ctx.sessions.current()}
+          activeTab={activeTab}
+          canUse={() => canUse(origin)}
           t={t}
           confirm={(message) => ctx.dialogs.confirm({
             title: message,
@@ -129,22 +146,22 @@ export function registerReusablePromptsUi(
           hideHeader
           onRouteChange={() => toastOriginFailure(origin)}
           dismiss={() => dialog.close()}
-          onSelect={(prompt) => {
-            dialog.close()
-            beginPrompt(origin, prompt)
-          }}
+          onSelect={(prompt) => beginPrompt(origin, prompt, () => dialog.close())}
         />
       </ctx.ui.Dialog>
     ))
   }
 
-  const manager = (hideHeader = false, onUse?: (prompt: PromptRecord) => void) => (
+  const manager = (hideHeader = false) => (
     <ReusablePromptsManager
       ui={ctx.ui}
       api={api}
+      changes={changes}
       t={t}
+      locale={ctx.locale.locale()}
       hideHeader={hideHeader}
-      onUse={onUse}
+      canUse={() => canUse(capturePromptOrigin(ctx.sessions.current()))}
+      onUse={(prompt) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)}
       confirm={(message) => ctx.dialogs.confirm({
         title: message,
         confirm: t("panel.delete"),
@@ -161,14 +178,7 @@ export function registerReusablePromptsUi(
     region: "side",
     wide: true,
     list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
-    render: () => manager(false, (prompt) => {
-      const origin = capturePromptOrigin(ctx.sessions.current())
-      if (!ctx.screen.current()?.composer.quotable()) {
-        toastOriginFailure(origin)
-        return
-      }
-      beginPrompt(origin, prompt)
-    }),
+    render: () => manager(),
   })
 
   ctx.add(SettingsPage, {

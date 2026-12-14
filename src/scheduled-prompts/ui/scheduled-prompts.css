@@ -6,7 +6,7 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 16px;
+  padding: clamp(12px, 4%, 16px);
   color: var(--v2-text-text-base);
   line-height: 1.5;
   container-type: inline-size;
@@ -20,17 +20,13 @@
 
 .scheduled-prompts-form input,
 .scheduled-prompts-form select,
-.scheduled-prompts-form textarea,
-.scheduled-prompts-prompt summary,
-.scheduled-prompts-history summary {
+.scheduled-prompts-form textarea {
   border-radius: 8px;
 }
 
 .scheduled-prompts-form input:focus-visible,
 .scheduled-prompts-form select:focus-visible,
-.scheduled-prompts-form textarea:focus-visible,
-.scheduled-prompts-prompt summary:focus-visible,
-.scheduled-prompts-history summary:focus-visible {
+.scheduled-prompts-form textarea:focus-visible {
   outline: 2px solid var(--scheduled-accent);
   outline-offset: 2px;
 }
@@ -44,7 +40,6 @@
 
 .scheduled-prompts-header,
 .scheduled-prompts-editor-head,
-.scheduled-prompts-toolbar,
 .scheduled-prompts-card-head,
 .scheduled-prompts-form-actions {
   display: flex;
@@ -54,13 +49,15 @@
 }
 
 .scheduled-prompts-header {
+  flex-wrap: wrap;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--v2-border-border-muted);
+  overflow-wrap: anywhere;
 }
 
 .scheduled-prompts-header h1,
 .scheduled-prompts-editor h2,
-.scheduled-prompts-card h2 {
+.scheduled-prompts-card-title h2 {
   margin: 0;
   font-weight: 600;
 }
@@ -71,26 +68,15 @@
   color: var(--v2-text-text-muted);
 }
 
-.scheduled-prompts-toolbar {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.scheduled-prompts-count {
-  margin-right: auto;
-  color: var(--v2-text-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .scheduled-prompts-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.scheduled-prompts-card,
 .scheduled-prompts-editor {
   display: flex;
   flex-direction: column;
@@ -102,7 +88,7 @@
   background: var(--v2-background-bg-layer-02);
 }
 
-.scheduled-prompts-paused {
+.scheduled-prompts-list .scheduled-prompts-paused {
   border-color: var(--v2-border-border-strong);
 }
 
@@ -119,10 +105,6 @@
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
-}
-
-.scheduled-prompts-card-title h2 {
-  overflow-wrap: anywhere;
 }
 
 .scheduled-prompts-status-dot {
@@ -153,8 +135,9 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+  min-width: 0;
   color: var(--v2-text-text-muted);
-  text-align: right;
+  text-align: end;
 }
 
 .scheduled-prompts-next strong {
@@ -171,6 +154,7 @@
 
 .scheduled-prompts-pills span {
   max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 8px;
   overflow-wrap: anywhere;
   border: 1px solid var(--v2-border-border-muted);
@@ -194,48 +178,15 @@
   color: var(--v2-text-text-muted);
 }
 
-.scheduled-prompts-prompt,
-.scheduled-prompts-history {
-  min-width: 0;
-  color: var(--v2-text-text-muted);
-}
-
-.scheduled-prompts-prompt summary,
-.scheduled-prompts-history summary {
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.scheduled-prompts-prompt pre {
-  margin: 8px 0 0;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--v2-background-bg-layer-01);
-  color: var(--v2-text-text-base);
-  font: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.scheduled-prompts-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.scheduled-prompts-history {
-  padding-top: 12px;
-  border-top: 1px solid var(--v2-border-border-muted);
-}
-
-.scheduled-prompts-history ol {
+.scheduled-prompts-history-runs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin: 8px 0 0;
-  padding-left: 20px;
+  margin: 0;
+  padding-inline-start: 20px;
 }
 
-.scheduled-prompts-history li {
+.scheduled-prompts-history-runs li {
   display: grid;
   gap: 4px;
   overflow-wrap: anywhere;
@@ -244,10 +195,6 @@
 .scheduled-prompts-run-status {
   color: var(--v2-text-text-base);
   font-weight: 600;
-}
-
-.scheduled-prompts-history code {
-  overflow-wrap: anywhere;
 }
 
 .scheduled-prompts-form {
@@ -336,12 +283,7 @@
 }
 
 @container (max-width: 420px) {
-  .scheduled-prompts-panel {
-    padding: 12px;
-  }
-
-  .scheduled-prompts-header,
-  .scheduled-prompts-card-head {
+  .scheduled-prompts-header {
     align-items: flex-start;
   }
 
@@ -351,7 +293,7 @@
 
   .scheduled-prompts-next {
     align-items: flex-start;
-    text-align: left;
+    text-align: start;
   }
 }
 

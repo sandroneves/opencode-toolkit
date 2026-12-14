@@ -1,7 +1,7 @@
 import type { PromptDraft } from "./types"
 
 const VARIABLE_PATTERN = /\\?\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g
-const MAX_USE_HISTORY = 20
+export const MAX_USE_HISTORY = 20
 type NormalizedPromptDraft = Omit<PromptDraft, "tags"> & { tags: string[] }
 
 function invalidDraft(): TypeError {
@@ -93,7 +93,7 @@ function parseInlineTags(value: string): string[] {
   return elements.map(parseYamlString)
 }
 
-function isCanonicalTimestamp(value: string): boolean {
+export function isCanonicalTimestamp(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false
   const timestamp = Date.parse(value)
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value

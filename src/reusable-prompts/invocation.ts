@@ -1,6 +1,7 @@
 export interface PromptRouteVisit {
   readonly key: string
   readonly visit: object
+  readonly tab?: string
 }
 
 export interface PromptDraftComposer {
@@ -9,15 +10,7 @@ export interface PromptDraftComposer {
   focus(): void
 }
 
-export interface PromptOrigin {
-  readonly key: string
-  readonly visit: object
-}
-
-export interface PromptRouteMonitor {
-  settleInitial(current: PromptRouteVisit | null | undefined): void
-  routeChanged(current: PromptRouteVisit | null | undefined): void
-}
+export type PromptOrigin = PromptRouteVisit
 
 export function promptOriginMatches(
   origin: PromptOrigin | undefined,
@@ -30,24 +23,20 @@ export function createPromptRouteMonitor(
   origin: PromptOrigin,
   onRouteChange: () => void,
   dismiss: () => void,
-): PromptRouteMonitor {
-  let phase: "initial" | "watching" | "cancelled" = "initial"
-  const cancel = () => {
-    if (phase === "cancelled") return
-    phase = "cancelled"
-    onRouteChange()
-    dismiss()
-  }
-
+) {
+  let cancelled = false
   return {
-    settleInitial(current) {
-      if (phase !== "initial") return
-      if (promptOriginMatches(origin, current)) phase = "watching"
-      else cancel()
-    },
-    routeChanged(current) {
-      if (phase !== "watching" || promptOriginMatches(origin, current)) return
-      cancel()
+    routeChanged(current: PromptRouteVisit | null | undefined, activeTab?: string) {
+      if (cancelled) return
+      // A missing mounted screen is not proof of navigation. A different
+      // mounted visit or a known active tab change is.
+      const leftOrigin = current
+        ? !promptOriginMatches(origin, current)
+        : Boolean(origin.tab && activeTab && origin.tab !== activeTab)
+      if (!leftOrigin) return
+      cancelled = true
+      onRouteChange()
+      dismiss()
     },
   }
 }
@@ -66,7 +55,7 @@ export function capturePromptOrigin(
   session: PromptRouteVisit | null | undefined,
 ): PromptOrigin | undefined {
   if (!session) return undefined
-  return { key: session.key, visit: session.visit }
+  return { key: session.key, visit: session.visit, tab: session.tab }
 }
 
 export function insertPromptAtOrigin(
@@ -78,6 +67,11 @@ export function insertPromptAtOrigin(
   if (!promptOriginMatches(origin, current) || !composer || !composer.quotable()) return false
 
   composer.insert(text)
-  composer.focus()
+  try {
+    composer.focus()
+  } catch {
+    // The insert already succeeded. A lost focus target must not make it
+    // look like a failed insertion or encourage a duplicate retry.
+  }
   return true
 }

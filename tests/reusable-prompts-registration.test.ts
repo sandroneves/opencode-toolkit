@@ -46,9 +46,7 @@ describe("reusable prompt GUI registration", () => {
     )
 
     expect(openPicker).toContain("hideHeader")
-    expect(picker).toMatch(
-      /<Show when=\{!props\.hideHeader\}>[\s\S]*?<header class="reusable-prompt-picker-header">[\s\S]*?<\/Show>/,
-    )
+    expect(picker).not.toMatch(/<header|<h[12][^>]*>\{props\.t\("reusable\.picker\.title"/)
     expect(picker).toContain(
       'aria-label={props.hideHeader ? undefined : props.t("reusable.picker.title")}',
     )
@@ -80,9 +78,8 @@ describe("reusable prompt GUI registration", () => {
     const invocation = source("../src/reusable-prompts/invocation.ts")
 
     expect(invocationUi).toContain("watchPromptRoute(")
-    expect(invocationUi).toContain("requestAnimationFrame(")
-    expect(invocationUi).toContain("monitor.settleInitial(currentSession())")
-    expect(invocationUi).toContain("monitor.routeChanged(current)")
+    expect(invocationUi).not.toContain("requestAnimationFrame(")
+    expect(invocationUi).toContain("monitor.routeChanged(currentSession(), activeTab())")
     expect(invocation).toContain("promptOriginMatches(origin, current)")
     expect(invocationUi).toContain("props.dialog.close()")
     expect(invocationUi).toContain("missingPromptVariables(variables, currentValues)")
@@ -128,6 +125,17 @@ describe("reusable prompt GUI registration", () => {
     expect(picker).toContain('locale={ctx.locale.locale()}')
     expect(picker).toContain("confirm={(message) => ctx.dialogs.confirm")
     expect(picker).toContain("ctx.dialogs.confirm({")
+  })
+
+  it("uses one validated library boundary and one use flow for Settings and the side panel", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
+    expect(registration).toContain("createPromptLibraryApi(ctx.main(ReusablePrompts)")
+    expect(registration).toContain("render: () => manager()")
+    expect(registration).toContain("{manager(true)}")
+    expect(registration).toContain("onUse={(prompt) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)}")
+    expect(registration).toContain("canUse={() => canUse(capturePromptOrigin(ctx.sessions.current()))}")
+    expect(registration).toContain(".then(changes.recordChanged, notifyHistoryFailure)")
+    expect(registration).toContain("if (insertAndRecordUse(origin, prompt, text)) dialog.close()")
   })
 
   it("registers the per-user file store only in the GUI main entry", () => {

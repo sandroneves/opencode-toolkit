@@ -44,7 +44,8 @@ const canonicalReusablePromptKeys = [
   "toast.noSession", "toast.navigationChanged", "toast.unavailable", "toast.useHistoryFailed",
   "panel.title", "panel.description", "panel.create", "panel.empty", "panel.loading",
   "panel.failure", "panel.retry", "panel.search", "panel.tagFilter", "panel.allTags",
-  "panel.noMatches", "panel.count", "panel.use", "panel.edit", "panel.delete", "panel.issues",
+  "panel.noMatches", "panel.count", "panel.countOne", "panel.filteredCount", "panel.use", "panel.useUnavailable", "panel.edit", "panel.delete", "panel.issues",
+  "card.actions", "card.showPrompt", "card.hidePrompt",
   "form.new", "form.edit", "form.title", "form.tags", "form.tagHint", "form.body",
   "form.variables", "form.saving", "form.save", "form.cancel", "error.saveFailed",
   "error.deleteFailed", "error.loadFailed", "error.invalidFile", "error.unreadableFile", "error.unsafeFile",
@@ -55,6 +56,9 @@ const canonicalReusablePromptKeys = [
 ] as const
 const reusablePromptPlaceholders: Partial<Record<typeof canonicalReusablePromptKeys[number], readonly string[]>> = {
   "panel.count": ["count"],
+  "panel.countOne": ["count"],
+  "panel.filteredCount": ["count"],
+  "card.actions": ["title"],
   "confirm.delete": ["title"],
   "picker.useHistory": ["count"],
 }
@@ -209,5 +213,14 @@ describe("translate", () => {
     expect(translate("pt-BR", "reusable.picker.notUsedYet")).toBe("Ainda não usado")
     expect(translate("en", "reusable.toast.useHistoryFailed")).toMatch(/use could not be recorded/i)
     expect(translate("pt-BR", "reusable.toast.useHistoryFailed")).toMatch(/não foi possível registrar o uso/i)
+  })
+
+  it("distinguishes the library total from the filtered count, including a single prompt", () => {
+    expect(translateText("pt-BR", "reusable.panel.countOne", { count: 1 })).toBe("1 prompt salvo")
+    expect(translateText("pt-BR", "reusable.panel.count", { count: 3 })).toBe("3 prompts salvos")
+    expect(translateText("pt-BR", "reusable.panel.filteredCount", { count: 0 })).toBe("0 nos resultados")
+    expect(translate("pt-BR", "reusable.card.showPrompt")).toBe("Exibir prompt")
+    expect(translate("pt-BR", "reusable.card.hidePrompt")).toBe("Ocultar prompt")
+    expect(translate("pt-BR", "reusable.panel.useUnavailable")).toMatch(/conversa/i)
   })
 })

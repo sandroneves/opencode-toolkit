@@ -15,6 +15,7 @@ import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
 import type { AnalyticsRange, AnalyticsStats } from "./provider-usage/analytics"
 import { findResetEvents, parseResetSnapshot, resetLabel, resetSnapshot, type ResetSnapshot } from "./provider-usage/reset-events"
 import quotaCss from "./provider-usage/ui/dashboard.css?inline"
+import promptSurfacesCss from "./ui/prompt-surfaces.css?inline"
 import chatgptIcon from "./provider-usage/chatgpt.svg?raw"
 import quotaIcon from "./provider-usage/quota.svg?raw"
 import { scheduledPromptsMain } from "./scheduled-prompts/main"
@@ -470,8 +471,10 @@ function BottomQuotaStrip(props: { accounts: () => ProviderUsageAccount[]; local
   )
 }
 
-const scheduledPromptsGuiSetup: Setup<GuiContext> = (ctx) =>
-  registerScheduledPromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))
+const scheduledPromptsGuiSetup: Setup<GuiContext> = (ctx) => {
+  ctx.add(Style, promptSurfacesCss)
+  return registerScheduledPromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))
+}
 
 const reusablePromptsGuiSetup: Setup<GuiContext> = (ctx) =>
   registerReusablePromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))

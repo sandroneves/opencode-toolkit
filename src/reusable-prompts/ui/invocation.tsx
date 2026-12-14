@@ -1,37 +1,33 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId } from "solid-js"
 import type { JSX } from "solid-js"
 import type { DialogHandle, MountedSession } from "@opencode/plugin/gui"
-import type { ReusablePromptsApi } from "../contract"
 import { promptVariables, renderPrompt } from "../core"
 import { createPromptRouteMonitor, missingPromptVariables } from "../invocation"
 import type { PromptOrigin } from "../invocation"
-import type { PromptDraft, PromptRecord } from "../types"
-import { filterPrompts, listPromptTags } from "./filter"
-import { PromptEditor } from "./manager"
-import type { PromptEditorProps, ReusablePromptsManagerProps } from "./manager"
+import type { PromptRecord } from "../types"
+import { createReusablePromptLibrary, promptIssueKey } from "./library"
+import type { PromptLibraryApi, PromptManagerTranslator, ReusablePromptChanges } from "./library"
+import { ReusablePromptEditor } from "./manager"
+import type { ReusablePromptsManagerProps } from "./manager"
+import { ReusablePromptCard } from "./prompt-card"
 
-export type PromptInvocationTranslator = (
-  key: string,
-  variables?: Record<string, string | number>,
-) => string
-
-export function promptExcerpt(body: string): string {
-  const text = body.replace(/\s+/g, " ").trim()
-  const characters = Array.from(text)
-  return characters.length > 160 ? `${characters.slice(0, 159).join("").trimEnd()}…` : text
-}
+export type PromptInvocationTranslator = PromptManagerTranslator
+export { promptExcerpt } from "./prompt-card"
 
 export interface PromptPickerProps {
-  ui: Pick<ReusablePromptsManagerProps["ui"], "Button" | "TextInput" | "Select"> & {
+  ui: ReusablePromptsManagerProps["ui"] & {
     Icon(props: { name: "magnifying-glass" }): JSX.Element
   }
-  api: ReusablePromptsApi
+  api: PromptLibraryApi
+  changes?: ReusablePromptChanges
   origin: PromptOrigin
   locale: string
   currentSession: () => MountedSession | undefined
+  activeTab: () => string | undefined
   t: PromptInvocationTranslator
   confirm: NonNullable<ReusablePromptsManagerProps["confirm"]>
   onSelect: (prompt: PromptRecord) => void
+  canUse?: () => boolean
   onRouteChange: () => void
   dismiss?: () => void
   hideHeader?: boolean
@@ -40,278 +36,108 @@ export interface PromptPickerProps {
 function watchPromptRoute(
   origin: PromptOrigin,
   currentSession: () => MountedSession | undefined,
+  activeTab: () => string | undefined,
   onRouteChange: () => void,
   dismiss: () => void,
 ): void {
   const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
-  let initialCheckScheduled = false
-  let disposed = false
-  onCleanup(() => { disposed = true })
-
   createEffect(() => {
-    const current = currentSession()
-    if (!initialCheckScheduled) {
-      initialCheckScheduled = true
-      requestAnimationFrame(() => {
-        if (!disposed) monitor.settleInitial(currentSession())
-      })
-      return
-    }
-    monitor.routeChanged(current)
+    monitor.routeChanged(currentSession(), activeTab())
   })
 }
 
-function usePromptPickerData(props: PromptPickerProps) {
-  const [prompts, setPrompts] = createSignal<PromptRecord[]>([])
-  const [loading, setLoading] = createSignal(true)
-  const [failed, setFailed] = createSignal(false)
-  const [query, setQuery] = createSignal("")
-  const [activeTag, setActiveTag] = createSignal("")
-  const [requestID, setRequestID] = createSignal(0)
-
-  const filteredPrompts = createMemo(() => filterPrompts(prompts(), query(), activeTag()))
-  const tags = createMemo(() => listPromptTags(prompts()))
-
-  const load = async () => {
-    const request = requestID() + 1
-    setRequestID(request)
-    setLoading(true)
-    setFailed(false)
-    try {
-      const snapshot = await props.api.list()
-      if (request === requestID()) setPrompts(snapshot.prompts)
-    } catch {
-      if (request === requestID()) setFailed(true)
-    } finally {
-      if (request === requestID()) setLoading(false)
-    }
+export function PromptPicker(props: PromptPickerProps) {
+  const library = createReusablePromptLibrary(props)
+  const tags = () => {
+    const selected = library.activeTag()
+    const tags = library.tags()
+    return selected && !tags.includes(selected) ? ["", ...tags, selected] : ["", ...tags]
   }
-
   watchPromptRoute(
     props.origin,
     props.currentSession,
+    props.activeTab,
     props.onRouteChange,
     () => props.dismiss?.(),
   )
-
-  void load()
-
-  return {
-    prompts,
-    setPrompts,
-    loading,
-    failed,
-    query,
-    setQuery,
-    activeTag,
-    setActiveTag,
-    filteredPrompts,
-    tags,
-    load,
-  }
-}
-
-export function PromptPicker(props: PromptPickerProps) {
-  const {
-    prompts,
-    setPrompts,
-    loading,
-    failed,
-    query,
-    setQuery,
-    activeTag,
-    setActiveTag,
-    filteredPrompts,
-    tags,
-    load,
-  } = usePromptPickerData(props)
-  const [editingPrompt, setEditingPrompt] = createSignal<PromptRecord>()
-  const [saving, setSaving] = createSignal(false)
-  const [editorError, setEditorError] = createSignal("")
-  const [actionError, setActionError] = createSignal("")
-  const [deletingID, setDeletingID] = createSignal("")
-
-  const saveEdit: PromptEditorProps["onSave"] = async (draft: PromptDraft) => {
-    const prompt = editingPrompt()
-    if (!prompt || saving()) return
-
-    setSaving(true)
-    setEditorError("")
-    try {
-      const saved = await props.api.update({ id: prompt.id, revision: prompt.revision, draft })
-      setPrompts((current) => [...current.filter((item) => item.id !== saved.id), saved])
-      setEditingPrompt(undefined)
-    } catch {
-      setEditorError(props.t("reusable.error.saveFailed"))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const requestDelete = async (prompt: PromptRecord) => {
-    if (deletingID()) return
-    setActionError("")
-    setDeletingID(prompt.id)
-    try {
-      if (!await props.confirm(props.t("reusable.confirm.delete", { title: prompt.title }))) return
-      await props.api.delete({ id: prompt.id, revision: prompt.revision })
-      setPrompts((current) => current.filter((item) => item.id !== prompt.id))
-    } catch {
-      setActionError(props.t("reusable.error.deleteFailed"))
-    } finally {
-      setDeletingID("")
-    }
-  }
-
-  const formatUseTime = (timestamp: string) => new Intl.DateTimeFormat(props.locale || undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(timestamp))
 
   return (
     <section
       class="reusable-prompt-picker"
       aria-label={props.hideHeader ? undefined : props.t("reusable.picker.title")}
+      aria-busy={library.loading() || library.saving() || Boolean(library.deletingID())}
     >
-      <Show when={!props.hideHeader}>
-        <header class="reusable-prompt-picker-header">
-          <h2>{props.t("reusable.picker.title")}</h2>
-          <p>{props.t("reusable.picker.description")}</p>
-        </header>
-      </Show>
-
-      <div class="reusable-prompt-picker-search" data-component="search-list">
-        <div data-slot="search-list-search">
-          <label data-component="text-input-v2" data-appearance="large" data-leading-icon="">
-            <span data-slot="text-input-v2-leading-icon" aria-hidden="true">
-              <props.ui.Icon name="magnifying-glass" />
-            </span>
-            <input
-              data-slot="text-input-v2-input"
-              type="search"
-              autofocus
-              aria-label={props.t("reusable.picker.search")}
-              placeholder={props.t("reusable.picker.search")}
-              value={query()}
-              onInput={(event) => setQuery(event.currentTarget.value)}
-            />
-          </label>
-        </div>
+      <div class="reusable-prompt-picker-search">
+        <span class="reusable-prompt-picker-search-icon" aria-hidden="true">
+          <props.ui.Icon name="magnifying-glass" />
+        </span>
+        <input
+          type="search"
+          autofocus
+          aria-label={props.t("reusable.picker.search")}
+          placeholder={props.t("reusable.picker.search")}
+          value={library.query()}
+          disabled={Boolean(library.editor())}
+          onInput={(event) => library.setQuery(event.currentTarget.value)}
+        />
       </div>
 
-      <Show when={actionError()}>
-        <div class="reusable-prompt-picker-error" role="alert">{actionError()}</div>
+      <Show when={library.actionError()}>
+        <div class="reusable-prompts-error" role="alert">
+          <p>{library.actionError()}</p>
+          <props.ui.Button disabled={library.loading()} onClick={() => void library.refresh()}>
+            {props.t("reusable.panel.retry")}
+          </props.ui.Button>
+        </div>
       </Show>
-      <Show when={!editingPrompt()}>
-        <Show when={tags().length > 0}>
+      <ReusablePromptEditor ui={props.ui} library={library} t={props.t} />
+      <div class="reusable-prompt-picker-results" hidden={Boolean(library.editor())}>
+        <Show when={tags().length > 1}>
           <div class="reusable-prompt-picker-filters" role="group" aria-label={props.t("reusable.picker.tagFilter")}>
-            <For each={["", ...tags()]}>
+            <For each={tags()}>
               {(tag) => (
-                <button type="button" aria-pressed={activeTag() === tag} onClick={() => setActiveTag(tag)}>
+                <button type="button" aria-pressed={library.activeTag() === tag} onClick={() => library.setActiveTag(tag)}>
                   {tag || props.t("reusable.picker.allTags")}
                 </button>
               )}
             </For>
           </div>
         </Show>
-
-        <Show when={loading()}>
-          <p class="reusable-prompt-picker-status" role="status">{props.t("reusable.panel.loading")}</p>
+        <Show when={library.loading()}>
+          <p class="reusable-prompts-status" role="status">{props.t("reusable.panel.loading")}</p>
         </Show>
-        <Show when={failed()}>
-          <div class="reusable-prompt-picker-error" role="alert">
+        <Show when={library.loadFailed()}>
+          <div class="reusable-prompts-error" role="alert">
             <p>{props.t("reusable.picker.loadFailed")}</p>
-            <props.ui.Button onClick={() => void load()}>{props.t("reusable.panel.retry")}</props.ui.Button>
+            <props.ui.Button disabled={library.loading()} onClick={() => void library.refresh()}>
+              {props.t("reusable.panel.retry")}
+            </props.ui.Button>
           </div>
         </Show>
-        <Show when={!loading() && !failed() && prompts().length === 0}>
-          <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.empty")}</p>
+        <Show when={library.snapshot.issues.length > 0}>
+          <section class="reusable-prompts-issues" role="status">
+            <h2>{props.t("reusable.panel.issues")}</h2>
+            <ul>
+              <For each={library.snapshot.issues}>{(issue) => (
+                <li><span>{props.t(promptIssueKey(issue.code))}</span> <code>{issue.id}.md</code></li>
+              )}</For>
+            </ul>
+          </section>
         </Show>
-        <Show when={!loading() && !failed() && prompts().length > 0 && filteredPrompts().length === 0}>
-          <p class="reusable-prompt-picker-status" role="note">{props.t("reusable.picker.noMatches")}</p>
+        <Show when={library.loaded() && !library.loading() && !library.loadFailed() && library.filteredPrompts().length === 0}>
+          <p class="reusable-prompts-status" role="note">
+            {props.t(library.snapshot.prompts.length ? "reusable.picker.noMatches" : "reusable.picker.empty")}
+          </p>
         </Show>
-        <ol class="reusable-prompt-picker-list" aria-busy={loading()}>
-          <For each={filteredPrompts()}>
-            {(prompt) => (
-              <li>
-                <article class="reusable-prompt-picker-option" aria-busy={deletingID() === prompt.id}>
-                  <span class="reusable-prompt-picker-option-title">{prompt.title}</span>
-                  <Show when={prompt.tags.length > 0}>
-                    <span class="reusable-prompt-picker-option-tags">
-                      <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
-                    </span>
-                  </Show>
-                  <p class="reusable-prompt-picker-option-excerpt">{promptExcerpt(prompt.body)}</p>
-                  <details class="reusable-prompt-picker-prompt">
-                    <summary>{props.t("reusable.picker.showFullPrompt")}</summary>
-                    <pre>{prompt.body}</pre>
-                  </details>
-                  <div class="reusable-prompt-picker-actions">
-                    <props.ui.Button
-                      variant="contrast"
-                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
-                      onClick={() => props.onSelect(prompt)}
-                    >
-                      {props.t("reusable.panel.use")}
-                    </props.ui.Button>
-                    <props.ui.Button
-                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
-                      onClick={() => {
-                        setEditorError("")
-                        setEditingPrompt(prompt)
-                      }}
-                    >
-                      {props.t("reusable.panel.edit")}
-                    </props.ui.Button>
-                    <props.ui.Button
-                      variant="danger"
-                      busy={deletingID() === prompt.id}
-                      disabled={loading() || failed() || Boolean(deletingID()) || saving()}
-                      onClick={() => void requestDelete(prompt)}
-                    >
-                      {props.t("reusable.panel.delete")}
-                    </props.ui.Button>
-                  </div>
-                  <Show when={prompt.useHistory.length > 0}>
-                    <details class="reusable-prompt-picker-history">
-                      <summary>{props.t("reusable.picker.useHistory", { count: prompt.useHistory.length })}</summary>
-                      <ol>
-                        <For each={[...prompt.useHistory].reverse()}>
-                          {(timestamp) => (
-                            <li><time datetime={timestamp}>{formatUseTime(timestamp)}</time></li>
-                          )}
-                        </For>
-                      </ol>
-                    </details>
-                  </Show>
-                  <Show when={prompt.useHistory.length === 0}>
-                    <p class="reusable-prompt-picker-history-empty">{props.t("reusable.picker.notUsedYet")}</p>
-                  </Show>
-                </article>
-              </li>
-            )}
-          </For>
+        <ol class="reusable-prompts-list">
+          <For each={library.filteredPrompts()}>{(prompt) => (
+            <li>
+              <ReusablePromptCard prompt={prompt} ui={props.ui} t={props.t} locale={props.locale}
+                library={library} onUse={props.onSelect} canUse={props.canUse} />
+            </li>
+          )}</For>
         </ol>
-      </Show>
-      <Show when={editingPrompt()} keyed>
-        {(prompt) => (
-          <PromptEditor
-            prompt={prompt}
-            ui={props.ui}
-            saving={saving()}
-            reloading={loading()}
-            error={editorError()}
-            t={props.t}
-            onReload={() => void load()}
-            onCancel={() => {
-              if (saving()) return
-              setEditingPrompt(undefined)
-              setEditorError("")
-            }}
-            onSave={saveEdit}
-          />
-        )}
-      </Show>
+      </div>
     </section>
   )
 }
@@ -330,24 +156,29 @@ export interface PromptVariableFormProps {
   prompt: PromptRecord
   origin: PromptOrigin
   currentSession: () => MountedSession | undefined
+  activeTab: () => string | undefined
   t: PromptInvocationTranslator
   onRouteChange: () => void
   onInsert: (text: string) => void
+  canUse?: () => boolean
 }
 
 export function PromptVariableForm(props: PromptVariableFormProps) {
   const variables = promptVariables(props.prompt.body)
   const [values, setValues] = createSignal<Record<string, string>>({})
   const [invalid, setInvalid] = createSignal(false)
+  const reasonID = createUniqueId()
+  const unavailable = () => props.canUse?.() === false
   const missingVariables = createMemo(() => missingPromptVariables(variables, values()))
   const fieldID = (index: number) => `reusable-prompt-variable-${index}`
   const errorID = (index: number) => `${fieldID(index)}-error`
   const isMissing = (name: string) => invalid() && missingVariables().includes(name)
   let summaryRef: HTMLDivElement | undefined
-  watchPromptRoute(props.origin, props.currentSession, props.onRouteChange, () => props.dialog.close())
+  watchPromptRoute(props.origin, props.currentSession, props.activeTab, props.onRouteChange, () => props.dialog.close())
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
+    if (unavailable()) return
     const currentValues = values()
     if (missingPromptVariables(variables, currentValues).length > 0) {
       setInvalid(true)
@@ -419,12 +250,15 @@ export function PromptVariableForm(props: PromptVariableFormProps) {
               </div>
             )}
           </For>
-          <div class="reusable-prompt-variable-actions">
-            <props.ui.Button type="submit" variant="contrast">{props.t("reusable.variables.insert")}</props.ui.Button>
+          <div class="reusable-prompt-variable-actions" role="group" aria-describedby={unavailable() ? reasonID : undefined}>
+            <props.ui.Button type="submit" variant="contrast" disabled={unavailable()}>{props.t("reusable.variables.insert")}</props.ui.Button>
             <props.ui.Button onClick={() => props.dialog.close()}>
               {props.t("reusable.variables.cancel")}
             </props.ui.Button>
           </div>
+          <Show when={unavailable()}>
+            <p class="reusable-prompts-status" id={reasonID} role="status">{props.t("reusable.panel.useUnavailable")}</p>
+          </Show>
         </form>
       </section>
     </props.ui.Dialog>

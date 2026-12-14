@@ -125,6 +125,25 @@ For non-trivial work:
   required fields, and links; they do not prove that a policy was followed or
   content is substantively current.
 
+## Interface and Design System governance
+
+- Read [DESIGN.md](DESIGN.md) before changing UI, layout, styling, controls,
+  dialogs, panels, or visual behavior. Conformance is an implementation requirement.
+- Search for a host control or canonical Toolkit composition before creating
+  one. Reuse suitable implementations; consolidate recurring patterns instead
+  of duplicating feature styles or presentation rules.
+- Do not invent local variants, tokens, breakpoint scales, colors or control
+  overrides when a supported pattern exists. Scope custom styles to Toolkit
+  elements and document justified exceptions in `DESIGN.md`.
+- For supplied visual references, record the target surface, required patterns,
+  preserved behavior, legitimate differences, canonical components and
+  observable comparison criteria. Do not substitute a generic visual direction.
+- Verify rendered changes with proportional evidence when available. Record
+  Desktop limitations and distinguish simulated, user-reported and observed
+  results. Passing source tests alone does not establish layout or runtime fit.
+- Update obsolete assertions when approved visual requirements change. Preserve
+  coverage for unchanged behavior and add a regression for the corrected path.
+
 ## Verification and evidence
 
 - Derive verification from acceptance criteria. Do not defer all tests until

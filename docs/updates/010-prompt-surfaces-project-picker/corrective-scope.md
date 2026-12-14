@@ -1,0 +1,64 @@
+# Update 010 — Corrective Scope and Shared Design System
+
+Annex to the canonical [plan](plan.md), [execution checklist](execution.md), and [history](history.md).
+
+## 1. Request, proposal, and scope
+
+Desktop contradicts the previous local handoff: both Actions and `/prompt` still open a picker that immediately closes. A renderer exception mentions `get when` and an undefined `.length`; the two symptoms may share a cause, but that is unproven. At the owner's direction this corrective scope continues update 010 and supersedes the previous completion claim for the reported Desktop behavior.
+
+- Establish the cause of each symptom using the affected build and a failing regression case. Recover from invalid library data without treating it as valid; maintain compatibility with genuinely legacy records.
+- Keep host Settings chrome. Share the scheduled-prompt count/create composition (same button style); show the library total with localized singular/plural and distinguish filtered results. Put title search and an independent exact tag selector on a separate responsive row (~70/30 at adequate width, stacked when narrow).
+- Share one reusable card across Settings, side panel and picker, and share its visual primitives with scheduled cards. Order: title and wrapping tags, plain-text excerpt (~160 characters), localized Show/Hide disclosure with original body, Use/Edit/Delete, divider, and expandable usage history even at zero. Keep all Scheduled domain-specific metadata, actions and execution history.
+- Use one search-first dialog from both entry points: full-width magnifier/search, wrapping single-select tag chips, then vertically stacked full-width cards. No visible title/description/close X; retain accessible name, initial focus, ordinary dismissal and one main scroll surface. Compare to move-project selector without forcing card controls into selectable rows.
+- Share library mutations, editor, confirmation and error handling. Prevent duplicate operations and retain filter, expansion, scroll and focus where appropriate. Show Use even without an eligible Settings composer, disabled with a localized accessible reason. On eligible use, preserve draft content, validate variables and exact route visit, insert without sending, restore focus appropriately, and add one timestamp only after success. Preserve the latest 20 uses, newest-first display with active locale, existing Markdown, identifiers and revision semantics; never add chat IDs, body or variable values to usage metadata.
+- Update `AGENTS.md` with mandatory host-first reuse, documented exceptions, binding references and rendered evidence. Update `DESIGN.md` with canonical paths/variants, scoped confirmed tokens, states, responsiveness, localization, accessibility, and clear implemented/proposed/debt/unverified distinctions.
+- Preserve unrelated surfaces, scheduler contracts and project movement. No install, host reconfiguration, real-data migration, publication, deploy, commit, push or unnecessary dependency changes.
+
+### Binding sources
+
+| Capture | Verify against it | Preserve / legitimate difference |
+|---|---|---|
+| 1 — Scheduled Settings | Count/create row, button, card hierarchy, actions, divider/history | Scheduled metadata, scheduling actions and execution history stay domain-specific. |
+| 2 — Reusable Settings | Correct current layout and inconsistent controls | Keep native page title and description without duplicating them. |
+| 3 — Tag control | Separate, sized, readable filter with visible selection | Settings uses a selector; picker uses wrapping pressed chips. |
+| 4 — Move-project selector | Search-first dialog shell, full-width search row and icon alignment | Reusable cards retain nested actions/disclosures instead of acting as options. |
+| 5 — Renderer error | Exact stack and failing bundle identity | Redact paths and user data as needed without removing line/column or version information. |
+
+Captures 1–5 were provided and reviewed. In capture 1, count and solid create button flank the same row; dividers precede execution history. Captures 2–3 show the four-column collision, clipped tag trigger, incorrect singular and missing card sections. In capture 4, the full-width inset search starts with a magnifier and has no extra card-like frame; the list starts directly below the boundary. Capture 5 shows the renderer exception in plugin diagnostics. Do not copy or commit the original captures because they include session/project details. The written specification remains binding; there are no approved visual departures.
+
+## 2. Procedure, conditions, and authorization
+
+The owner approved the plan direction and explicitly authorized local implementation under 010 once the preliminary checks are reconciled. The owner separately authorized isolated synthetic reproduction and targeted read-only inspection of Desktop version, origin, revision and bundle metadata. No install, reload, reconfiguration or user prompt access is authorized. Do not seek generic implementation authorization again.
+
+## 3. Analysis and decisions
+
+- Local source baseline: clean worktree at `4a2d4d2` before planning edits. The manifest exports `dist/gui-experimental.cjs`; local SHA-256 `9FF2083A1847235D8CBDE15A1923514B4F1818445FEA9994C413ADAF51C01631`. Local SDK/client are `2.5.1`, Solid `1.9.20`; these are not evidence of the Desktop versions. Vite uses the host GUI plugin for the bundle and not for Vitest.
+- 010 implemented a picker excerpt, explicit actions and timestamp storage. Its local suite and artifact checks did not reproduce Desktop behavior. Do not treat the one-frame wait or bundle string checks as proof.
+- Static candidate: the current bundle has `get when` expressions that read history length (line 13, columns 27697 and 28128); manager and picker have other array-length expressions. The current parser defaults legacy Markdown history and the pinned IPC contract requires the array. A mixed-version rejection, an incomplete value reaching the renderer, and a separate lifecycle dismissal need to be distinguished; never infer the failing field from the error text alone. The version-matched host wraps the dialog renderer in an error boundary that closes on render failure, so a single exception could account for both symptoms. The move flow uses `ctx.dialogs.select` after fetching choices; it lacks both the picker’s route watcher and card rendering.
+- Tagged v2.5.1 references: [dialog render boundary and native selector](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/app/src/runtime/plugin/host.tsx#L416-L473), [main IPC encoding](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/desktop/src/main/plugin/host.ts#L1030-L1057), [renderer IPC decoding](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/app/src/runtime/plugin/ipc.ts#L148-L158), and [session attachment read](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/app/src/runtime/plugin/host-apis.tsx#L637-L648). Required output omitted on that codec path should reach the load-error/Retry state, not a valid card. The picker already opens under a setup-created Solid owner; the working move selector alone does not prove an ownership defect. The host's composite loaded revision is not the raw bundle SHA-256.
+- Static UI gaps: `manager.tsx` has a mixed toolbar and title/tag/action-only rows; `register.tsx` supplies no Settings Use handler; the picker’s zero-history text is not expandable. Both Settings surfaces already use native `SettingsLayout`. Preserve that boundary. The flat native project selector cannot compose nested card actions; evaluate a scoped search composition inside the native dialog rather than forcing parity through internal selectors.
+- Candidate reuse boundary: extract the count/create row from `src/scheduled-prompts/ui/panel.tsx:228–246`; share card surface, action layout and disclosure primitives, not domain state. Reusable cards receive records and callbacks, not routing or IPC. Keep scheduled fixed prompt disclosure, no excerpt and conditional run history. Verify that a successful in-place use refreshes visible history without a reopen. Settings composer eligibility and focus behavior need Desktop evidence.
+- Captures, transcribed exception and historical installation metadata received. Subtracting the two `new Function` prologue lines from the `<anonymous>:15:27801` and `:15:27746` frames matches the `q.useHistory.length===0` getter and its containing `Show` creation exactly in the `5cdb4d9` artifact. The same positions in `4a2d4d2` do not match that pair. `5cdb4d9` has no `settleInitial`; `4a2d4d2` does. This is evidence identifying the failing expression and strongly attributing the stack to pre-010-08 code (or identical relevant generated code), not proof of precisely which installed bundle was active, why `useHistory` was missing, or which version ran during every dismissal report. The renderer asset name does not establish Toolkit identity.
+
+## 4. Phases and acceptance criteria
+
+| Phase | Checklist | Dependency |
+|---|---|---|
+| Establish renderer and dialog failure causes | `010-09`, `010-10` | Identify affected Desktop build and match reproductions; coordinate if one failure causes the other. |
+| Correct data and lifecycle, consolidate reusable surfaces | `010-09`–`010-12` | Preserve the IPC and insertion invariants; settle host-control fit before replacing presentation. |
+| Document governance and verify artifact/rendered behavior | `010-13`, `010-14` | Review all consumers, preserve scheduled/project behavior; final checks use settled source and the matching bundle. |
+
+## 5. Technical plan
+
+| Task | Implementation seam and verification |
+|---|---|
+| `010-09` | Keep Markdown and main store unchanged where compatible. Normalize legitimate missing history once at the reusable renderer API boundary, before reactive assignment, for list/create/update/recordUse. Preserve strict required record/snapshot fields; reject malformed arrays, dates and records into the appropriate existing recovery state. Verify codec and adapter paths independently using fixtures, including payloads missing history that arrive from a legacy caller or bypass the host decoder. Do not loosen unrelated schemas. |
+| `010-10` | Retain plugin-owned dialog lifetime and shared command. Replace the one-frame heuristic with reactive observation: absence alone is inconclusive, a positively different mounted key or visit cancels, and insertion still requires the exact captured visit plus quotable current composer. On unavailable origin, prevent use without treating the gap as proven navigation; distinguish confirmed shell-tab departure if the host supplies direct evidence. Keep host Escape/outside behavior, verify explicit form handoff and cleanup; no sleeps or arbitrary frame retries. |
+| `010-11` | Put toolbar, card surface/action row, native disclosure and divided history compositions in one dedicated shared prompt UI module and register its scoped stylesheet once. Keep scheduled list/domain logic and fixed body-label behavior. One reusable card renders count-zero disclosure, tags, excerpt, prompt and actions across all three surfaces. Prefer stock controls for Settings; keep a scoped search row using the host magnifier where the flat native selector/field cannot satisfy the picker shell. Do not copy undocumented search slots; isolate and document any unavoidable dialog-header hook against pinned host source. |
+| `010-12` | Keep `PromptEditor`; move reusable collection and mutation coordination to one controller shared by picker/manager, with per-surface filters, identified records and guards for pending confirmation/mutations. Publish successful edits/deletes/uses to mounted consumers without resetting per-surface state. Bind Settings/side-panel Use to the same origin-aware invocation, checking eligibility both when rendering and when acting. Keep revision and history independent, never send. |
+| `010-13` | Update durable governance in `AGENTS.md`; update `DESIGN.md` against actual shared paths/variants, proven host tokens, retained exceptions and unverified Desktop behavior. |
+| `010-14` | Add behavioral regression and rendered testing wherever the available runtime permits. Compare captures without importing their data, run final manifest checks and verify reproducible artifact output and provenance; record Desktop cases that cannot be verified on the current installed build without cutover. |
+
+## 6. Completion boundary
+
+Use `execution.md` for CT-01–CT-36, command evidence, visual comparisons and Desktop status. No claim that either Desktop defect is resolved without appropriate evidence. Where Desktop access is unavailable, record the pending cases, who can run them and the build needed. Do not close criteria that lack evidence. Rebuild and verify only the repository artifact; installation/cutover needs separate authorization.

@@ -71,39 +71,56 @@ describe("scheduled prompt session picker and settings layout", () => {
   })
 
   it("does not create a second nested scroll area for expanded prompt text", () => {
-    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
-    const prompt = styles.match(/\.scheduled-prompts-prompt pre \{([^}]+)\}/)?.[1] ?? ""
-    expect(prompt).not.toMatch(/overflow\s*:\s*auto/)
-    expect(prompt).not.toMatch(/max-height/)
+    const styles = source("../src/ui/prompt-surfaces.css")
+    const prompt = styles.match(/\.toolkit-prompt-body\s*\{([^}]+)\}/)?.[1] ?? ""
+    expect(prompt).toMatch(/white-space:\s*pre-wrap/)
+    expect(prompt).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(prompt).not.toMatch(/(?:overflow(?:-[xy])?\s*:\s*(?:auto|scroll|hidden)|max-(?:height|block-size))/)
   })
 
   it("keeps the scheduled prompt body behind a fixed localized disclosure label", () => {
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
-    const disclosure = panel.match(/<details class="scheduled-prompts-prompt">([\s\S]*?)<\/details>/)?.[1] ?? ""
-    const summary = disclosure.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ""
-    expect(summary).toBe('{props.t("message.label")}')
-    expect(disclosure).toContain("<pre>{task.prompt}</pre>")
+    const shared = source("../src/ui/prompt-surfaces.tsx")
+
+    expect(panel).toMatch(/<PromptDisclosure showLabel=\{props\.t\("message\.label"\)\}>\s*\{task\.prompt\}\s*<\/PromptDisclosure>/)
+    expect(panel.match(/task\.prompt\b/g)).toHaveLength(1)
+    expect(shared).toMatch(/<details class="toolkit-prompt-disclosure" onToggle=\{\(event\) => setIsOpen\(event\.currentTarget\.open\)\}>\s*<summary>\{isOpen\(\) \? props\.hideLabel \?\? props\.showLabel : props\.showLabel\}<\/summary>\s*<pre[^>]*>\{props\.children\}<\/pre>/)
   })
 
-  it("matches saved prompt cards' base surface and action spacing", () => {
-    const reusableStyles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+  it("uses the canonical toolbar, card surface and action group with a host contrast create action", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const shared = source("../src/ui/prompt-surfaces.tsx")
+    const styles = source("../src/ui/prompt-surfaces.css")
     const scheduledStyles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
-    const reusableCard = reusableStyles.match(/\.reusable-prompts-card,\s*\.reusable-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
-    const scheduledCard = scheduledStyles.match(/\.scheduled-prompts-card,\s*\.scheduled-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
-    const reusableActions = reusableStyles.match(/\.reusable-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
-    const scheduledActions = scheduledStyles.match(/\.scheduled-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
+    const card = styles.match(/\.toolkit-prompt-card\s*\{([^}]+)\}/)?.[1] ?? ""
+    const actions = styles.match(/\.toolkit-prompt-actions\s*\{([^}]+)\}/)?.[1] ?? ""
 
-    expect(reusableStyles).toMatch(/\.reusable-prompts-list\s*\{[^}]*gap:\s*12px/)
+    expect(panel).toMatch(/<PromptToolbar count=\{props\.t\("panel\.count", \{ count: tasks\(\)\.length \}\)\}>[\s\S]*?<PromptCreateButton ui=\{UI\}[^>]*>/)
+    expect(shared).toMatch(/<props\.ui\.Button[^>]*variant="contrast"[^>]*size="normal"/)
+    expect(panel).toMatch(/<li>\s*<PromptCard class=\{`scheduled-prompts-\$\{task\.status\}`\}>/)
+    expect(panel).toMatch(/<PromptActions label=\{props\.t\("task\.actions"/)
+    expect(shared).toMatch(/class="toolkit-prompt-actions" role="group" aria-label=\{props\.label\}/)
     expect(scheduledStyles).toMatch(/\.scheduled-prompts-list\s*\{[^}]*gap:\s*12px/)
-    for (const card of [reusableCard, scheduledCard]) {
-      expect(card).toMatch(/gap:\s*12px/)
-      expect(card).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
-      expect(card).toMatch(/border-radius:\s*8px/)
-      expect(card).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
-    }
-    expect(reusableActions).toMatch(/gap:\s*8px/)
-    expect(scheduledActions).toMatch(/gap:\s*8px/)
-    expect(reusableStyles).not.toMatch(/\.reusable-prompts-card\s*\{[^}]*box-shadow/i)
+    expect(scheduledStyles).not.toMatch(/\.scheduled-prompts-(?:toolbar|count|card|actions)\s*[,{]/)
+    expect(card).toMatch(/gap:\s*12px/)
+    expect(card).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(card).toMatch(/border-radius:\s*8px/)
+    expect(card).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
+    expect(card).not.toMatch(/box-shadow|overflow:\s*(?:hidden|clip)/)
+    expect(actions).toMatch(/flex-wrap:\s*wrap/)
+    expect(actions).toMatch(/gap:\s*8px/)
+    expect(styles).toMatch(/\.toolkit-prompt-toolbar\s*\{[^}]*flex-wrap:\s*wrap/)
+    expect(styles).toMatch(/\.toolkit-prompt-count\s*\{[^}]*margin-inline-end:\s*auto/)
+    expect(styles).toMatch(/\.toolkit-prompt-disclosure > summary:focus-visible,\s*\.toolkit-prompt-history > summary:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--v2-text-text-accent\)/)
+  })
+
+  it("shows divided run history only for scheduled tasks with recorded runs, newest first", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const styles = source("../src/ui/prompt-surfaces.css")
+
+    expect(panel).toMatch(/<Show when=\{task\.history\?\.length\}>\s*<PromptHistory label=\{props\.t\("history\.title", \{ count: task\.history\.length \}\)\}>/)
+    expect(panel).toMatch(/<ol[^>]*>\s*<For each=\{\[\.\.\.task\.history\]\.reverse\(\)\}>/)
+    expect(styles).toMatch(/\.toolkit-prompt-history\s*\{[^}]*border-block-start:\s*1px solid var\(--v2-border-border-muted\)/)
   })
 
   it("uses the asynchronous host confirmation service for deletions", () => {

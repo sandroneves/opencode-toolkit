@@ -1,0 +1,75 @@
+.toolkit-prompt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.toolkit-prompt-count {
+  min-inline-size: 0;
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+  color: var(--v2-text-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolkit-prompt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-02);
+}
+
+.toolkit-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.toolkit-prompt-disclosure,
+.toolkit-prompt-history {
+  min-inline-size: 0;
+  color: var(--v2-text-text-muted);
+}
+
+.toolkit-prompt-disclosure > summary,
+.toolkit-prompt-history > summary {
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.toolkit-prompt-disclosure > summary:focus-visible,
+.toolkit-prompt-history > summary:focus-visible {
+  outline: 2px solid var(--v2-text-text-accent);
+  outline-offset: 2px;
+}
+
+.toolkit-prompt-body {
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.toolkit-prompt-history {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--v2-border-border-muted);
+}
+
+.toolkit-prompt-history-content {
+  margin-block-start: 8px;
+}

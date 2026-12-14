@@ -1,5 +1,6 @@
 import { Ipc } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
+import { isCanonicalTimestamp } from "./core"
 import type { PromptDraft, PromptLibrarySnapshot, PromptRecord } from "./types"
 
 const PromptDraftSchema = Schema.Struct({
@@ -8,16 +9,19 @@ const PromptDraftSchema = Schema.Struct({
   body: Schema.String,
 })
 
-const PromptRecordSchema = Schema.Struct({
+const PromptUseTimestampSchema = Schema.String.check(Schema.makeFilter(isCanonicalTimestamp))
+
+export const PromptRecordSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   tags: Schema.Array(Schema.String),
   body: Schema.String,
-  useHistory: Schema.Array(Schema.String),
+  // Older providers omitted the key. Explicit malformed values still fail the codec.
+  useHistory: Schema.optionalKey(Schema.Array(PromptUseTimestampSchema)),
   revision: Schema.String,
 })
 
-const PromptLibrarySnapshotSchema = Schema.Struct({
+export const PromptLibrarySnapshotSchema = Schema.Struct({
   prompts: Schema.Array(PromptRecordSchema),
   issues: Schema.Array(Schema.Struct({
     id: Schema.String,

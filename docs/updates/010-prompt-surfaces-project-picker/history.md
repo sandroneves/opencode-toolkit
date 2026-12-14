@@ -196,3 +196,32 @@ collapsed. Implementation and final verification remain in progress.
   symptom is resolved. No plugin install, host operation, or commit was made.
 - **Next action:** User updates/reloads the plugin and retries both Actions and
   `/prompt`; report whether the modal remains open.
+
+## 2026-12-14 — Corrective scope resumed in 010
+
+- **Status:** `completed` → `pending`.
+- **User evidence:** Immediate dismissal persists through Actions and `/prompt`; Desktop reports `Cannot read properties of undefined (reading 'length')` and `get when`. The earlier automated pass is not Desktop confirmation.
+- **Decision and authorization:** Owner approved the plan direction, directed all corrective work to stay under 010, and authorized implementation after consolidation and the repository gate. The separate planning draft and its registry entry were deleted at the owner's request.
+- **Read-only evidence:** Baseline was clean at `4a2d4d2`; local bundle matches HEAD blob `8bf5ba5074278cde467cf65dc97f8e5bbd3259cb`. Tagged host source confirms render-exception dismissal separately from the existing route guard. The parser and codec make legacy Markdown alone insufficient to explain an undefined history array. Neither cause is confirmed in the user's Desktop.
+- **Next action:** Obtain captures and sanitized stack/build evidence, then finish the technical plan and checklist. No corrective code, build, installation or user-data operation was performed.
+
+## 2026-12-14 — Captures received and stack mapped to the prior artifact
+
+- **Status:** `pending` while preliminary checks are reconciled.
+- **Evidence:** Read all five captures and the transcribed stack. Using the `new Function` two-line offset, `:15:27746` and `:15:27801` align with the zero-history `Show` call and `q.useHistory.length===0` in `git show 5cdb4d9:dist/gui-experimental.cjs`, not the same coordinates in HEAD `4a2d4d2`. The older candidate lacks 010-08's route monitor. This is not proof of the exact loaded hash or the route behavior after installing 010-08.
+- **Authorization:** Owner authorized isolated reproduction with synthetic data and targeted read-only installation/runtime provenance checks; implementation remains authorized after the gate. No permission for updates to the installed plugin, global configuration, real prompts, publication, commit or push.
+- **Next action:** Reconcile read-only provenance and synthetic reproduction, then proceed through the technical plan and checklist without requesting generic approval again.
+
+## 2026-12-14 — Gate satisfied; authorized execution started
+
+- **Status:** `pending` → `in_progress`.
+- **Preliminary results:** Read-only inspection reports Desktop 2.5.1; configured GitHub main, public main and latest local package cache resolve the expected origin and `4a2d4d2` bundle. Live metadata endpoints denied unauthenticated access; cached bytes do not establish what the renderer loaded. Synthetic compiled render reproduced the history getter error when a missing field bypassed the codec; running the same record through the current decoder showed Retry instead. The reported stack matches the historical pre-010-08 positions, not the current reproduction coordinates.
+- **Gate:** References and conceptual scope complete; technical work and verification mapped in the corrective annex and execution checklist; user authorized implementation on consolidation and explicitly reconfirmed after preliminary checks. Residual artifact-at-time-of-error and runtime trace uncertainty is recorded as a verification limitation, not an assumption or permission to operate the live host.
+- **Next action:** Execute bounded code and test changes, reconcile writers, rebuild locally, and check the final artifact and rendered behavior without installation.
+
+## 2026-12-14 — Local implementation and rendered mock verification
+
+- **Status:** `in_progress`; installed Desktop confirmation not performed.
+- **Delivered locally:** Validated renderer data boundary, reactive route cancellation without timing assumptions, canonical shared scheduled/reusable prompt styles, one reusable card/editor/controller across surfaces, revised project governance and refreshed artifact.
+- **Evidence:** 267 tests passed, 1 skipped; typecheck passed; two identical GUI builds; seven compiled synthetic scenarios passed. Chromium mock screenshots and interactions checked the wide/narrow prompt layout, action order, localized disclosure, combined filtering and empty history. See the execution record for exact evidence and limits.
+- **Next action:** Validate the identified artifact in Desktop when the owner separately authorizes rollout or updates locally. Keep the update open until host-dependent cases are accounted for.

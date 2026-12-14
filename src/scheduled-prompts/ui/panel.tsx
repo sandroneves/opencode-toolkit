@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
+import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptToolbar } from "../../ui/prompt-surfaces"
 import type { ScheduledTask } from "../types"
 import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
 
@@ -236,14 +237,13 @@ export function ScheduledPromptsPanel(props: {
       </header>
       </Show>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
-      <div class="scheduled-prompts-toolbar">
-        <span class="scheduled-prompts-count">{props.t("panel.count", { count: tasks().length })}</span>
+      <PromptToolbar count={props.t("panel.count", { count: tasks().length })}>
         <Show when={!editorOpen()}>
-          <UI.Button variant="contrast" onClick={() => void openCreate()}>
+          <PromptCreateButton ui={UI} onClick={() => void openCreate()}>
             {props.t("panel.create")}
-          </UI.Button>
+          </PromptCreateButton>
         </Show>
-      </div>
+      </PromptToolbar>
       <Show when={editorOpen() && (editing() ?? "new")} keyed>
         {(task) => (
           <TaskEditor
@@ -270,56 +270,54 @@ export function ScheduledPromptsPanel(props: {
       </Show>
       <ol class="scheduled-prompts-list">
         <For each={orderedTasks()}>{(task) => (
-          <li class={`scheduled-prompts-card scheduled-prompts-${task.status}`}>
-            <div class="scheduled-prompts-card-head">
-              <div class="scheduled-prompts-card-title">
-                <span class={`scheduled-prompts-status-dot scheduled-prompts-dot-${task.status}`} aria-hidden="true" />
-                <div>
-                  <h2>{task.title}</h2>
-                  <span class="scheduled-prompts-status">{props.t(`task.${task.status}`)}</span>
+          <li>
+            <PromptCard class={`scheduled-prompts-${task.status}`}>
+              <div class="scheduled-prompts-card-head">
+                <div class="scheduled-prompts-card-title">
+                  <span class={`scheduled-prompts-status-dot scheduled-prompts-dot-${task.status}`} aria-hidden="true" />
+                  <div>
+                    <h2>{task.title}</h2>
+                    <span class="scheduled-prompts-status">{props.t(`task.${task.status}`)}</span>
+                  </div>
+                </div>
+                <div class="scheduled-prompts-next">
+                  <span>{props.t("task.next")}</span>
+                  <strong>{task.status === "done" ? "—" : formatTime(task.nextDueAt, props.locale)}</strong>
                 </div>
               </div>
-              <div class="scheduled-prompts-next">
-                <span>{props.t("task.next")}</span>
-                <strong>{task.status === "done" ? "—" : formatTime(task.nextDueAt, props.locale)}</strong>
+              <div class="scheduled-prompts-pills">
+                <span>{scheduleDescription(task)}</span>
+                <span>{props.t(`form.destination${task.destination === "target" ? "Target" : task.destination === "task" ? "Task" : "New"}`)}</span>
+                <span>{task.busyPolicy === "queue" ? props.t("busy.queue") : props.t("busy.skip")}</span>
               </div>
-            </div>
-            <div class="scheduled-prompts-pills">
-              <span>{scheduleDescription(task)}</span>
-              <span>{props.t(`form.destination${task.destination === "target" ? "Target" : task.destination === "task" ? "Task" : "New"}`)}</span>
-              <span>{task.busyPolicy === "queue" ? props.t("busy.queue") : props.t("busy.skip")}</span>
-            </div>
-            <p class="scheduled-prompts-destination">
-              <strong>{props.t("form.chat")}:</strong> {destinationDescription(task)}
-              <span class="scheduled-prompts-server">{task.serverID}</span>
-            </p>
-            <details class="scheduled-prompts-prompt">
-              <summary>{props.t("message.label")}</summary>
-              <pre>{task.prompt}</pre>
-            </details>
-            <div class="scheduled-prompts-actions" aria-label={props.t("task.actions", { title: task.title })}>
-              <UI.Button variant="neutral" size="small" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
-                {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
-              </UI.Button>
-              <UI.Button variant="neutral" size="small" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
-              <UI.Button variant="neutral" size="small" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
-              <UI.Button variant="danger" size="small" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
-            </div>
-            <Show when={task.history?.length}>
-              <details class="scheduled-prompts-history">
-                <summary>{props.t("history.title", { count: task.history.length })}</summary>
-                <ol>
-                  <For each={[...task.history].reverse()}>{(run) => (
-                    <li>
-                      <time datetime={new Date(run.at).toISOString()}>{formatTime(run.at, props.locale)}</time>
-                      <span class="scheduled-prompts-run-status">{run.status === "queued" ? props.t("history.queued") : run.status === "completed" ? props.t("history.completed") : run.status}</span>
-                      <span>{reasonKeys[run.reason] ? props.t(reasonKeys[run.reason]) : run.reason || props.t("reason.unknown")}</span>
-                      <Show when={run.sessionID}><span>{props.t("history.destination")}<code>{run.sessionID}</code></span></Show>
-                    </li>
-                  )}</For>
-                </ol>
-              </details>
-            </Show>
+              <p class="scheduled-prompts-destination">
+                <strong>{props.t("form.chat")}:</strong> <span>{destinationDescription(task)}</span>
+                <span class="scheduled-prompts-server">{task.serverID}</span>
+              </p>
+              <PromptDisclosure showLabel={props.t("message.label")}>{task.prompt}</PromptDisclosure>
+              <PromptActions label={props.t("task.actions", { title: task.title })}>
+                <UI.Button variant="neutral" size="small" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
+                  {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
+                </UI.Button>
+                <UI.Button variant="neutral" size="small" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
+                <UI.Button variant="neutral" size="small" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
+                <UI.Button variant="danger" size="small" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
+              </PromptActions>
+              <Show when={task.history?.length}>
+                <PromptHistory label={props.t("history.title", { count: task.history.length })}>
+                  <ol class="scheduled-prompts-history-runs">
+                    <For each={[...task.history].reverse()}>{(run) => (
+                      <li>
+                        <time datetime={new Date(run.at).toISOString()}>{formatTime(run.at, props.locale)}</time>
+                        <span class="scheduled-prompts-run-status">{run.status === "queued" ? props.t("history.queued") : run.status === "completed" ? props.t("history.completed") : run.status}</span>
+                        <span>{reasonKeys[run.reason] ? props.t(reasonKeys[run.reason]) : run.reason || props.t("reason.unknown")}</span>
+                        <Show when={run.sessionID}><span>{props.t("history.destination")}<code>{run.sessionID}</code></span></Show>
+                      </li>
+                    )}</For>
+                  </ol>
+                </PromptHistory>
+              </Show>
+            </PromptCard>
           </li>
         )}</For>
       </ol>

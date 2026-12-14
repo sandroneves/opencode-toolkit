@@ -3,14 +3,15 @@
 ## Update status
 
 - **ID:** `010`
-- **Status:** `completed`
+- **Status:** `in_progress`
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-14`
-- **Situation:** Task `010-08` defers the first route check until the dialog's initial render settles, preserving cancellation for later route changes. All local checks passed; Desktop retry remains for the user.
-- **Next action:** Rebuild/reload the plugin through the user's normal Desktop workflow and verify the picker stays open from both Actions and `/prompt`; no installation or host operation was performed here.
-- **Dedicated session title:** `Atualização 010 - Corrigir fechamento do seletor - Concluída`
+- **Situation:** Corrective implementation, final local bundle checks and rendered mock comparisons are recorded. The exact artifact loaded at failure and installed Desktop validation remain open.
+- **Next action:** Verify the rebuilt bundle in Desktop through a separately authorized rollout or user-managed update; run the remaining host cases in `execution.md` without claiming them from local evidence.
+- **Dedicated session title:** `Atualização 010 - Prompts e Design System - Em andamento`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
+- **Corrective scope:** [corrective-scope.md](corrective-scope.md) · Tasks `010-09`–`010-14` extend this plan and its completion criteria. Previous local checks do not confirm the Desktop fix.
 - **Related specs or updates:** [Update 009 — Complete Toolkit Design System Adoption](../009-toolkit-design-system-adoption/plan.md) · [DESIGN.md](../../../DESIGN.md)
 
 **Follow-up:** Match the project dialog's full-width search row and scheduled

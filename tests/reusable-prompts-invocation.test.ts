@@ -29,6 +29,15 @@ describe("reusable prompt invocation routing", () => {
     expect(currentComposer.insert).not.toHaveBeenCalled()
   })
 
+  it("counts an inserted draft even when the focus handoff fails", () => {
+    const current = session("session-a", {})
+    const currentComposer = composer()
+    currentComposer.focus.mockImplementation(() => { throw new Error("Focus unavailable") })
+    expect(insertPromptAtOrigin(capturePromptOrigin(current), current, currentComposer, "Draft")).toBe(true)
+    expect(currentComposer.insert).toHaveBeenCalledExactlyOnceWith("Draft")
+    expect(currentComposer.send).not.toHaveBeenCalled()
+  })
+
   it("cancels A-to-B-to-A when the return is a new visit", () => {
     const origin = capturePromptOrigin(session("session-a", {}))
     const currentComposer = composer()
@@ -55,7 +64,8 @@ describe("reusable prompt invocation routing", () => {
     const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
 
     monitor.routeChanged(undefined)
-    monitor.settleInitial(session("session-a", visit))
+    monitor.routeChanged(undefined)
+    monitor.routeChanged(session("session-a", visit))
     expect(onRouteChange).not.toHaveBeenCalled()
     expect(dismiss).not.toHaveBeenCalled()
 
@@ -67,7 +77,7 @@ describe("reusable prompt invocation routing", () => {
     expect(dismiss).toHaveBeenCalledOnce()
   })
 
-  it("dismisses when the current session becomes unavailable after initialization", () => {
+  it("does not treat an unavailable mounted screen as positive evidence of navigation", () => {
     const visit = {}
     const onRouteChange = vi.fn()
     const dismiss = vi.fn()
@@ -77,10 +87,11 @@ describe("reusable prompt invocation routing", () => {
       dismiss,
     )
 
-    monitor.settleInitial(session("session-a", visit))
+    monitor.routeChanged(session("session-a", visit))
     monitor.routeChanged(undefined)
-    expect(onRouteChange).toHaveBeenCalledOnce()
-    expect(dismiss).toHaveBeenCalledOnce()
+    expect(onRouteChange).not.toHaveBeenCalled()
+    expect(dismiss).not.toHaveBeenCalled()
+    expect(insertPromptAtOrigin(session("session-a", visit), undefined, composer(), "draft")).toBe(false)
   })
 
   it("dismisses once when the settled initial route no longer matches the origin", () => {
@@ -89,9 +100,18 @@ describe("reusable prompt invocation routing", () => {
     const dismiss = vi.fn()
     const monitor = createPromptRouteMonitor(origin, onRouteChange, dismiss)
 
-    monitor.settleInitial(undefined)
     monitor.routeChanged(session("session-a", {}))
     expect(onRouteChange).toHaveBeenCalledOnce()
+    expect(dismiss).toHaveBeenCalledOnce()
+  })
+
+  it("dismisses on a different active shell tab even while no session is mounted", () => {
+    const origin = { ...session("session-a", {}), tab: "tab-a" }
+    const dismiss = vi.fn()
+    const monitor = createPromptRouteMonitor(origin, vi.fn(), dismiss)
+    monitor.routeChanged(undefined, "tab-a")
+    expect(dismiss).not.toHaveBeenCalled()
+    monitor.routeChanged(undefined, "tab-b")
     expect(dismiss).toHaveBeenCalledOnce()
   })
 
