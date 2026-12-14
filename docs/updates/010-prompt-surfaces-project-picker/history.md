@@ -99,3 +99,19 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Next action:** Commit `dist/gui-experimental.cjs` with the existing source
   commit or in a follow-up commit, update the installed plugin by the same
   installation method, then reload or restart OpenCode.
+
+## 2026-12-14 — Desktop picker correction
+
+`completed` → `in_progress`. Bundle commit `5db464a` exists. The user's two
+screenshots clarify the already authorized card and width work: the invocation
+picker, not just the manager, must match the scheduled cards and project search.
+Plan and checklist extended before edits. No install or host changes. Next:
+implement 010-05 and verify the picker and distribution.
+
+## 2026-12-14 — Picker correction verified locally
+
+`in_progress` → `completed`. Kept the large dialog and host scrolling.
+Changed the picker itself to inline search, tag buttons and flexible cards.
+Six isolated Chrome cases passed, 225 tests passed (1 skipped), typecheck
+and GUI build passed. Retained the tracked bundle. Next: user validation
+in Desktop after updating; no installation or commit performed.

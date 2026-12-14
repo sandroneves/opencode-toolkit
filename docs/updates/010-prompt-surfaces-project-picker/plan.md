@@ -6,17 +6,17 @@
 - **Status:** `completed`
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-14`
-- **Situation:** The source changes and tracked GUI bundle are synchronized in the working tree. Bundle inspection confirms the previously missing width, disclosure, and card styles are now present; tests, typecheck, build, and diff checks pass.
-- **Next action:** User must commit the prepared bundle, update the installed plugin using the matching installation method, and reload/restart OpenCode. No commit, install, or host operation was performed.
+- **Situation:** Picker correction and tracked GUI export verified locally, including isolated Chrome layout checks.
+- **Next action:** User can validate the corrected build in Desktop after updating.
 - **Dedicated session title:** `Atualização 010 - Polimento de Prompts e Projetos - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Update 009 — Complete Toolkit Design System Adoption](../009-toolkit-design-system-adoption/plan.md) · [DESIGN.md](../../../DESIGN.md)
 
-**Status rule:** Source implementation and the package GUI artifact now match
-in the working tree. The follow-up commit and installation/reload are user
-actions outside this session's authorization. Desktop visual/accessibility
-checks remain an external validation handoff and are not claimed as performed.
+**Follow-up:** Match the project dialog's full-width search row and scheduled
+card hierarchy in the actual invocation dialog. Replace the empty-looking tag
+trigger with a legible filter. Avoid fixed-height action controls for multiline
+options and nested scrolling. Keep selection, localization and variables intact.
 
 ## 1. Request, proposal, and scope
 
@@ -147,6 +147,7 @@ full path as both title and description.
 | 2. Project option labels | `010-02` | A readable project/folder name is shown at left, canonical path at right, and choosing an option still targets the canonical path in both move entry points. |
 | 3. Verification and handoff | `010-03` | Focused/full tests, typecheck, GUI build, source review, and whitespace check are recorded; Desktop validation remains clearly attributed/pending. |
 | 4. Distribution artifact | `010-04` | Tracked GUI bundle contains the current source behavior and is ready for a user-authorized follow-up commit. |
+| 5. Picker correction | `010-05` | Adapt `invocation.tsx`, `invocation.css` and dialog sizing in `register.tsx`; verify search, tag filtering, flexible card height and overflow in the picker, not the manager. |
 
 ## 5. Technical plan
 
@@ -162,7 +163,7 @@ full path as both title and description.
 ## 6. Completion boundary
 
 - **Required criteria:** All acceptance criteria in Tasks `010-01`, `010-02`,
-  and `010-04`.
+  `010-04` and `010-05`.
 - **Required verification:** Focused tests for changed modules, full test suite,
   typecheck, GUI build, source review, `git diff --check`, and a concrete
   Desktop validation handoff in `execution.md`. Executing the manual Desktop

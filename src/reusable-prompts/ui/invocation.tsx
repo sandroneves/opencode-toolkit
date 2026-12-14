@@ -14,7 +14,9 @@ export type PromptInvocationTranslator = (
 ) => string
 
 export interface PromptPickerProps {
-  ui: PromptVariableFormProps["ui"]
+  ui: Pick<PromptVariableFormProps["ui"], "Button"> & {
+    Icon(props: { name: "magnifying-glass" }): JSX.Element
+  }
   api: ReusablePromptsApi
   origin: PromptOrigin
   currentSession: () => MountedSession | undefined
@@ -104,22 +106,28 @@ export function PromptPicker(props: PromptPickerProps) {
         </header>
       </Show>
 
-      <div class="reusable-prompt-picker-filters">
-        <label>
-          <span>{props.t("reusable.picker.search")}</span>
-          <props.ui.TextInput
-            label={props.t("reusable.picker.search")}
-            type="search"
-            value={query()}
-            onInput={setQuery}
-          />
-        </label>
-        <label>
-          <span>{props.t("reusable.picker.tagFilter")}</span>
-          <props.ui.Select label={props.t("reusable.picker.tagFilter")} value={activeTag()} onChange={setActiveTag}
-            options={[{ value: "", label: props.t("reusable.picker.allTags") }, ...tags().map((tag) => ({ value: tag, label: tag }))]} />
-        </label>
-      </div>
+      <label class="reusable-prompt-picker-search">
+        <span aria-hidden="true"><props.ui.Icon name="magnifying-glass" /></span>
+        <input
+          type="search"
+          autofocus
+          aria-label={props.t("reusable.picker.search")}
+          placeholder={props.t("reusable.picker.search")}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
+        />
+      </label>
+      <Show when={tags().length > 0}>
+        <div class="reusable-prompt-picker-filters" role="group" aria-label={props.t("reusable.picker.tagFilter")}>
+          <For each={["", ...tags()]}>
+            {(tag) => (
+              <button type="button" aria-pressed={activeTag() === tag} onClick={() => setActiveTag(tag)}>
+                {tag || props.t("reusable.picker.allTags")}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
 
       <Show when={loading()}>
         <p class="reusable-prompt-picker-status" role="status">{props.t("reusable.panel.loading")}</p>
@@ -140,8 +148,8 @@ export function PromptPicker(props: PromptPickerProps) {
         <For each={filteredPrompts()}>
           {(prompt) => (
             <li>
-              <props.ui.Button
-                variant="neutral"
+              <button
+                type="button"
                 class="reusable-prompt-picker-option"
                 disabled={loading() || failed()}
                 onClick={() => props.onSelect(prompt)}
@@ -152,7 +160,7 @@ export function PromptPicker(props: PromptPickerProps) {
                     <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
                   </span>
                 </Show>
-              </props.ui.Button>
+              </button>
             </li>
           )}
         </For>
@@ -169,8 +177,6 @@ export interface PromptVariableFormProps {
       size?: "fit" | "normal" | "large" | "x-large"
       children?: JSX.Element
     }): JSX.Element
-    TextInput(props: { value: string; onInput(value: string): void; label: string; type?: "text" | "search"; disabled?: boolean; invalid?: boolean; class?: string }): JSX.Element
-    Select(props: { options: readonly { value: string; label: string }[]; value: string | undefined; onChange(value: string): void; label: string; class?: string }): JSX.Element
     Button(props: { children: JSX.Element; onClick?(event: MouseEvent): void; type?: "button" | "submit"; variant?: "neutral" | "contrast" | "danger" | "ghost" | "ghost-muted"; disabled?: boolean; busy?: boolean; class?: string }): JSX.Element
   }
   dialog: DialogHandle

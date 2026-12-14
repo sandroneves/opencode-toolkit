@@ -208,15 +208,43 @@ describe("reusable prompt manager component contract", () => {
     expect(reusableStyles).not.toMatch(/\.reusable-prompts-card\s*\{[^}]*box-shadow/i)
   })
 
-  it("lets the saved-prompt picker fill the host dialog without losing viewport safety", () => {
+  it("fills the large dialog and keeps search visible in the host's single scrollport", () => {
+    const registration = source("../src/reusable-prompts/ui/register.tsx")
     const styles = source("../src/reusable-prompts/ui/invocation.css")
     const picker = styles.match(/\.reusable-prompt-picker\s*\{([^}]+)\}/)?.[1] ?? ""
-
+    expect(registration).toMatch(/<ctx\.ui\.Dialog title=\{t\("picker.title"\)\}[^>]*size="large"/)
     expect(picker).toMatch(/width:\s*100%/)
     expect(picker).toMatch(/max-width:\s*100%/)
-    expect(picker).not.toMatch(/440px/)
-    expect(picker).toMatch(/max-height:\s*min\(560px,\s*68vh\)/)
-    expect(picker).toMatch(/overflow:\s*auto/)
+    expect(picker).not.toMatch(/max-height|overflow/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-search\s*\{[^}]*position:\s*sticky/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-search input\s*\{[^}]*width:\s*100%[^}]*border:\s*0/)
+  })
+
+  it("provides a localized inline search and a named, resettable exact tag group", () => {
+    const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
+    expect(invocation).toContain('<props.ui.Icon name="magnifying-glass"')
+    expect(invocation).toContain('aria-label={props.t("reusable.picker.search")}')
+    expect(invocation).toContain('placeholder={props.t("reusable.picker.search")}')
+    expect(invocation).toContain("setQuery(event.currentTarget.value)")
+    expect(invocation).toContain('aria-label={props.t("reusable.picker.tagFilter")}')
+    expect(invocation).toContain('props.t("reusable.picker.allTags")')
+    expect(invocation).toContain("aria-pressed={activeTag() === tag}")
+    expect(invocation).toContain("setActiveTag(tag)")
+    expect(invocation).toContain("filterPrompts(prompts(), query(), activeTag())")
+  })
+
+  it("renders each picker option as a wrapping, keyboard-operable scheduled-style card", () => {
+    const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
+    const styles = source("../src/reusable-prompts/ui/invocation.css")
+    const options = invocation.slice(invocation.indexOf("<ol"), invocation.indexOf("</ol>"))
+    expect(options).toMatch(/<button\s+type="button"[\s\S]*?props\.onSelect\(prompt\)[\s\S]*?prompt.title[\s\S]*?prompt.tags[\s\S]*?<\/button>/)
+    expect(options).not.toContain("prompt.body")
+    const card = styles.match(/\.reusable-prompt-picker-option\s*\{([^}]+)\}/)?.[1] ?? ""
+    for (const rule of ["height: auto", "white-space: normal", "text-align: left", "gap: 12px", "padding: 12px",
+      "border: 1px solid var(--v2-border-border-muted)", "border-radius: 8px", "background: var(--v2-background-bg-layer-02)"]) {
+      expect(card).toContain(rule)
+    }
+    expect(styles).toMatch(/\.reusable-prompt-picker-option-tags\s*\{[^}]*flex-wrap:\s*wrap/)
   })
 
   it("uses host controls for supported text, choice, and action controls", () => {
@@ -227,11 +255,11 @@ describe("reusable prompt manager component contract", () => {
     expect(manager).toContain("ui.Button")
     expect(manager).toContain('variant="danger"')
     expect(manager).toContain('variant="contrast"')
-    expect(invocation).toContain("ui.TextInput")
-    expect(invocation).toContain("ui.Select")
     expect(invocation).toContain("ui.Button")
     expect(manager).not.toMatch(/<button|<input|<select/)
-    expect(invocation).not.toMatch(/<input|<select/)
+    expect(invocation.match(/<input\b/g)).toHaveLength(1)
+    expect(invocation).toMatch(/<input\s+type="search"/)
+    expect(invocation).not.toMatch(/<select|ui\.Select|ui\.TextInput/)
     expect(invocation).toContain("<textarea")
   })
 

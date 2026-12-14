@@ -208,6 +208,30 @@ behavior that OpenCode loads.
 - The current GUI bundle is prepared in the working tree. A follow-up commit
   and plugin update/reload are still required; neither was performed here.
 
+## Task 010-05: Correct the invocation dialog
+
+Depends on 010-04. Verify the actual picker with focused UI regressions, a
+layout check where available, full tests, typecheck, GUI build and diff review.
+
+- [x] Full-width search with magnifier and localized placeholder; readable tag filter.
+- [x] Left-aligned scheduled-style cards with wrapping tags, no excerpt, native button semantics.
+- [x] One result fits without clipping; long lists scroll without hiding search.
+- [x] Rebuild and retain the exported GUI; distinguish isolated checks from Desktop.
+
+2026-12-14 evidence:
+
+- `npm test -- tests/reusable-prompts-ui.test.ts`: RED 4 failed (exit 1); GREEN 19 passed (exit 0).
+- `node check010.mjs` (temporary Vite/Chrome harness, removed after use): exit 0.
+  Actual Solid picker and CSS, simulated host controls and 400px-high scrolling
+  container. At 640/448/300px with one result, input widths were 608/416/268px,
+  no scroll; with 40 results, one scroll container and sticky search. All six
+  cases passed clipping, text/tag filtering, and click selection checks.
+- `npm test`: 225 passed, 1 skipped, exit 0. `npm run typecheck` and
+  `npm run build:gui`: exit 0 each. Export contains sticky search, magnifier,
+  pressed tag controls and flex cards. `git diff --check`: exit 0.
+- Desktop handoff: check one and many results, keyboard activation, wrapped tags
+  and sticky search with real host styling. No installation or Desktop test.
+
 ## Final checkpoint
 
 - [x] All implementation and automated acceptance criteria have evidence;
@@ -215,7 +239,7 @@ behavior that OpenCode loads.
 - [x] Registry, plan, execution, and history are synchronized.
 - [x] Remaining risks and the no-install/no-deploy boundary are documented.
 
-**Completion evidence:**
+**Initial completion evidence (superseded by 010-04 and 010-05 above):**
 
 - `npm test` — passed; 24 files, 223 passed, 1 skipped (224 total), exit 0.
 - `npm run typecheck` — passed (`tsc --noEmit`), exit 0.
