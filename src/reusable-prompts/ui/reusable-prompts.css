@@ -121,7 +121,7 @@
 
 .reusable-prompts-list {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -131,16 +131,12 @@
 .reusable-prompts-editor {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--v2-border-border-muted);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--v2-background-bg-layer-02);
-}
-
-.reusable-prompts-card {
-  box-shadow: inset 2px 0 0 var(--reusable-prompts-accent);
 }
 
 .reusable-prompts-card-head {
@@ -192,7 +188,7 @@
 .reusable-prompts-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .reusable-prompts-actions button {

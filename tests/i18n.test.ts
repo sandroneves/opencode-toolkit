@@ -31,7 +31,6 @@ const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromp
   "destination.new": ["chat"],
   "destination.last": ["chat"],
   "schedule.interval": ["minutes"],
-  "message.label": ["prompt"],
   "task.deleteConfirm": ["title"],
   "task.actions": ["title"],
   "history.title": ["count"],
@@ -165,6 +164,18 @@ describe("translate", () => {
     expect(translateText("en", "schedule.interval", { minutes: 15 })).toBe("Every 15 minutes")
     expect(translateText("pt-BR", "toast.completed", { title: "Review" })).toBe("Agendamento concluído: Review")
     expect(translateText("fr", "panel.count", { count: 2 })).toBe("2 tâches planifiées")
+  })
+
+  it("translates the fixed scheduled-prompt disclosure label in every supported locale", () => {
+    expect(translate("en", "message.label")).toBe("Show prompt")
+    expect(translate("pt-BR", "message.label")).toBe("Exibir prompt")
+    expect(translate("pt-PT", "message.label")).toBe("Mostrar prompt")
+    expect(translate("es", "message.label")).toBe("Mostrar prompt")
+    expect(translate("it", "message.label")).toBe("Mostra prompt")
+    expect(translate("fr", "message.label")).toBe("Afficher le prompt")
+    expect(translate("de", "message.label")).toBe("Prompt anzeigen")
+    expect(translate("zh-Hans", "message.label")).toBe("显示提示")
+    expect(translate("zh-Hant", "message.label")).toBe("顯示提示")
   })
 
   it("includes every reusable-prompt UI key in every distinct catalog", () => {

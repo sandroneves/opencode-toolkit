@@ -77,6 +77,35 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(prompt).not.toMatch(/max-height/)
   })
 
+  it("keeps the scheduled prompt body behind a fixed localized disclosure label", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const disclosure = panel.match(/<details class="scheduled-prompts-prompt">([\s\S]*?)<\/details>/)?.[1] ?? ""
+    const summary = disclosure.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ""
+    expect(summary).toBe('{props.t("message.label")}')
+    expect(disclosure).toContain("<pre>{task.prompt}</pre>")
+  })
+
+  it("matches saved prompt cards' base surface and action spacing", () => {
+    const reusableStyles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const scheduledStyles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const reusableCard = reusableStyles.match(/\.reusable-prompts-card,\s*\.reusable-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
+    const scheduledCard = scheduledStyles.match(/\.scheduled-prompts-card,\s*\.scheduled-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
+    const reusableActions = reusableStyles.match(/\.reusable-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
+    const scheduledActions = scheduledStyles.match(/\.scheduled-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(reusableStyles).toMatch(/\.reusable-prompts-list\s*\{[^}]*gap:\s*12px/)
+    expect(scheduledStyles).toMatch(/\.scheduled-prompts-list\s*\{[^}]*gap:\s*12px/)
+    for (const card of [reusableCard, scheduledCard]) {
+      expect(card).toMatch(/gap:\s*12px/)
+      expect(card).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
+      expect(card).toMatch(/border-radius:\s*8px/)
+      expect(card).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
+    }
+    expect(reusableActions).toMatch(/gap:\s*8px/)
+    expect(scheduledActions).toMatch(/gap:\s*8px/)
+    expect(reusableStyles).not.toMatch(/\.reusable-prompts-card\s*\{[^}]*box-shadow/i)
+  })
+
   it("uses the asynchronous host confirmation service for deletions", () => {
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
     const register = source("../src/scheduled-prompts/ui/register.tsx")

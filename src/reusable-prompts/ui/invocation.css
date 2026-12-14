@@ -10,7 +10,7 @@
 }
 
 .reusable-prompt-picker {
-  width: min(440px, calc(100vw - 32px));
+  width: 100%;
   max-width: 100%;
   max-height: min(560px, 68vh);
   overflow: auto;

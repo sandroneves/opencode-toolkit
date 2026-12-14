@@ -294,7 +294,7 @@ export function ScheduledPromptsPanel(props: {
               <span class="scheduled-prompts-server">{task.serverID}</span>
             </p>
             <details class="scheduled-prompts-prompt">
-              <summary>{props.t("message.label", { prompt: task.prompt.length > 160 ? `${task.prompt.slice(0, 160)}…` : task.prompt })}</summary>
+              <summary>{props.t("message.label")}</summary>
               <pre>{task.prompt}</pre>
             </details>
             <div class="scheduled-prompts-actions" aria-label={props.t("task.actions", { title: task.title })}>

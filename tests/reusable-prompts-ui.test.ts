@@ -183,6 +183,42 @@ describe("reusable prompt manager component contract", () => {
     expect(styles).not.toMatch(/\b(?:rgb|hsl)a?\s*\(/i)
   })
 
+  it("keeps saved prompt cards concise and aligned with scheduled prompt cards", () => {
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const reusableStyles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const scheduledStyles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const promptRow = manager.slice(manager.indexOf("function PromptRow"))
+    const reusableCard = reusableStyles.match(/\.reusable-prompts-card,\s*\.reusable-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
+    const scheduledCard = scheduledStyles.match(/\.scheduled-prompts-card,\s*\.scheduled-prompts-editor\s*\{([^}]+)\}/)?.[1] ?? ""
+    const reusableActions = reusableStyles.match(/\.reusable-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
+    const scheduledActions = scheduledStyles.match(/\.scheduled-prompts-actions\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(promptRow).not.toContain("prompt.body")
+    expect(reusableStyles).toMatch(/\.reusable-prompts-list\s*\{[^}]*gap:\s*12px/)
+    expect(reusableCard).toMatch(/gap:\s*12px/)
+    expect(reusableCard).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(reusableCard).toMatch(/border-radius:\s*8px/)
+    expect(reusableCard).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
+    expect(scheduledCard).toMatch(/gap:\s*12px/)
+    expect(scheduledCard).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(scheduledCard).toMatch(/border-radius:\s*8px/)
+    expect(scheduledCard).toMatch(/background:\s*var\(--v2-background-bg-layer-02\)/)
+    expect(reusableActions).toMatch(/gap:\s*8px/)
+    expect(scheduledActions).toMatch(/gap:\s*8px/)
+    expect(reusableStyles).not.toMatch(/\.reusable-prompts-card\s*\{[^}]*box-shadow/i)
+  })
+
+  it("lets the saved-prompt picker fill the host dialog without losing viewport safety", () => {
+    const styles = source("../src/reusable-prompts/ui/invocation.css")
+    const picker = styles.match(/\.reusable-prompt-picker\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(picker).toMatch(/width:\s*100%/)
+    expect(picker).toMatch(/max-width:\s*100%/)
+    expect(picker).not.toMatch(/440px/)
+    expect(picker).toMatch(/max-height:\s*min\(560px,\s*68vh\)/)
+    expect(picker).toMatch(/overflow:\s*auto/)
+  })
+
   it("uses host controls for supported text, choice, and action controls", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
     const invocation = source("../src/reusable-prompts/ui/invocation.tsx")

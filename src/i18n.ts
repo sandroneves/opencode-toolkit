@@ -377,7 +377,7 @@ const scheduledPromptTranslations = {
   "schedule.once": ["Once at the scheduled time", "Uma vez no horário agendado", "Uma vez à hora agendada", "Una vez a la hora programada", "Una volta all'orario previsto", "Une fois à l’heure prévue", "Einmal zum geplanten Zeitpunkt", "在计划时间运行一次", "在排定時間執行一次"],
   "busy.queue": ["Wait until the chat is idle", "Aguardar até a conversa ficar ociosa", "Aguardar até a conversa ficar inativa", "Esperar hasta que el chat esté inactivo", "Attendi finché la chat è inattiva", "Attendre que la conversation soit inactive", "Warten, bis der Chat inaktiv ist", "等待聊天空闲", "等待聊天閒置"],
   "busy.skip": ["Skip if the chat is busy", "Ignorar se a conversa estiver ocupada", "Ignorar se a conversa estiver ocupada", "Omitir si el chat está ocupado", "Salta se la chat è occupata", "Ignorer si la conversation est occupée", "Überspringen, wenn der Chat beschäftigt ist", "聊天忙碌时跳过", "聊天忙碌時略過"],
-  "message.label": ["Prompt: {prompt}", "Prompt: {prompt}", "Prompt: {prompt}", "Prompt: {prompt}", "Prompt: {prompt}", "Prompt : {prompt}", "Prompt: {prompt}", "提示：{prompt}", "提示：{prompt}"],
+  "message.label": ["Show prompt", "Exibir prompt", "Mostrar prompt", "Mostrar prompt", "Mostra prompt", "Afficher le prompt", "Prompt anzeigen", "显示提示", "顯示提示"],
   "task.active": ["Active", "Ativo", "Ativo", "Activo", "Attivo", "Actif", "Aktiv", "运行中", "執行中"],
   "task.paused": ["Paused", "Pausado", "Em pausa", "En pausa", "In pausa", "En pause", "Pausiert", "已暂停", "已暫停"],
   "task.done": ["Done", "Concluído", "Concluído", "Hecho", "Completato", "Terminé", "Erledigt", "已完成", "已完成"],
