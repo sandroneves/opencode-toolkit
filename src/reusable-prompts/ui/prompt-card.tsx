@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createUniqueId } from "solid-js"
-import { PromptActions, PromptCard, PromptDisclosure, PromptHistory } from "../../ui/prompt-surfaces"
+import { PromptActions, PromptCard, PromptDisclosure, PromptHistory, promptCardActionSize } from "../../ui/prompt-surfaces"
 import type { PromptRecord } from "../types"
 import type { createReusablePromptLibrary, PromptManagerTranslator } from "./library"
 import type { ReusablePromptsManagerProps } from "./manager"
@@ -49,32 +49,38 @@ export function ReusablePromptCard(props: {
       </PromptDisclosure>
       <div class="reusable-prompt-card-controls">
         <PromptActions label={props.t("reusable.card.actions", { title: props.prompt.title })}
-          describedBy={!canUse() ? reasonID : undefined}>
+          describedBy={props.onUse && !canUse() ? reasonID : undefined}>
+          <Show when={props.onUse}>
+            <props.ui.Button
+              variant="contrast"
+              size={promptCardActionSize}
+              disabled={!canUse() || props.library.actionBlocked()}
+              onClick={() => {
+                if (canUse() && !props.library.actionBlocked()) props.onUse?.(props.prompt)
+              }}
+            >
+              {props.t("reusable.panel.use")}
+            </props.ui.Button>
+          </Show>
           <props.ui.Button
-            variant="contrast"
-            disabled={!canUse() || props.library.actionBlocked()}
-            onClick={() => {
-              if (canUse() && !props.library.actionBlocked()) props.onUse?.(props.prompt)
-            }}
+            variant="neutral"
+            size={promptCardActionSize}
+            disabled={props.library.actionBlocked()}
+            onClick={(event) => props.library.openEdit(props.prompt, event.currentTarget as HTMLElement)}
           >
-            {props.t("reusable.panel.use")}
+            {props.t("reusable.panel.edit")}
           </props.ui.Button>
-        <props.ui.Button
-          disabled={props.library.actionBlocked()}
-          onClick={(event) => props.library.openEdit(props.prompt, event.currentTarget as HTMLElement)}
-        >
-          {props.t("reusable.panel.edit")}
-        </props.ui.Button>
-        <props.ui.Button
-          variant="danger"
-          busy={deleting()}
-          disabled={props.library.actionBlocked()}
-          onClick={() => props.library.requestDelete(props.prompt)}
-        >
-          {props.t("reusable.panel.delete")}
-        </props.ui.Button>
+          <props.ui.Button
+            variant="danger"
+            size={promptCardActionSize}
+            busy={deleting()}
+            disabled={props.library.actionBlocked()}
+            onClick={() => props.library.requestDelete(props.prompt)}
+          >
+            {props.t("reusable.panel.delete")}
+          </props.ui.Button>
         </PromptActions>
-        <Show when={!canUse()}>
+        <Show when={props.onUse && !canUse()}>
           <p class="reusable-prompt-use-unavailable" id={reasonID}>{props.t("reusable.panel.useUnavailable")}</p>
         </Show>
       </div>

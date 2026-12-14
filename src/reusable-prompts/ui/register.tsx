@@ -152,16 +152,17 @@ export function registerReusablePromptsUi(
     ))
   }
 
-  const manager = (hideHeader = false) => (
+  const useInCurrentChat = (prompt: PromptRecord) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)
+  const manager = (surface: "panel" | "settings") => (
     <ReusablePromptsManager
       ui={ctx.ui}
       api={api}
       changes={changes}
       t={t}
       locale={ctx.locale.locale()}
-      hideHeader={hideHeader}
+      hideHeader={surface === "settings"}
       canUse={() => canUse(capturePromptOrigin(ctx.sessions.current()))}
-      onUse={(prompt) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)}
+      onUse={surface === "panel" ? useInCurrentChat : undefined}
       confirm={(message) => ctx.dialogs.confirm({
         title: message,
         confirm: t("panel.delete"),
@@ -178,7 +179,7 @@ export function registerReusablePromptsUi(
     region: "side",
     wide: true,
     list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
-    render: () => manager(),
+    render: () => manager("panel"),
   })
 
   ctx.add(SettingsPage, {
@@ -195,7 +196,7 @@ export function registerReusablePromptsUi(
     },
     render: () => (
       <ctx.ui.SettingsLayout title={t("panel.title")} description={t("panel.description")}>
-        {manager(true)}
+        {manager("settings")}
       </ctx.ui.SettingsLayout>
     ),
   })

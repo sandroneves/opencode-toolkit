@@ -1,6 +1,8 @@
 import { createSignal, type JSX } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
 
+export const promptCardActionSize = "small"
+
 export function PromptToolbar(props: { count: JSX.Element; children?: JSX.Element }) {
   return (
     <div class="toolkit-prompt-toolbar">

@@ -127,13 +127,13 @@ describe("reusable prompt GUI registration", () => {
     expect(picker).toContain("ctx.dialogs.confirm({")
   })
 
-  it("uses one validated library boundary and one use flow for Settings and the side panel", () => {
+  it("shares the validated library but only offers Use in chat-facing surfaces", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
     expect(registration).toContain("createPromptLibraryApi(ctx.main(ReusablePrompts)")
-    expect(registration).toContain("render: () => manager()")
-    expect(registration).toContain("{manager(true)}")
-    expect(registration).toContain("onUse={(prompt) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)}")
-    expect(registration).toContain("canUse={() => canUse(capturePromptOrigin(ctx.sessions.current()))}")
+    expect(registration).toContain('render: () => manager("panel")')
+    expect(registration).toContain('{manager("settings")}')
+    expect(registration).toContain('onUse={surface === "panel" ? useInCurrentChat : undefined}')
+    expect(registration).toContain("const useInCurrentChat = (prompt: PromptRecord) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)")
     expect(registration).toContain(".then(changes.recordChanged, notifyHistoryFailure)")
     expect(registration).toContain("if (insertAndRecordUse(origin, prompt, text)) dialog.close()")
   })

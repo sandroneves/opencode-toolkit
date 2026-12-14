@@ -216,6 +216,8 @@ describe("reusable prompt manager component contract", () => {
       }
     }
     expect(reusable).toContain("promptExcerpt(props.prompt.body)")
+    expect(reusable).toContain("<Show when={props.onUse}>")
+    for (const surface of [reusable, scheduled]) expect(surface).toContain("size={promptCardActionSize}")
     expect(reusableStyles).not.toMatch(/\.reusable-prompts-primary|\.reusable-prompts (?:button|input|select)\b/)
   })
 

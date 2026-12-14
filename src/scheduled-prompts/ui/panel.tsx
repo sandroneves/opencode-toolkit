@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
-import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptToolbar } from "../../ui/prompt-surfaces"
+import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptToolbar, promptCardActionSize } from "../../ui/prompt-surfaces"
 import type { ScheduledTask } from "../types"
 import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
 
@@ -296,12 +296,12 @@ export function ScheduledPromptsPanel(props: {
               </p>
               <PromptDisclosure showLabel={props.t("message.label")}>{task.prompt}</PromptDisclosure>
               <PromptActions label={props.t("task.actions", { title: task.title })}>
-                <UI.Button variant="neutral" size="small" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
+                <UI.Button variant="neutral" size={promptCardActionSize} disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
                   {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
                 </UI.Button>
-                <UI.Button variant="neutral" size="small" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
-                <UI.Button variant="neutral" size="small" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
-                <UI.Button variant="danger" size="small" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
+                <UI.Button variant="neutral" size={promptCardActionSize} disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
+                <UI.Button variant="neutral" size={promptCardActionSize} disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
+                <UI.Button variant="danger" size={promptCardActionSize} disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
               </PromptActions>
               <Show when={task.history?.length}>
                 <PromptHistory label={props.t("history.title", { count: task.history.length })}>
