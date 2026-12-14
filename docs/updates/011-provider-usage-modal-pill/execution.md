@@ -2,7 +2,7 @@
 
 Plan: [plan.md](plan.md) · History: [history.md](history.md)
 
-Implementation is authorized. Complete each task with focused tests and evidence. The agent will not make provider requests or install/reload the Desktop plugin; the owner will perform manual Desktop validation after implementation.
+Implementation was authorized. Focused tests and evidence are recorded per task. The owner reports completing the manual Desktop validation; detailed case-by-case observations were not supplied. The agent did not make provider requests or install/reload the Desktop plugin.
 
 ## Phase 1: Provider usage status and modal
 
@@ -16,9 +16,9 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **Acceptance criteria:**
 
-- [x] On both `Cotas` and `Uso` tabs, the refresh control is the trailing control in the tab row (source/CSS structure verified; rendered Desktop placement remains for user validation).
-- [x] The refresh control is vertically centered against the tab row on both the ComposerPill popover and native side panel (CSS assertion verified; rendered Desktop alignment remains for owner validation).
-- [x] Activating refresh invokes the existing refresh callback and keeps the existing busy/disabled behavior (source assertions verified; Desktop interaction remains for user validation).
+- [x] On both `Cotas` and `Uso` tabs, the refresh control is the trailing control in the tab row (source/CSS structure verified; owner reports Desktop validation complete, without case-specific observations).
+- [x] The refresh control is vertically centered against the tab row on both the ComposerPill popover and native side panel (CSS assertion verified; owner reports Desktop validation complete, without case-specific observations).
+- [x] Activating refresh invokes the existing refresh callback and keeps the existing busy/disabled behavior (source assertions verified; owner reports Desktop validation complete, without case-specific observations).
 
 **Verification:**
 
@@ -26,13 +26,13 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin available in Desktop. Steps: open the usage modal and select each tab in both the ComposerPill and side panel. Expected: refresh remains at the far right and is vertically centered in the tab row.
-- [ ] Setup: updated plugin available in Desktop. Steps: activate refresh. Expected: refresh runs once and the existing busy state is visible until it finishes.
+- [x] User-reported complete: open the usage modal and select each tab in both the ComposerPill and side panel. Expected: refresh remains at the far right and is vertically centered in the tab row. Case-specific observations were not provided.
+- [x] User-reported complete: activate refresh. Expected: refresh runs once and the existing busy state is visible until it finishes. Case-specific observations were not provided.
 
 **Results / evidence:**
 
 - `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 2 files, 9 tests (focused specialist run).
-- The final combined focused suite also passes; rendered Desktop positioning and refresh interaction remain pending user validation.
+- The final combined focused suite also passes. The owner reports Desktop validation complete; rendered positioning and refresh interaction were not separately described.
 
 ### Task 011-02: Show aggregate partial status only in the footer
 
@@ -54,12 +54,12 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin with one successful provider and one failed provider query. Steps: open the quota modal. Expected: no aggregate `Parcial` in the header; footer shows the warning icon and `Consulta parcial` once; the failed account still has its own warning.
+- [x] User-reported complete: validate the quota modal's partial state with one successful provider and one failed provider query. Expected: no aggregate `Parcial` in the header; footer shows the warning icon and `Consulta parcial` once; the failed account still has its own warning. Case-specific observations were not provided.
 
 **Results / evidence:**
 
 - `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 2 files, 9 tests (focused specialist run).
-- The final combined focused suite also passes; host-rendered footer appearance remains pending user validation.
+- The final combined focused suite also passes. The owner reports Desktop validation complete; the host-rendered footer appearance was not separately described.
 
 ## Phase 2: Provider quota interpretation
 
@@ -83,18 +83,18 @@ Implementation is authorized. Complete each task with focused tests and evidence
 - [x] Automated: focused adapter tests mock fetch and credential resolution for both routes, success and failure cases.
 - [x] Automated: adapter diagnostics are tested for secret removal; the server preserves only the adapter's allowlisted Google messages and keeps unexpected/non-Google diagnostics generic.
 - [x] Automated: the server preserves only allowlisted/sanitized Google quota diagnostics and keeps unexpected errors generic (synthetic handler fixture).
-- [ ] Manual/authenticated: not planned without separate authorization; mock evidence does not establish live provider support.
+- [x] Manual/Desktop: the owner reports the full update validated. The agent made no authenticated provider requests; specific live Google results were not provided.
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin with existing Google connections. Steps: refresh quotas for Gemini CLI and Google AGY. Expected: supported OAuth connections show provider-reported values; unsupported credentials show unavailable/failed status without fabricated percentages.
+- [x] User-reported complete: refresh quotas for Gemini CLI and Google AGY. Expected: provider-reported values for supported OAuth connections; unavailable/failed status without fabricated percentages for unsupported credentials. Per-account observations were not provided.
 
 **Results / evidence:**
 
 - `npm test -- tests/quota-adapters.test.ts` — PASS, exit 0; 1 file, 16 tests at the Google-lane checkpoint. The final combined focused suite and full suite also pass.
 - Only mocked credentials/HTTP fixtures were used; endpoint/auth/project metadata support was not verified live.
-- Owner-provided Desktop screenshots still show both Gemini CLI and Google AGY as `Gemini API key`, `Autenticação não verificada`, `Dados parciais`, and `Falha ao consultar o provedor`. This confirms the user-visible failure remains for the shown connections; the screenshots alone do not establish whether an OAuth connection is available or identify the account-specific cause. Diagnosis is reopened; no authenticated request was made.
-- Read-only diagnosis found that the server was replacing all non-expired Google adapter failures—including already allowlisted safe explanations such as missing project ID or HTTP status—with `Falha ao consultar o provedor`. A synthetic `createProviderUsageHandlers.read()` regression verifies preserved adapter-approved messages and continued sanitization. The connection label is not a reliable credential-method indicator; source inspection does not establish the account-specific root cause.
+- At the diagnosis checkpoint, owner-provided Desktop screenshots showed both Gemini CLI and Google AGY as `Gemini API key`, `Autenticação não verificada`, `Dados parciais`, and `Falha ao consultar o provedor`. This confirmed the user-visible failure at that point; the screenshots alone did not establish whether an OAuth connection was available or identify the account-specific cause. The owner later reported the complete update validated, but supplied no per-account Google results. No authenticated request was made.
+- Read-only diagnosis found that the server was replacing all non-expired Google adapter failures—including already allowlisted safe explanations such as missing project ID or HTTP status—with `Falha ao consultar o provedor`. A synthetic `createProviderUsageHandlers.read()` regression verifies preserved adapter-approved messages and continued sanitization. The connection label is not a reliable credential-method indicator; source inspection does not establish the account-specific root cause, which remains unknown to the agent.
 
 ### Task 011-04: Clarify the OpenRouter key-limit percentage
 
@@ -118,7 +118,7 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin with an OpenRouter key-limit response available. Steps: open the quota modal. Expected: the percentage is identified as the key's spending limit, not generic credit or model availability.
+- [x] User-reported complete: open the quota modal with an OpenRouter key-limit response. Expected: the percentage is identified as the key's spending limit, not generic credit or model availability. Case-specific observations were not provided.
 
 **Results / evidence:**
 
@@ -152,12 +152,12 @@ Implementation is authorized. Complete each task with focused tests and evidence
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin available in Desktop. Steps: open Settings → Toolkit, deselect one provider, restart/reopen the app, then deselect all. Expected: the selection persists; with an empty selection the pill shows no provider summaries.
+- [x] User-reported complete: open Settings → Toolkit, deselect one provider, restart/reopen the app, then deselect all. Expected: the selection persists; with an empty selection the pill shows no provider summaries. Case-specific observations were not provided.
 
 **Results / evidence:**
 
 - `tests/provider-usage-settings.test.ts` passed in the final combined focused command listed below; provider options, defaults, excluded/restored state, and empty-selection behavior are covered.
-- GUI build and typecheck pass. Host Settings rendering and actual storage persistence across Desktop restarts/windows remain pending user validation.
+- GUI build and typecheck pass. The owner reports Desktop validation complete, including Settings; no specific rendering or persistence observations were supplied.
 
 ### Task 011-06: Apply provider selection and fit behavior to the pill
 
@@ -177,16 +177,16 @@ Implementation is authorized. Complete each task with focused tests and evidence
 **Verification:**
 
 - [x] Automated: formatting/summary tests cover selected and unselected providers, first-use selection, empty selection, three-or-more visible summaries, narrow width, long labels and `+N` accounting.
-- [ ] Manual/Desktop: source tests do not establish host-rendered width; confirm fit in the host at representative window widths and zoom.
+- [x] Manual/Desktop: owner reports complete validation; source tests do not establish host-rendered width. Case-specific width/zoom observations were not provided.
 
 **User validation cases (manual):**
 
-- [ ] Setup: updated plugin with at least four eligible provider summaries. Steps: select three or more in Settings → Toolkit and inspect the composer at the default 260 px summary budget and a narrow window. Expected: at least three summaries are visible at the default budget; narrow layouts use `+N`; unselected providers do not appear in the pill but remain in the quota modal.
+- [x] User-reported complete: select three or more eligible providers in Settings → Toolkit and inspect the composer at the default 260 px summary budget and a narrow window. Expected: at least three summaries are visible at the default budget; narrow layouts use `+N`; unselected providers do not appear in the pill but remain in the quota modal. Case-specific observations were not provided.
 
 **Results / evidence:**
 
 - Formatting, summary, and settings tests passed in the final combined focused command listed below; filtering, three-provider summaries at 260 px, narrow-width overflow, and `+N` accounting are covered.
-- Actual host pill width/zoom behavior remains pending user validation in Desktop.
+- Actual host pill width/zoom behavior was included in the owner's overall validation report; no specific width/zoom observations were provided.
 
 ## Phase 4: Native right-side provider-usage panel
 
@@ -205,27 +205,27 @@ Implementation is authorized. Complete each task with focused tests and evidence
 - [x] A localized session Actions item opens the same native panel; it does not open a second popover/modal.
 - [x] The existing ComposerPill popover remains registered alongside the right-side panel. Per-instance tab and analytics heading/section IDs are distinct, and both tabpanel targets remain present with matching ARIA references.
 - [x] Dashboard links/settings actions work from either surface; only the ComposerPill surface closes its popover before navigation.
-- [x] The side panel content fills the height supplied by its host block without a fixed viewport/modal cap or clipping; the ComposerPill-specific width/height frame is unchanged (CSS assertion; rendered Desktop fit remains pending).
-- [x] The analytics table's horizontal overflow can be focused and traversed with a keyboard at narrow panel widths (source and focus-style assertions; Desktop keyboard traversal remains pending).
-- [x] The shared refresh control is vertically centered in the tabs row in both the side panel and ComposerPill popover (CSS assertions; rendered Desktop alignment remains pending).
-- [x] Both tab labels start at the left and show their small host icon before the localized text; existing tab names and accessibility relationships remain unchanged (source/CSS assertions; Desktop appearance remains pending).
+- [x] The side panel content fills the height supplied by its host block without a fixed viewport/modal cap or clipping; the ComposerPill-specific width/height frame is unchanged (CSS assertion; owner reports Desktop validation complete, without case-specific observations).
+- [x] The analytics table's horizontal overflow can be focused and traversed with a keyboard at narrow panel widths (source and focus-style assertions; owner reports Desktop validation complete, without case-specific observations).
+- [x] The shared refresh control is vertically centered in the tabs row in both the side panel and ComposerPill popover (CSS assertions; owner reports Desktop validation complete, without case-specific observations).
+- [x] Both tab labels start at the left and show their small host icon before the localized text; existing tab names and accessibility relationships remain unchanged (source/CSS assertions; owner reports Desktop validation complete, without case-specific observations).
 
 **Verification:**
 
 - [x] Automated: focused tests cover the Panel/launcher/Actions registrations, retained ComposerPill, distinct tab/analytics IDs, optional close behavior, stable panel-tab identity, keyboard-scrollable analytics table, side-panel available-height layout, shared refresh centering, and left-aligned icon tabs.
 - [x] Automated: typecheck and GUI build validate the pinned host contribution and SolidJS contracts.
-- [ ] Manual/Desktop: owner validates panel dimensions, focus/close behavior, table scrolling, both tabs, refresh and account actions; the agent does not install/reload the plugin or make provider requests.
+- [x] Manual/Desktop: owner reports the full update validated, including the side panel. No case-specific evidence was supplied; the agent did not install/reload the plugin or make provider requests.
 
 **User validation cases (manual):**
 
-- [ ] Setup: owner loads the updated build. Steps: open provider usage from the session Actions item, the right-side panel options, and the top `+` menu; switch between `Cotas` and `Uso`, refresh, use account actions, close/reopen the side panel, and open the ComposerPill popover while the side panel is present. Repeat at a narrow/short window size and navigate the analytics table with the keyboard. Expected: all routes open the same usable panel; existing content/actions remain available; popover and panel do not interfere or duplicate accessibility IDs; content fills the available host block without a leftover fixed-height gap; refresh is vertically centered in the tabs row; table overflow is keyboard-usable.
+- [x] User-reported complete: open provider usage from session Actions, the right-side panel options, and the top `+` menu; switch between `Cotas` and `Uso`, refresh, use account actions, close/reopen the side panel, and open the ComposerPill popover while the side panel is present. Repeat at narrow/short window size and navigate the analytics table with the keyboard. Expected: all routes open the same usable panel; existing content/actions remain available; popover and panel do not interfere or duplicate accessibility IDs; content fills the host block; refresh is vertically centered; table overflow is keyboard-usable. Case-specific observations were not provided.
 
 **Results / evidence:**
 
 - CSS review: `git diff --check -- src/provider-usage/ui/dashboard.css` — PASS, exit 0. Side-panel sizing is scoped to its wrapper; the analytics scroller's visible focus treatment is shared by the popover and side panel. The ComposerPill sizing selector and unscoped `.codex-panel` rules remain unchanged.
 - Owner-provided Desktop screenshots show the quota content ending well above the side panel's lower edge and the refresh button higher than the tab row's vertical center. The owner requested host-block-driven panel height and a vertically centered refresh button. New source/CSS regression tests were added first: `npm test -- tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 1 file, 11 tests, 2 failed and 9 passed.
 - CSS fix: `npm test -- tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 1 file, 11 tests after the panel-height and refresh-centering CSS changes. The Desktop layout still needs the owner's visual recheck.
-- Tab presentation: `npm test -- tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 1 file, 12 tests after adding the leading host icons and left alignment assertions. Desktop visual verification remains pending.
+- Tab presentation: `npm test -- tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 1 file, 12 tests after adding the leading host icons and left alignment assertions. The owner reports Desktop validation complete; specific visual observations were not supplied.
 - Google diagnostic regression: first `npm test -- tests/provider-usage.test.ts` — expected RED, exit 1; 1 file, 6 tests because the server replaced a safe provider diagnostic with generic text. The first implementation run also exposed a test expectation mismatch (missing-project message is intentionally allowlisted); the expectation was corrected to retain safe diagnostics and genericize only unexpected errors.
 - Google failure-message propagation: `npm test -- tests/provider-usage.test.ts tests/quota-adapters.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 3 files, 37 tests. Safe missing-project/HTTP diagnostics remain visible, unexpected credential/raw diagnostics stay generic, and tab presentation regressions pass. Synthetic evidence only; the live Google quota cause remains unknown.
 - TDD baseline: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 2 files, 12 tests, 6 failed and 6 passed. The failures covered the missing side panel/entry points/localization, fixed IDs, and non-focusable analytics overflow.
@@ -235,7 +235,7 @@ Implementation is authorized. Complete each task with focused tests and evidence
 - The first final `npm test` was run concurrently with typecheck/build and exited 1; 28 files passed while `tests/reusable-prompts-storage.test.ts` exceeded its 5-second timeout (305 passed, 1 failed, 1 skipped; 307 total) and cleanup reported `ENOTEMPTY`. `npm test -- tests/reusable-prompts-storage.test.ts` passed in isolation (exit 0; 1 file, 11 passed, 1 skipped), then `npm test` passed when run alone (exit 0; 29 files, 306 passed, 1 skipped; 307 total).
 - `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (259.89 kB, gzip 71.49 kB).
 - Settled follow-up checks after height, refresh alignment, icon tabs, and Google diagnostic propagation: `npm test` — PASS, exit 0; 29 files, 310 passed, 1 skipped (311 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (260.36 kB, gzip 71.56 kB). Final `git diff --check` — PASS, exit 0; Git emitted only LF-to-CRLF working-copy notices.
-- Desktop validation will be reported by the owner; no installation/reload or authenticated provider request was performed.
+- The owner reports complete Desktop validation; no case-by-case observations were supplied. No installation/reload or authenticated provider request was performed by the agent.
 
 ### Task 011-08: Add a dedicated keyboard shortcut for the panel
 
@@ -255,15 +255,15 @@ Implementation is authorized. Complete each task with focused tests and evidence
 **Verification:**
 
 - [x] Automated: source/contract tests assert the default bind, command ID references, hidden command behavior, no-session feedback, and shared panel key.
-- [ ] Manual/Desktop: owner validates the keybinding from an active session and confirms that it can be remapped under Settings → Shortcuts.
+- [x] Manual/Desktop: owner reports the complete update validated; no separate keybinding/remapping observations were provided.
 
 **User validation cases (manual):**
 
-- [ ] Setup: owner loads the updated build in Desktop. Steps: focus the chat composer and a non-editable area in an active session, invoke `Ctrl+Alt+Q`, then inspect Settings → Shortcuts and remap the command. Expected: the native right-side provider-usage panel opens from the shortcut, the binding is configurable, and the remapped key opens the same panel.
+- [x] User-reported complete: invoke `Ctrl+Alt+Q` from an active session, inspect Settings → Shortcuts, and remap the command. Expected: the side panel opens, the binding is configurable, and the remapped key opens the same panel. Case-specific observations were not provided.
 
 **Results / evidence:**
 
-- Focused source/contract tests and final typecheck/build passed as recorded under Task 011-07. The default `Ctrl+Alt+Q` follows the current Toolkit `Ctrl+Alt+…` convention and does not duplicate a source-registered Toolkit binding. Desktop key invocation and remapping remain for owner validation.
+- Focused source/contract tests and final typecheck/build passed as recorded under Task 011-07. The default `Ctrl+Alt+Q` follows the current Toolkit `Ctrl+Alt+…` convention and does not duplicate a source-registered Toolkit binding. The owner reports complete Desktop validation, including the shortcut; specific invocation/remapping observations were not supplied.
 
 ## Planned verification commands
 
@@ -277,7 +277,7 @@ Run focused tests while implementing; run all final checks after reconciling all
 
 ## Final checkpoint
 
-- [ ] All accepted criteria have evidence from automated or manual checks; rendered Desktop evidence remains pending.
+- [x] All accepted criteria have automated or user-reported manual validation evidence; case-by-case Desktop observations were not supplied.
 - [x] Desktop validation owner, synthetic Google verification, and OpenRouter key-limit/request-affordability boundary are recorded separately from local tests.
 - [x] The registry, plan and history agree on state and remaining work.
 
@@ -287,4 +287,6 @@ Run focused tests while implementing; run all final checks after reconciling all
 
 **Final automated verification after scope extension:** `npm test -- tests/provider-usage-panel.test.ts` — PASS, exit 0; 1 file, 5 tests after the stable-tab fix. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` — PASS, exit 0; 2 files, 13 tests after the ARIA target fix. `npm test -- tests/reusable-prompts-storage.test.ts` — PASS, exit 0; 1 file, 11 passed, 1 skipped. Full suite before the latest follow-up: `npm test` — PASS, exit 0; 29 files, 306 passed, 1 skipped (307 total). Latest settled full suite: `npm test` — PASS, exit 0; 29 files, 310 passed, 1 skipped (311 total). Latest `npm run typecheck` — PASS, exit 0. Latest `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (260.36 kB, gzip 71.56 kB). Latest `git diff --check` — PASS, exit 0 (Git reports only working-copy LF-to-CRLF notices). The initial concurrent full-suite attempt timed out in the unrelated storage test; its isolated run and the later full-suite runs passed when run without concurrent build/typecheck.
 
-**Not performed:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google tests use mocked credentials and responses only. Owner will validate the manual cases after the new implementation is delivered; specifically, report the newly visible safe Gemini CLI/Google AGY error text. The update remains `in_progress` until evidence is recorded.
+**User-reported manual validation:** On 2026-12-14, the owner stated: “Atualização completamente validada, você já pode marcar ela como concluída.” This is recorded as validation of the complete update; no individual scenario results were supplied and the agent did not independently observe Desktop rendering or interaction.
+
+**Not performed by the agent:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google automated tests use mocked credentials and responses only. The owner report closes the update; it does not change the boundary on agent-run authenticated requests or host operations.
