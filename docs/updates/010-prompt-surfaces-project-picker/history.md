@@ -225,3 +225,9 @@ collapsed. Implementation and final verification remain in progress.
 - **Delivered locally:** Validated renderer data boundary, reactive route cancellation without timing assumptions, canonical shared scheduled/reusable prompt styles, one reusable card/editor/controller across surfaces, revised project governance and refreshed artifact.
 - **Evidence:** 267 tests passed, 1 skipped; typecheck passed; two identical GUI builds; seven compiled synthetic scenarios passed. Chromium mock screenshots and interactions checked the wide/narrow prompt layout, action order, localized disclosure, combined filtering and empty history. See the execution record for exact evidence and limits.
 - **Next action:** Validate the identified artifact in Desktop when the owner separately authorizes rollout or updates locally. Keep the update open until host-dependent cases are accounted for.
+
+## Search focus parity follow-up
+
+- **User evidence:** The saved-prompt search showed a blue rectangle on opening, unlike the native Move Project search.
+- **Cause and fix:** The custom input auto-focused as intended, but its own `:focus-visible` drew a 2 px box. The pinned host's command-palette `SearchList` keeps autofocus and suppresses its input frame in standard colors. The saved-prompt search now signals focus on the row divider instead; forced-colors mode and subsequent controls keep explicit outlines.
+- **Verification:** `npm test -- tests/reusable-prompts-ui.test.ts` — RED exit 1 (new focus regression); `npm test -- tests/reusable-prompts-ui.test.ts tests/reusable-prompts-registration.test.ts` — 35 passed, exit 0. `npm run build:gui` and `git -c core.safecrlf=false diff --check` — exit 0. In the synthetic Chromium preview, search opened focused with no outline, typing reduced five cards to one, and Tab moved to a visibly outlined control. Installed Desktop and rendered forced-colors behavior were not verified. No install or commit.

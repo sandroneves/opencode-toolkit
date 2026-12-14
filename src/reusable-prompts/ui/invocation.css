@@ -53,6 +53,23 @@
   font: inherit;
 }
 
+/* Like the native command-palette search, keep the caret without an inner ring. */
+.reusable-prompt-picker-search:focus-within {
+  border-bottom-color: var(--v2-border-border-strong);
+}
+
+@media (forced-colors: none) {
+  .reusable-prompt-picker-search > input:focus-visible {
+    outline: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .reusable-prompt-picker-search > input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
 .reusable-prompt-picker-filters,
 .reusable-prompt-variable-actions {
   display: flex;
@@ -112,7 +129,6 @@
   resize: vertical;
 }
 
-.reusable-prompt-picker-search > input:focus-visible,
 .reusable-prompt-picker-filters > button:focus-visible,
 .reusable-prompt-variable-field textarea:focus-visible,
 .reusable-prompt-variable-summary:focus,

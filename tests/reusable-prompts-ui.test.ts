@@ -252,6 +252,15 @@ describe("reusable prompt manager component contract", () => {
     expect(invocation).toContain("setActiveTag(tag)")
   })
 
+  it("matches native selector autofocus without boxing the search input in standard themes", () => {
+    const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
+    const styles = source("../src/reusable-prompts/ui/invocation.css")
+    expect(invocation).toMatch(/type="search"\s+autofocus/)
+    expect(styles).toMatch(/@media \(forced-colors: none\)\s*\{\s*\.reusable-prompt-picker-search > input:focus-visible\s*\{[^}]*outline:\s*none/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-search:focus-within\s*\{[^}]*border-bottom-color:/)
+    expect(styles).toMatch(/@media \(forced-colors: active\)\s*\{\s*\.reusable-prompt-picker-search > input:focus-visible\s*\{[^}]*outline:\s*2px solid Highlight/)
+  })
+
   it("renders picker cards with explicit actions, prompt disclosure, and usage history", () => {
     const options = source("../src/reusable-prompts/ui/prompt-card.tsx")
     expect(options).toContain("<PromptCard")
