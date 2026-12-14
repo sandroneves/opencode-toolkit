@@ -234,7 +234,17 @@ export function ScheduledPromptsPanel(props: {
           <h1>{props.t("panel.title")}</h1>
           <p>{props.t("panel.description")}</p>
         </div>
-        <UI.Button variant="neutral" size="small" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</UI.Button>
+        <UI.Tooltip value={props.t("panel.refresh")}>
+          <UI.IconButton
+            icon="refresh"
+            label={props.t("panel.refresh")}
+            variant="neutral"
+            size="small"
+            busy={loading()}
+            disabled={loading()}
+            onClick={() => void refresh()}
+          />
+        </UI.Tooltip>
       </header>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
       <PromptToolbar count={props.t("panel.count", { count: tasks().length })}>

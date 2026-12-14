@@ -36,6 +36,16 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(panel).not.toMatch(/scheduled-prompts-empty[\s\S]*?panel\.create/)
   })
 
+  it("uses a compact, accessible refresh icon button in the scheduled prompts header", () => {
+    const header = source("../src/scheduled-prompts/ui/panel.tsx")
+      .match(/<header class="scheduled-prompts-header">([\s\S]*?)<\/header>/)?.[1] ?? ""
+
+    expect(header).toMatch(
+      /<UI\.Tooltip value=\{props\.t\("panel\.refresh"\)\}>[\s\S]*?<UI\.IconButton[\s\S]*?icon="refresh"[\s\S]*?label=\{props\.t\("panel\.refresh"\)\}[\s\S]*?size="small"[\s\S]*?busy=\{loading\(\)\}[\s\S]*?disabled=\{loading\(\)\}[\s\S]*?onClick=\{\(\) => void refresh\(\)\}[\s\S]*?\/>[\s\S]*?<\/UI\.Tooltip>/,
+    )
+    expect(header).not.toMatch(/<UI\.Button/)
+  })
+
   it("adds scheduled prompts to the session Actions menu using its existing panel", () => {
     const gui = source("../src/gui.tsx")
     const register = source("../src/scheduled-prompts/ui/register.tsx")

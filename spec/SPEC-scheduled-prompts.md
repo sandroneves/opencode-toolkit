@@ -76,6 +76,9 @@ const result = await runTask(task, dependencies, {
   command, and all new strings across the Toolkit's supported locale
   catalog, including the source plugin's English, Portuguese, and Spanish
   copy.
+- Verify the panel refresh action uses a compact, icon-only host button with
+  an accessible localized label/tooltip and retains its loading/disabled
+  state while refreshing.
 - Mock host APIs and the timer; do not send live prompts to user sessions
   during automated tests.
 - Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
@@ -102,6 +105,9 @@ const result = await runTask(task, dependencies, {
 
 - Users can create, edit, pause/resume, run now, and delete scheduled
   prompts from the integrated GUI.
+- The panel's refresh action is a compact refresh icon button with an
+  accessible localized name and a loading state that prevents duplicate
+  refreshes.
 - One-time local date/time and interval schedules (1–43,200 minutes) work
   with target, persistent-child, and new-child destinations.
 - Each task executes only against the server endpoint associated with its
