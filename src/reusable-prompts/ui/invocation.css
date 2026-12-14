@@ -27,35 +27,54 @@
   white-space: nowrap;
 }
 
-/* Keep one search row in the host-owned scrollport. */
+/* Match the v2.5.1 compact SearchList. Only the search spans Ui.Dialog's px-4 inset. */
 .reusable-prompt-picker-search {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 4px 0 8px;
-  border-bottom: 1px solid var(--v2-border-border-muted);
+  gap: 6px;
+  margin-inline: -1rem;
+  padding: 6px 12px 2px;
   background: var(--v2-background-bg-base);
 }
 
-.reusable-prompt-picker-search-icon { display: flex; color: var(--v2-text-text-muted); }
+.reusable-prompt-picker-search::after {
+  grid-column: 1 / -1;
+  height: 1px;
+  margin-inline: -12px;
+  background: var(--v2-border-border-base);
+  content: "";
+  transform: scaleY(0.5);
+}
+
+.reusable-prompt-picker-search-icon { display: flex; color: var(--v2-icon-icon-muted); }
 
 .reusable-prompt-picker-search > input {
-  flex: 1;
   min-width: 0;
-  min-height: 28px;
+  height: 28px;
   padding: 0;
+  margin: 0;
   border: none;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 13px;
+  font-weight: 440;
+  letter-spacing: -0.04px;
 }
 
-/* Like the native command-palette search, keep the caret without an inner ring. */
-.reusable-prompt-picker-search:focus-within {
-  border-bottom-color: var(--v2-border-border-strong);
+.reusable-prompt-picker-search > input::placeholder {
+  color: var(--v2-text-text-base);
+  opacity: 0.5;
+}
+
+@media (pointer: coarse) {
+  .reusable-prompt-picker-search > input {
+    min-height: 44px;
+  }
 }
 
 @media (forced-colors: none) {

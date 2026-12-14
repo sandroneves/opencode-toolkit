@@ -259,8 +259,14 @@ describe("reusable prompt manager component contract", () => {
     const styles = source("../src/reusable-prompts/ui/invocation.css")
     expect(invocation).toMatch(/type="search"\s+autofocus/)
     expect(styles).toMatch(/@media \(forced-colors: none\)\s*\{\s*\.reusable-prompt-picker-search > input:focus-visible\s*\{[^}]*outline:\s*none/)
-    expect(styles).toMatch(/\.reusable-prompt-picker-search:focus-within\s*\{[^}]*border-bottom-color:/)
+    expect(styles).not.toMatch(/\.reusable-prompt-picker-search:focus-within/)
     expect(styles).toMatch(/@media \(forced-colors: active\)\s*\{\s*\.reusable-prompt-picker-search > input:focus-visible\s*\{[^}]*outline:\s*2px solid Highlight/)
+  })
+
+  it("uses the native compact selector search spacing and full-width hairline", () => {
+    const styles = source("../src/reusable-prompts/ui/invocation.css")
+    expect(styles).toMatch(/\.reusable-prompt-picker-search\s*\{[^}]*gap:\s*6px;[^}]*margin-inline:\s*-1rem;[^}]*padding:\s*6px 12px 2px;/)
+    expect(styles).toMatch(/\.reusable-prompt-picker-search::after\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*height:\s*1px;[^}]*margin-inline:\s*-12px;[^}]*background:\s*var\(--v2-border-border-base\);[^}]*transform:\s*scaleY\(0\.5\)/)
   })
 
   it("renders picker cards with explicit actions, prompt disclosure, and usage history", () => {
