@@ -61,6 +61,7 @@ function tokenBuckets(models: readonly AnalyticsModel[]) {
 }
 
 export interface UsageAnalyticsProps {
+  idPrefix: string
   ui: Ui
   locale: AppLocaleSource
   icon: IconName
@@ -154,12 +155,12 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
   ]
 
   return (
-    <section class="codex-analytics" aria-labelledby="codex-analytics-title">
+    <section class="codex-analytics" aria-labelledby={`${props.idPrefix}-title`}>
       <header class="codex-analytics-head">
         <div class="codex-header-main">
           <div class="codex-header-icon"><props.ui.Icon name={props.icon} size="large" /></div>
           <div class="codex-header-copy">
-            <h2 id="codex-analytics-title" class="codex-title">{text(props.locale, "Uso detalhado")}</h2>
+            <h2 id={`${props.idPrefix}-title`} class="codex-title">{text(props.locale, "Uso detalhado")}</h2>
             <div class="codex-subtitle">{text(props.locale, "Histórico de sessões do OpenCode")}</div>
           </div>
         </div>
@@ -219,8 +220,8 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
             <article><span>{text(props.locale, "Requisições")}</span><strong>{count(requestTotal(), props.locale)}</strong></article>
           </div>
 
-          <section class="codex-analytics-section" aria-labelledby="codex-analytics-tokens">
-            <h3 id="codex-analytics-tokens">{text(props.locale, "Tokens por tipo")}</h3>
+          <section class="codex-analytics-section" aria-labelledby={`${props.idPrefix}-tokens`}>
+            <h3 id={`${props.idPrefix}-tokens`}>{text(props.locale, "Tokens por tipo")}</h3>
             <div class="codex-analytics-tokenbar" role="img" aria-label={text(props.locale, "Divisão de tokens")}>
               <For each={tokenLegend()}>{(bucket) =>
                 <div class={`codex-analytics-token-${bucket.key}`}
@@ -237,8 +238,8 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
             </ul>
           </section>
 
-          <section class="codex-analytics-section" aria-labelledby="codex-analytics-activity">
-            <h3 id="codex-analytics-activity">{text(props.locale, "Atividade diária")}</h3>
+          <section class="codex-analytics-section" aria-labelledby={`${props.idPrefix}-activity`}>
+            <h3 id={`${props.idPrefix}-activity`}>{text(props.locale, "Atividade diária")}</h3>
             <Show when={provider() === "all"} fallback={<p>{text(props.locale, "O gráfico diário não é separado por provedor.")}</p>}>
               <Show when={activities().length > 0} fallback={<p>{text(props.locale, "Nenhuma atividade neste período.")}</p>}>
                 <div class="codex-analytics-chart" role="img" aria-label={text(props.locale, "Etapas por dia")}>
@@ -258,10 +259,15 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
             </Show>
           </section>
 
-          <section class="codex-analytics-section" aria-labelledby="codex-analytics-models">
-            <h3 id="codex-analytics-models">{text(props.locale, "Por provedor e modelo")}</h3>
+          <section class="codex-analytics-section" aria-labelledby={`${props.idPrefix}-models`}>
+            <h3 id={`${props.idPrefix}-models`}>{text(props.locale, "Por provedor e modelo")}</h3>
             <Show when={consumedModels().length > 0} fallback={<p>{text(props.locale, "Sem uso de modelos neste período.")}</p>}>
-              <div class="codex-analytics-table-wrap">
+              <div
+                class="codex-analytics-table-wrap"
+                role="region"
+                aria-label={text(props.locale, "Uso por modelo")}
+                tabIndex={0}
+              >
                 <table class="codex-analytics-table">
                   <caption class="codex-analytics-visually-hidden">{text(props.locale, "Uso por modelo")}</caption>
                   <thead><tr>

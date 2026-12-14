@@ -3,15 +3,15 @@
 ## Update status
 
 - **ID:** `010`
-- **Status:** `in_progress`
+- **Status:** `completed`
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-14`
-- **Situation:** Tasks `010-15` and `010-16` are implemented and verified locally; installed Desktop validation remains open.
-- **Next action:** Validate the rebuilt artifact in Desktop after a user-managed update, then continue the remaining host cases without claiming local checks as host evidence.
-- **Dedicated session title:** `Atualização 010 - Painéis de Prompts - Em andamento`
+- **Situation:** Implementation, automated checks, and bundle verification are complete. The owner reports that all Update 010 validation, including Desktop cases, is complete; the agent did not independently inspect Desktop.
+- **Next action:** None within this update. Commit, installation, and host reload remain separate actions and were not performed by the agent.
+- **Dedicated session title:** `Atualização 010 - Painéis de Prompts - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
-- **Corrective scope:** [corrective-scope.md](corrective-scope.md) · Tasks `010-09`–`010-14` extend this plan and its completion criteria. Previous local checks do not confirm the Desktop fix.
+- **Corrective scope:** [corrective-scope.md](corrective-scope.md) · Tasks `010-09`–`010-14` extend this plan and its completion criteria. The owner's final Desktop validation report is recorded in `execution.md`; prior local checks alone did not confirm the Desktop behavior.
 - **Related specs or updates:** [Update 009 — Complete Toolkit Design System Adoption](../009-toolkit-design-system-adoption/plan.md) · [DESIGN.md](../../../DESIGN.md)
 
 **Follow-up:** Match the project dialog's full-width search row and scheduled
@@ -217,7 +217,7 @@ full path as both title and description.
 |---|---|---|
 | 1. Prompt surfaces | `010-01` | Picker uses dialog width; cards share the agreed visual foundation; scheduled prompt text is hidden until disclosure opens; domain-specific content/actions remain. |
 | 2. Project option labels | `010-02` | A readable project/folder name is shown at left, canonical path at right, and choosing an option still targets the canonical path in both move entry points. |
-| 3. Verification and handoff | `010-03` | Focused/full tests, typecheck, GUI build, source review, and whitespace check are recorded; Desktop validation remains clearly attributed/pending. |
+| 3. Verification and handoff | `010-03` | Focused/full tests, typecheck, GUI build, and source review are recorded; Desktop validation is recorded as user-reported, not agent-observed. |
 | 4. Distribution artifact | `010-04` | Tracked GUI bundle contains the current source behavior and is ready for a user-authorized follow-up commit. |
 | 5. Picker correction | `010-05` | Adapt `invocation.tsx`, `invocation.css` and dialog sizing in `register.tsx`; verify search, tag filtering, flexible card height and overflow in the picker, not the manager. |
 | 6. Header parity | `010-06` | Remove the visible picker title/subtitle/close control and align the search header with the project picker, retaining the tag-filter row and accessible dialog name. |
@@ -250,11 +250,10 @@ full path as both title and description.
   `010-04`, `010-05`, `010-06`, `010-07`, `010-08`, `010-15`, and `010-16`.
 - **Required verification:** Focused tests for changed modules, full test suite,
   typecheck, GUI build, source review, `git diff --check`, and a concrete
-  Desktop validation handoff in `execution.md`. Executing the manual Desktop
-  scenarios requires the user's updated app/runtime and is not part of local
-  implementation completion because installation/cutover is out of scope.
-  Automated/source success does not claim rendered Desktop, contrast, or
-  assistive-technology verification.
+  Desktop validation record in `execution.md`. Executing the manual Desktop
+  scenarios required the user's updated app/runtime and remained outside the
+  agent's local implementation scope. The owner now reports all Update 010
+  validation complete; this is attributed as user-reported, not agent-observed.
 - **Documentation to update:** This plan, execution checklist, chronological
   history, update registry; update `DESIGN.md` only if the implementation
   changes a durable design rule (not expected).
@@ -262,6 +261,7 @@ full path as both title and description.
   delta. No installation, host operation, or cutover is included.
 - **Conditions for `completed`:** All stated implementation and automated
   criteria pass, evidence is recorded, manual observations/limitations are
-  attributed accurately, and the GUI bundle in the working tree reflects the
-  approved source changes. Usage tracking was approved for successful draft
-  insertions only. Commit/install/reload remain separate user actions.
+  attributed accurately, the owner reports all Desktop validation complete,
+  and the GUI bundle reflects the approved source changes. Usage tracking was
+  approved for successful draft insertions only. Commit/install/reload remain
+  separate user actions.

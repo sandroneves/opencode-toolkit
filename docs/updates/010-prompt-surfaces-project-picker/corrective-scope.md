@@ -61,4 +61,4 @@ The owner approved the plan direction and explicitly authorized local implementa
 
 ## 6. Completion boundary
 
-Use `execution.md` for CT-01–CT-36, command evidence, visual comparisons and Desktop status. No claim that either Desktop defect is resolved without appropriate evidence. Where Desktop access is unavailable, record the pending cases, who can run them and the build needed. Do not close criteria that lack evidence. Rebuild and verify only the repository artifact; installation/cutover needs separate authorization.
+Use `execution.md` for CT-01–CT-36, command evidence, visual comparisons and Desktop status. No claim that either Desktop defect is resolved based only on local evidence. The owner reported all Update 010 validation complete at final closure; this closes the remaining Desktop cases as user-reported, not agent-observed. Per-case results and the active Desktop artifact identity were not supplied in this conversation. Where Desktop access is unavailable in future work, record pending cases, who can run them and the build needed. Rebuild and verify only the repository artifact; installation/cutover needs separate authorization.

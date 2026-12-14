@@ -137,6 +137,14 @@ test("availability and tones use the most constrained known window", () => {
     "Limite próximo",
   )
   assert.equal(
+    availabilityFor(account({ providerID: "openrouter", primary: { remainingPercent: 100 } }), "en").label,
+    "API key spending limit",
+  )
+  assert.equal(
+    availabilityFor(account({ providerID: "openai", primary: { remainingPercent: 100 } })).label,
+    "Disponível",
+  )
+  assert.equal(
     availabilityFor(account({ primary: { remainingPercent: 80 }, secondary: { remainingPercent: 0 } })).exhausted,
     true,
   )
@@ -287,11 +295,11 @@ test("composer pill shows active providers and percentages without account ident
   const accessible = quotaPillAccessibleSummary(active, "en")
 
   assert.match(summary, /OpenAI 5h 84%, 7d 94%/)
-  assert.match(summary, /OpenRouter 100%/)
+  assert.match(summary, /OpenRouter API key spending limit 100%/)
   assert.match(summary, /Anthropic 5h 42%/)
   assert.doesNotMatch(summary, /Crédito|Private account|person@example\.com|other@example\.com|Claude account/)
-  assert.match(compact, /OpenAI 84% · OpenRouter 100% \+1/)
-  assert.match(accessible, /OpenAI 5h 84%, 7d 94% · OpenRouter 100% · Anthropic 5h 42%/)
+  assert.match(compact, /OpenAI 84% · OpenR… 100% · Anthr… 42%/)
+  assert.match(accessible, /OpenAI 5h 84%, 7d 94% · OpenRouter API key spending limit 100% · Anthropic 5h 42%/)
   assert.doesNotMatch(accessible, /Crédito|Private account|person@example\.com|other@example\.com|Claude account/)
 })
 

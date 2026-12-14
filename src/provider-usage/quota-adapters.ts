@@ -426,6 +426,20 @@ async function localCredential(providerID: string): Promise<ResolvedProviderCred
   }
 }
 
+function safeGoogleQuotaError(providerID: string, error: unknown): string {
+  const route = providerID === "google-agy" ? "Google AGY" : "Gemini CLI"
+  const message = error instanceof Error ? error.message : ""
+  if (
+    message === "Autenticação OAuth do Google indisponível" ||
+    message === "ID do projeto Google indisponível" ||
+    message === `Resposta inválida do ${route}` ||
+    message === `Nenhuma cota disponível em ${route}` ||
+    /^Consulta de cotas falhou \(HTTP \d{3}\)$/.test(message)
+  ) return message
+  if (error instanceof SyntaxError) return `Resposta inválida do ${route}`
+  return `Falha ao consultar ${route}`
+}
+
 async function queryProvider(
   providerID: string,
   credential: ResolvedProviderCredential,
@@ -993,7 +1007,10 @@ export async function readProviderQuotaAccounts(
           windows,
         })
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Falha ao consultar o provedor"
+        const isGoogleRoute = provider.id === "google-gemini-cli" || provider.id === "google-agy"
+        const message = isGoogleRoute
+          ? safeGoogleQuotaError(provider.id, error)
+          : error instanceof Error ? error.message : "Falha ao consultar o provedor"
         accounts.push({
           ...base,
           ok: false,

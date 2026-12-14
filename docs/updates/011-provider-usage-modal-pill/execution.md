@@ -2,7 +2,7 @@
 
 Plan: [plan.md](plan.md) · History: [history.md](history.md)
 
-Complete this technical checklist after the settings SDK/storage reconnaissance is reconciled with the plan and before implementation is authorized. No product implementation or verification has started.
+Implementation is authorized. Complete each task with focused tests and evidence. The agent will not make provider requests or install/reload the Desktop plugin; the owner will perform manual Desktop validation after implementation.
 
 ## Phase 1: Provider usage status and modal
 
@@ -16,12 +16,12 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] On both `Cotas` and `Uso` tabs, the refresh control is the trailing control in the tab row.
-- [ ] Activating refresh invokes the existing refresh callback and keeps the existing busy/disabled behavior.
+- [x] On both `Cotas` and `Uso` tabs, the refresh control is the trailing control in the tab row (source/CSS structure verified; rendered Desktop placement remains for user validation).
+- [x] Activating refresh invokes the existing refresh callback and keeps the existing busy/disabled behavior (source assertions verified; Desktop interaction remains for user validation).
 
 **Verification:**
 
-- [ ] Automated: focused layout/UI adoption tests cover the tab-row structure and refresh action.
+- [x] Automated: focused layout/UI adoption tests cover the tab-row structure and refresh action.
 
 **User validation cases (manual):**
 
@@ -30,7 +30,8 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 2 files, 9 tests (focused specialist run).
+- The final combined focused suite also passes; rendered Desktop positioning and refresh interaction remain pending user validation.
 
 ### Task 011-02: Show aggregate partial status only in the footer
 
@@ -42,13 +43,13 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] When at least one account query fails, the header does not render the aggregate `Parcial` label.
-- [ ] In that same state, the footer renders one warning icon immediately before the `Consulta parcial` label.
-- [ ] Refreshing, stale-data, whole-query error and individual account warnings retain their distinct existing indicators.
+- [x] When at least one account query fails, the header does not render the aggregate `Parcial` label (source assertion verified).
+- [x] In that same state, the footer renders one warning icon immediately before the `Consulta parcial` label (source assertion verified).
+- [x] Refreshing, stale-data, whole-query error and individual account warnings retain their distinct existing indicators (source assertions verified).
 
 **Verification:**
 
-- [ ] Automated: focused layout/UI tests cover the partial header/footer and preserved neighboring states.
+- [x] Automated: focused layout/UI tests cover the partial header/footer and preserved neighboring states.
 
 **User validation cases (manual):**
 
@@ -56,7 +57,8 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 2 files, 9 tests (focused specialist run).
+- The final combined focused suite also passes; host-rendered footer appearance remains pending user validation.
 
 ## Phase 2: Provider quota interpretation
 
@@ -70,14 +72,14 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] A supported OAuth fixture with a project ID produces the correct quota window for both Google routes using their respective endpoint response shapes.
-- [ ] A resolved Google API key is not sent to either OAuth-only endpoint and does not produce a successful quota result.
-- [ ] Missing project ID, unsupported credential, HTTP failure and malformed response are represented as unavailable/failed data without invented percentages or exposed credentials.
+- [x] A supported OAuth fixture with a project ID produces the correct quota window for both Google routes using their respective endpoint response shapes (synthetic fixtures).
+- [x] A resolved Google API key is not sent to either OAuth-only endpoint and does not produce a successful quota result (mocked fetch count is zero).
+- [x] Missing project ID, unsupported credential, HTTP failure and malformed response are represented as unavailable/failed data without invented percentages or exposed credentials (synthetic fixtures).
 
 **Verification:**
 
-- [ ] Automated: focused adapter tests mock fetch and credential resolution for both routes, success and failure cases.
-- [ ] Automated: server error sanitization tests assert that returned diagnostics contain no access token or credential material.
+- [x] Automated: focused adapter tests mock fetch and credential resolution for both routes, success and failure cases.
+- [x] Automated: adapter diagnostics are tested for secret removal; the existing server handler replaces failed-provider diagnostics with generic safe copy.
 - [ ] Manual/authenticated: not planned without separate authorization; mock evidence does not establish live provider support.
 
 **User validation cases (manual):**
@@ -86,7 +88,8 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- `npm test -- tests/quota-adapters.test.ts` — PASS, exit 0; 1 file, 16 tests at the Google-lane checkpoint. The final combined focused suite and full suite also pass.
+- Only mocked credentials/HTTP fixtures were used; endpoint/auth/project metadata support was not verified live.
 
 ### Task 011-04: Clarify the OpenRouter key-limit percentage
 
@@ -98,15 +101,15 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] An OpenRouter response with a key limit and remaining-limit value is labeled as the key's spending limit (not generic `Crédito` or `Disponível`) and is not presented as a guarantee of request availability.
-- [ ] The fallback calculation from provider-reported usage and key limit retains its current bounded percentage behavior.
-- [ ] Other providers' generic availability labels and quota calculations are unchanged.
-- [ ] The Toolkit does not estimate or claim whether a specific `max_tokens` request is affordable.
+- [x] An OpenRouter response with a key limit and remaining-limit value is labeled as the key's spending limit (not generic `Crédito` or `Disponível`) and is not presented as a guarantee of request availability.
+- [x] The fallback calculation from provider-reported usage and key limit retains its current bounded percentage behavior.
+- [x] Other providers' generic availability labels and quota calculations are unchanged.
+- [x] The Toolkit does not estimate or claim whether a specific `max_tokens` request is affordable.
 
 **Verification:**
 
-- [ ] Automated: mocked adapter tests cover `limit_remaining / limit`, the `usage / limit` fallback, and absent/invalid limit data.
-- [ ] Automated: formatting/UI tests assert the specific OpenRouter key-limit label, absence of generic `Disponível` for OpenRouter, and unchanged neighboring provider status.
+- [x] Automated: mocked adapter tests cover `limit_remaining / limit`, the `usage / limit` fallback, and absent/invalid limit data.
+- [x] Automated: formatting/UI tests assert the specific OpenRouter key-limit label, absence of generic `Disponível` for OpenRouter, and unchanged neighboring provider status.
 
 **User validation cases (manual):**
 
@@ -114,7 +117,8 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- `npm test -- tests/quota-adapters.test.ts` — PASS, exit 0; 1 file, 19 tests after adding OpenRouter ratio/fallback/missing-data fixtures.
+- The final combined focused suite passes. No request-level affordability estimate or provider API request was made.
 
 ## Phase 3: Toolkit settings and composer pill
 
@@ -128,18 +132,18 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] Host Settings contains a standalone `Toolkit` page with one provider-usage/pill settings block; it contains no empty placeholder blocks for other plugin capabilities.
-- [ ] The provider switch list contains providers represented in quota-account results, including account-level query failures; newly available provider IDs are selected by default.
-- [ ] On first use, every eligible provider is selected.
-- [ ] The preference is keyed by provider ID, not credential ID; connecting another account for the same provider does not create another provider switch.
-- [ ] The selected-provider preference persists across host windows/restarts according to the supported storage contract.
-- [ ] Deselecting every provider is allowed and results in no provider summaries in the composer pill.
-- [ ] Loading, no account records, and global query failure are distinguishable in Settings and do not silently become an explicit empty selection.
+- [x] Host Settings contains a standalone `Toolkit` page with one provider-usage/pill settings block; it contains no empty placeholder blocks for other plugin capabilities (source registration verified).
+- [x] The provider switch list contains providers represented in quota-account results, including account-level query failures; newly available provider IDs are selected by default.
+- [x] On first use, every eligible provider is selected.
+- [x] The preference is keyed by provider ID, not credential ID; connecting another account for the same provider does not create another provider switch.
+- [x] The selected-provider preference uses the host `Store.global` persistence contract; actual Desktop restart/cross-window behavior remains for user validation.
+- [x] Deselecting every provider is allowed and results in no provider summaries in the composer pill.
+- [x] Loading, no account records, and global query failure are distinguished in the Settings component and do not silently become an explicit empty selection (source-state assertions verified).
 
 **Verification:**
 
-- [ ] Automated: settings/persistence tests cover first-use defaults, changes, empty selection and restoration from persisted state.
-- [ ] Automated: settings contribution test confirms the section/block registration and that no empty future blocks are registered.
+- [x] Automated: settings/persistence helper tests cover first-use defaults, changes, empty selection and restored exclusion state.
+- [x] Automated: settings contribution assertions confirm the section/block registration and that no empty future blocks are registered.
 
 **User validation cases (manual):**
 
@@ -147,7 +151,8 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- `tests/provider-usage-settings.test.ts` passed in the final combined focused command listed below; provider options, defaults, excluded/restored state, and empty-selection behavior are covered.
+- GUI build and typecheck pass. Host Settings rendering and actual storage persistence across Desktop restarts/windows remain pending user validation.
 
 ### Task 011-06: Apply provider selection and fit behavior to the pill
 
@@ -159,14 +164,14 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Acceptance criteria:**
 
-- [ ] Only selected providers contribute a summary to the pill; unselected providers remain available in the modal.
-- [ ] At the existing 260 px composer summary-width budget, if at least three selected providers have quota summaries, the pill displays at least three provider summaries without opening it.
-- [ ] At narrower widths or with longer names, the pill displays as many selected summaries as fit and `+N` counts only selected summaries omitted from the visible text.
-- [ ] An explicitly empty selection produces no provider summary pill; the existing no-account/loading/error fallback remains available when the user has not explicitly deselected providers.
+- [x] Only selected providers contribute a summary to the pill; unselected providers remain available in the modal.
+- [x] At the existing 260 px composer summary-width budget, if at least three selected providers have quota summaries, the formatter displays at least three provider summaries.
+- [x] At narrower widths or with longer names, the formatter displays as many selected summaries as fit and `+N` counts only selected summaries omitted from the visible text.
+- [x] An explicitly empty selection produces no provider summary pill; the existing no-account/loading/error fallback remains available when the user has not explicitly deselected providers.
 
 **Verification:**
 
-- [ ] Automated: formatting/summary tests cover selected and unselected providers, first-use selection, empty selection, three-or-more visible summaries, narrow width, long labels and `+N` accounting.
+- [x] Automated: formatting/summary tests cover selected and unselected providers, first-use selection, empty selection, three-or-more visible summaries, narrow width, long labels and `+N` accounting.
 - [ ] Manual/Desktop: source tests do not establish host-rendered width; confirm fit in the host at representative window widths and zoom.
 
 **User validation cases (manual):**
@@ -175,23 +180,98 @@ Complete this technical checklist after the settings SDK/storage reconnaissance 
 
 **Results / evidence:**
 
-- Not run; planning only.
+- Formatting, summary, and settings tests passed in the final combined focused command listed below; filtering, three-provider summaries at 260 px, narrow-width overflow, and `+N` accounting are covered.
+- Actual host pill width/zoom behavior remains pending user validation in Desktop.
+
+## Phase 4: Native right-side provider-usage panel
+
+### Task 011-07: Reuse Cotas/Uso in the session side panel
+
+**Description:** Expose the current complete provider-usage interface in a native right-side `Panel`, preserving the ComposerPill popover. Add the panel launcher that appears in the right-side options and top `+` menu, plus an entry in the session Actions menu.
+
+**Dependencies:** Tasks 011-01 through 011-06 (complete); pinned `@opencode/plugin` 2.5.1 `Panel`/`MenuItem` contracts.
+
+**Files or interfaces:** `src/gui.tsx`, `src/provider-usage/ui/panel.tsx`, `src/provider-usage/ui/analytics-view.tsx`, `src/provider-usage/ui/dashboard.css`, existing `src/ui/prompt-panel-launcher.ts`, `src/i18n.ts`, `tests/provider-usage-panel.test.ts`, `tests/provider-usage-ui-adoption.test.ts`, `tests/prompt-panel-launcher.test.ts`; `DESIGN.md` and `spec/SPEC-provider-usage.md`.
+
+**Acceptance criteria:**
+
+- [x] One native side `Panel` renders the existing `Cotas` and `Uso` tabs, including the current refresh behavior, account actions, analytics filters, empty/error states, and local usage view.
+- [x] One `session.panel` launcher opens that panel from both the native right-side panel options and the top `+` menu; the `+` remains a launcher menu rather than opening this panel directly.
+- [x] A localized session Actions item opens the same native panel; it does not open a second popover/modal.
+- [x] The existing ComposerPill popover remains registered alongside the right-side panel. Per-instance tab and analytics heading/section IDs are distinct, and both tabpanel targets remain present with matching ARIA references.
+- [x] Dashboard links/settings actions work from either surface; only the ComposerPill surface closes its popover before navigation.
+- [ ] The side panel uses native available width/height without clipping the tabs or content; the ComposerPill-specific width/height frame is unchanged.
+- [ ] The analytics table's horizontal overflow can be focused and traversed with a keyboard at narrow panel widths.
+
+**Verification:**
+
+- [x] Automated: focused tests cover the Panel/launcher/Actions registrations, retained ComposerPill, distinct tab/analytics IDs, optional close behavior, stable panel-tab identity, and keyboard-scrollable analytics table.
+- [x] Automated: typecheck and GUI build validate the pinned host contribution and SolidJS contracts.
+- [ ] Manual/Desktop: owner validates panel dimensions, focus/close behavior, table scrolling, both tabs, refresh and account actions; the agent does not install/reload the plugin or make provider requests.
+
+**User validation cases (manual):**
+
+- [ ] Setup: owner loads the updated build. Steps: open provider usage from the session Actions item, the right-side panel options, and the top `+` menu; switch between `Cotas` and `Uso`, refresh, use account actions, close/reopen the side panel, and open the ComposerPill popover while the side panel is present. Repeat at a narrow/short window size and navigate the analytics table with the keyboard. Expected: all routes open the same usable panel; existing content/actions remain available; popover and panel do not interfere or duplicate accessibility IDs; content stays within the host panel and table overflow is keyboard-usable.
+
+**Results / evidence:**
+
+- CSS review: `git diff --check -- src/provider-usage/ui/dashboard.css` — PASS, exit 0. Side-panel sizing is scoped to its wrapper; the analytics scroller's visible focus treatment is shared by the popover and side panel. The ComposerPill sizing selector and unscoped `.codex-panel` rules remain unchanged.
+- TDD baseline: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 2 files, 12 tests, 6 failed and 6 passed. The failures covered the missing side panel/entry points/localization, fixed IDs, and non-focusable analytics overflow.
+- Initial integration-focused run: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts tests/prompt-panel-launcher.test.ts tests/scheduled-prompts-ui.test.ts` — PASS, exit 0; 4 files, 36 tests, before the later ARIA-target and stable-tab refinements.
+- ARIA target regression: `npm test -- tests/provider-usage-ui-adoption.test.ts` — expected RED, exit 1; 1 file, 9 tests, 1 failed and 8 passed because only one tabpanel target existed. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` first had an obsolete single-panel source assertion (exit 1; 2 files, 13 tests, 1 failed and 12 passed); after updating it, the command passed (exit 0; 2 files, 13 tests passed).
+- Stable SDK tab identity regression: `npm test -- tests/provider-usage-panel.test.ts` — expected RED, exit 1; 1 file, 5 tests, 1 failed and 4 passed. An interim run had the same outcome because the new source matcher stopped at the title getter; after correcting the matcher, the command passed (exit 0; 1 file, 5 tests passed).
+- The first final `npm test` was run concurrently with typecheck/build and exited 1; 28 files passed while `tests/reusable-prompts-storage.test.ts` exceeded its 5-second timeout (305 passed, 1 failed, 1 skipped; 307 total) and cleanup reported `ENOTEMPTY`. `npm test -- tests/reusable-prompts-storage.test.ts` passed in isolation (exit 0; 1 file, 11 passed, 1 skipped), then `npm test` passed when run alone (exit 0; 29 files, 306 passed, 1 skipped; 307 total).
+- `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (259.89 kB, gzip 71.49 kB).
+- Desktop validation will be reported by the owner; no installation/reload or authenticated provider request was performed.
+
+### Task 011-08: Add a dedicated keyboard shortcut for the panel
+
+**Description:** Register a session command that opens the same native provider-usage side panel from a dedicated, host-editable keybinding.
+
+**Dependencies:** Task 011-07.
+
+**Files or interfaces:** `src/gui.tsx`, `src/i18n.ts`, `tests/provider-usage-panel.test.ts`.
+
+**Acceptance criteria:**
+
+- [x] `Ctrl+Alt+Q` opens the provider-usage side panel for the current session and is registered as a user-editable command for Settings → Shortcuts.
+- [x] The same keybinding is displayed on the session Actions and `session.panel` launcher entries.
+- [x] Invoking the shortcut without an active session provides localized feedback and does not throw.
+- [x] The command is hidden from the command palette and has no composer slash command; these separate invocation surfaces were not requested.
+
+**Verification:**
+
+- [x] Automated: source/contract tests assert the default bind, command ID references, hidden command behavior, no-session feedback, and shared panel key.
+- [ ] Manual/Desktop: owner validates the keybinding from an active session and confirms that it can be remapped under Settings → Shortcuts.
+
+**User validation cases (manual):**
+
+- [ ] Setup: owner loads the updated build in Desktop. Steps: focus the chat composer and a non-editable area in an active session, invoke `Ctrl+Alt+Q`, then inspect Settings → Shortcuts and remap the command. Expected: the native right-side provider-usage panel opens from the shortcut, the binding is configurable, and the remapped key opens the same panel.
+
+**Results / evidence:**
+
+- Focused source/contract tests and final typecheck/build passed as recorded under Task 011-07. The default `Ctrl+Alt+Q` follows the current Toolkit `Ctrl+Alt+…` convention and does not duplicate a source-registered Toolkit binding. Desktop key invocation and remapping remain for owner validation.
 
 ## Planned verification commands
 
 - Focused automated tests: `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts tests/provider-usage-settings.test.ts tests/provider-usage-summary.test.ts tests/provider-usage-format.test.ts tests/quota-adapters.test.ts`
+- Side-panel focused tests: `npm test -- tests/provider-usage-panel.test.ts tests/provider-usage-ui-adoption.test.ts tests/prompt-panel-launcher.test.ts tests/scheduled-prompts-ui.test.ts tests/reusable-prompts-ui.test.ts`
 - Full automated suite: `npm test`
 - Type checking: `npm run typecheck`
 - GUI production build: `npm run build:gui`
 
-Run focused tests while implementing; run all final checks after reconciling all tasks. Authenticated Google or OpenRouter requests, Desktop installation, rollout and cutover are separate from mocked local checks and require separate authorization.
+Run focused tests while implementing; run all final checks after reconciling all tasks. Authenticated provider requests and Desktop installation/reload are not performed by the agent; the owner will run the manual Desktop cases after receiving the implementation.
 
 ## Final checkpoint
 
-- [ ] All accepted criteria have evidence from automated or manual checks.
-- [ ] Desktop layout, Google verification and OpenRouter key-limit/request-affordability boundaries are recorded separately from local tests.
-- [ ] The registry, plan and history agree on state and remaining work.
+- [ ] All accepted criteria have evidence from automated or manual checks; rendered Desktop evidence remains pending.
+- [x] Desktop validation owner, synthetic Google verification, and OpenRouter key-limit/request-affordability boundary are recorded separately from local tests.
+- [x] The registry, plan and history agree on state and remaining work.
 
-**Planning-record verification:** `git diff --check` — PASS, exit 0; inline PowerShell checks for the three update records and registry links, one registry row for ID `011`, pending plan state, and trailing whitespace — PASS, exit 0.
+**Authorization:** User explicitly requested implementation: “pode realizar a implementação”.
 
-**Product verification:** Not run; planning only. Automated product tests, typecheck, build, Desktop rendering and provider requests remain unrun.
+**Automated verification before scope extension:** `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts tests/provider-usage-settings.test.ts tests/provider-usage-summary.test.ts tests/provider-usage-format.test.ts tests/quota-adapters.test.ts` — PASS, exit 0; 6 files, 60 tests. `npm test` — PASS, exit 0; 28 files, 298 passed, 1 skipped (299 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (256.14 kB, gzip 70.63 kB). Re-run final checks after tasks 011-07/08 are implemented.
+
+**Final automated verification after scope extension:** `npm test -- tests/provider-usage-panel.test.ts` — PASS, exit 0; 1 file, 5 tests after the stable-tab fix. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` — PASS, exit 0; 2 files, 13 tests after the ARIA target fix. `npm test -- tests/reusable-prompts-storage.test.ts` — PASS, exit 0; 1 file, 11 passed, 1 skipped. Final `npm test` — PASS, exit 0; 29 files, 306 passed, 1 skipped (307 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (259.89 kB, gzip 71.49 kB). `git diff --check` — PASS, exit 0 (Git reports only working-copy LF-to-CRLF notices). The initial concurrent full-suite attempt timed out in the unrelated storage test; its isolated run and the subsequent full suite run without concurrent build/typecheck passed.
+
+**Not performed:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google tests use mocked credentials and responses only. Owner will validate the manual cases after the new implementation is delivered; the update remains `in_progress` until evidence is recorded.

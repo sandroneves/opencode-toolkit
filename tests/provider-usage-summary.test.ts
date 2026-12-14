@@ -57,8 +57,8 @@ describe("provider usage composer summary", () => {
     }
     const selected = selectComposerPillAccounts([openAI, openRouter])
     expect(quotaPillSummary(selected, 260)).toBe("OpenAI 12% · OpenRouter 100%")
-    expect(quotaPillAccessibleSummary(selected)).toBe("OpenAI 5h 64%, 7d 12% · OpenRouter 100%")
-    expect(gui).toContain("selectComposerPillAccounts(accounts)")
+    expect(quotaPillAccessibleSummary(selected)).toBe("OpenAI 5h 64%, 7d 12% · OpenRouter Limite de gastos da chave de API 100%")
+    expect(gui).toContain("selectVisiblePillAccounts(accounts, preferences)")
     expect(gui).toContain("quotaPillSummary(active, availableComposerWidth(")
     expect(gui).toContain("quotaPillAccessibleSummary(active")
     expect(gui).not.toContain("accountEmail(active)")
@@ -82,7 +82,7 @@ describe("provider usage composer summary", () => {
   it("wires OpenRouter account identity and activation into the UI", () => {
     const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
     const dashboard = readFileSync(new URL("../src/provider-usage/ui/dashboard.tsx", import.meta.url), "utf8")
-    expect(gui).toContain("selectComposerPillAccounts(accounts)")
+    expect(gui).toContain("selectVisiblePillAccounts(accounts, preferences)")
     expect(dashboard).toContain("supportsCredentialActivation(props.account)")
     expect(dashboard).toContain("accountDisplayIdentity(props.account, props.locale)")
   })

@@ -45,13 +45,14 @@ scheduled prompt body preview until the disclosure is expanded.
 
 **User validation cases (manual):**
 
-- [ ] Setup: Load the updated Toolkit build in OpenCode Desktop. Open the saved
+- [x] User-reported complete: Setup: Load the updated Toolkit build in OpenCode Desktop. Open the saved
   prompt picker and a chat with scheduled prompts. Steps: inspect the picker
   width; compare saved and scheduled card surface/spacing; check a scheduled
   card before and after expanding its prompt disclosure. Expected: picker uses
   available dialog width without overflow; card grammar is consistent while
   metadata differs appropriately; collapsed cards show only the localized
-  disclosure label and expanded cards show the full prompt.
+  disclosure label and expanded cards show the full prompt. The owner reports
+  Update 010 validation complete; no case-level result was included here.
 
 **Results / evidence:**
 
@@ -93,10 +94,12 @@ not expected to change.
 
 **User validation cases (manual):**
 
-- [ ] Setup: Load the updated Toolkit build and open Move session to project.
+- [x] User-reported complete: Setup: Load the updated Toolkit build and open Move session to project.
   Steps: inspect projects with explicit names and projects whose names are
   paths/missing. Expected: human-readable project/folder name is on the left,
-  full canonical path is on the right, and selecting it moves to that path.
+  full canonical path is on the right, and selecting it moves to that path. The
+  owner reports Update 010 validation complete; no case-level result was
+  included here.
 
 **Results / evidence:**
 
@@ -134,11 +137,13 @@ pending without implying installation or runtime verification.
 - [x] Automated: `npm run typecheck`
 - [x] Automated: `npm run build:gui`
 - [x] Automated: `git diff --check`
-- [ ] Manual: Desktop prompt surfaces and project picker cases above.
+- [x] Manual: Desktop prompt surfaces and project picker cases above
+  (user-reported complete; not independently observed by the agent).
 
 **User validation cases (manual):**
 
-- [ ] The manual cases listed under Tasks `010-01` and `010-02`.
+- [x] The manual cases listed under Tasks `010-01` and `010-02` (user-reported
+  complete).
 
 **Results / evidence:**
 
@@ -150,8 +155,10 @@ pending without implying installation or runtime verification.
   bundle was restored; Task `010-04` later rebuilt and retained the corrected
   artifact in the working tree.
 - `git diff --check` — passed after final documentation edits, exit 0.
-- Desktop interaction/rendering, contrast, and assistive-technology scenarios
-  remain pending user validation; no install or host operation was performed.
+- At this phase checkpoint, Desktop interaction/rendering, contrast, and
+  assistive-technology scenarios were pending. The owner's final validation
+  report is recorded below. No install or host operation was performed by the
+  agent.
 
 ## Phase 4: Distribution bundle correction
 
@@ -205,8 +212,9 @@ behavior that OpenCode loads.
 - `npm test` — 24 files passed; 223 passed, 1 skipped (224 total), exit 0.
 - `npm run typecheck` — passed (`tsc --noEmit`), exit 0.
 - `git diff --check` — passed, exit 0 (including final record edits).
-- The current GUI bundle is prepared in the working tree. A follow-up commit
-  and plugin update/reload are still required; neither was performed here.
+- At this checkpoint, the current GUI bundle was prepared in the working tree;
+  a follow-up commit and plugin update/reload were outside agent actions. The
+  owner's final Desktop validation report is recorded below.
 
 ## Task 010-05: Correct the invocation dialog
 
@@ -280,8 +288,8 @@ existing tag-filter buttons directly below the search.
 - [x] Focused UI regression: `npm test -- tests/reusable-prompts-ui.test.ts`
 - [x] Full suite, `npm run typecheck`, `npm run build:gui`, and
   `git diff --check` after the final UI and record updates.
-- [x] Preserve an explicit limitation: host-rendered Desktop appearance remains
-  unverified; do not imply the plugin was installed.
+- [x] Attribute Desktop validation accurately; do not represent user-reported
+  results as agent-observed.
 
 **Results / evidence:**
 
@@ -336,12 +344,13 @@ success and delete confirmation.
 
 **User validation cases (manual):**
 
-- [ ] Setup: Load the rebuilt Toolkit GUI in OpenCode Desktop with a saved
+- [x] User-reported complete: Setup: Load the rebuilt Toolkit GUI in OpenCode Desktop with a saved
   prompt. Steps: expand the prompt disclosure, expand use history, edit it,
   cancel, delete another prompt after confirmation, and use a prompt with and
   without variables. Expected: only Use inserts; edit/delete use existing flows;
   successful insertions add a timestamp; failed insertions do not; no content
-  or session identifier is displayed in the history.
+  or session identifier is displayed in the history. The owner reports Update
+  010 validation complete; no case-level result was included here.
 
 **Results / evidence:**
 
@@ -356,7 +365,10 @@ success and delete confirmation.
 - Bundle content check: `node -e "const fs=require('node:fs'),b=fs.readFileSync('dist/gui-experimental.cjs','utf8');const checks=[['full prompt disclosure','Show full prompt'],['Portuguese prompt disclosure','Exibir prompt completo'],['empty use history','Not used yet'],['Portuguese empty state','Ainda n'+String.fromCharCode(0xe3)+'o usado'],['usage metadata','use-history'],['usage failure notice','Prompt inserted, but its use could not be recorded.']];let failed=false;for(const [label,needle] of checks){const ok=b.includes(needle);console.log((ok?'FOUND: ':'MISSING: ')+label);failed ||= !ok;}if(failed)process.exitCode=1"` — all six required content checks found, exit 0.
 - `git diff --check` — passed, exit 0.
 - Source review found the requested disclosure/action hierarchy, localized newest-first timestamps, no-use empty state, success-only history writes, no session/content fields, and no additional dependencies. Search/header/tag ordering and dialog accessible title remain.
-- Desktop render, contrast, and assistive-technology verification remain pending user validation. No install, host operation, or commit was performed.
+- At this task checkpoint, Desktop render, contrast, and assistive-technology
+  verification were pending user validation. The owner's final validation
+  report is recorded below. No install, host operation, or commit was performed
+  by the agent.
 
 ## Task 010-08: Prevent initial route settling from dismissing the dialog
 
@@ -404,13 +416,17 @@ continue dismissing on a subsequent route change.
 - Bundle check — `settleInitial`, `routeChanged`, and `requestAnimationFrame` were all
   found in the built bundle, exit 0. (Locals are minified.)
 - `git diff --check` — passed after the final documentation edits, exit 0.
-- Desktop runtime retry remains pending. The leading cause is not confirmed
-  without a Desktop repro; no install or host operation was performed.
+- At this investigation checkpoint, a Desktop runtime retry remained pending
+  and the leading cause was not confirmed without a Desktop repro. The owner's
+  final validation report is recorded below; no install or host operation was
+  performed by the agent.
 
 ## Corrective scope — Tasks 010-09–010-14
 
-See the [scope and diagnostic findings](corrective-scope.md). These cases are open;
-the earlier local results do not confirm the reported Desktop behavior.
+See the [scope and diagnostic findings](corrective-scope.md). These cases were
+open at the investigation checkpoint; the owner's final validation report below
+supersedes that status. Earlier local results alone did not confirm the reported
+Desktop behavior.
 
 | Task | Depends on | Acceptance cases and verification |
 |---|---|---|
@@ -470,14 +486,17 @@ conversation requirement recorded in `plan.md`.
   the panel commands/shortcuts.
 - [x] `git diff --check`; review the task diff without incorporating unrelated
   working-tree changes.
-- [x] Record Desktop validation as pending; do not install or reload the host.
+- [x] Record that the agent did not install or reload the host and attribute
+  Desktop validation to its actual source.
 
 **User validation cases (manual):**
 
-- [ ] In OpenCode Desktop, open Settings and confirm neither prompt-management
+- [x] User-reported complete: In OpenCode Desktop, open Settings and confirm neither prompt-management
   page is listed. In a conversation, open each side panel from the `+` menu or
   panel launcher and verify the existing prompt records and management actions
   remain available. Confirm the keyboard shortcuts and `/prompt` still work.
+  The owner reports Update 010 validation complete; no case-level result was
+  included here.
 
 **Results / evidence:**
 
@@ -488,7 +507,9 @@ conversation requirement recorded in `plan.md`.
 - `npm run build:gui` — passed; rebuilt `dist/gui-experimental.cjs` (247.29 kB), exit 0.
 - Bundle inspection: `node -e "const fs=require('node:fs'),b=fs.readFileSync('dist/gui-experimental.cjs','utf8');const absent=['SettingsPage','SettingsLayout','reusable-prompts-settings'];const present=['scheduled-prompts-open-panel','reusable-prompts-open-panel','ctrl+alt+a','ctrl+alt+u','reusable-prompts-open'];let failed=false;for(const s of absent){const ok=!b.includes(s);console.log((ok?'ABSENT: ':'UNEXPECTED: ')+s);failed ||= !ok}for(const s of present){const ok=b.includes(s);console.log((ok?'PRESENT: ':'MISSING: ')+s);failed ||= !ok}if(failed)process.exitCode=1"` — all three Settings markers absent and all five panel/shortcut/picker markers present, exit 0. Artifact SHA-256: `04B695ECC07DF2ED7470696CFBBFB5D512D6998134A0ADEB54616BE35D203F8A`.
 - `git -c core.safecrlf=false diff --check` — passed, exit 0. Source review confirms the store, CRUD, invocation, data contracts, and non-Settings entry points were not removed.
-- OpenCode Desktop validation remains pending. No plugin install/update, host reload, or commit was performed.
+- At this task checkpoint, OpenCode Desktop validation was pending. The owner's
+  final validation report is recorded below. No plugin install/update, host
+  reload, or commit was performed by the agent.
 
 ## Task 010-16: Add counts to prompt panel launchers
 
@@ -536,14 +557,17 @@ translation catalogs, `tests/prompt-count.test.ts`,
 - [x] Inspect the bundle for localized count strings and preserved entry points.
 - [x] `git -c core.safecrlf=false diff --check`; review the task diff without
   incorporating unrelated working-tree changes.
-- [x] Record Desktop validation as pending; do not install or reload the host.
+- [x] Record that the agent did not install or reload the host and attribute
+  Desktop validation to its actual source.
 
 **User validation cases (manual):**
 
-- [ ] After a user-managed update/reload, with zero, one, and two entries in
+- [x] User-reported complete: After a user-managed update/reload, with zero, one, and two entries in
   each collection, inspect the two right-side launcher rows. Expected: only
   `0 prompts`, `1 prompt`, or `2 prompts` (localized) appears in the secondary
-  description. Add/delete an entry and confirm the count refreshes.
+  description. Add/delete an entry and confirm the count refreshes. The owner
+  reports Update 010 validation complete; no case-level result was included
+  here.
 
 **Results / evidence:**
 
@@ -563,8 +587,9 @@ translation catalogs, `tests/prompt-count.test.ts`,
 - `Get-FileHash dist/gui-experimental.cjs -Algorithm SHA256` — `A469FFB17BF150D1847478464D5B7249E9BF94CDA7A77EDE93606EF9CC58BFB6`.
 - `git -c core.safecrlf=false diff --check` — passed, exit 0. Existing unrelated
   Update 011 worktree changes were preserved.
-- Installed Desktop validation remains pending. No plugin install/update, host
-  reload, or commit was performed.
+- At this local-verification checkpoint, installed Desktop validation was
+  pending. The owner's final validation report is recorded below. No plugin
+  install/update, host reload, or commit was performed by the agent.
 
 ### Settled local implementation and evidence
 
@@ -577,4 +602,21 @@ translation catalogs, `tests/prompt-count.test.ts`,
 - Compiled behavioral check: `node --conditions=browser --experimental-import-meta-resolve "$env:LOCALAPPDATA/Temp/opencode/update-010-compiled-renderer.mjs" dist/gui-experimental.cjs` — exit 0; entrypoints, legacy history, malformed Reload/recovery, empty library, origin recovery, real navigation and draft-only use all passed. Uses real compiled Toolkit/Solid with a fake DOM and host, not the installed Desktop. Earlier baseline failed the corrected history and route cases.
 - Rendered Chromium preview: `node "$env:LOCALAPPDATA/Temp/opencode/toolkit-010-prompt-preview/launch.mjs"`; loopback `127.0.0.1:4310`, real Toolkit components/styles, synthetic in-memory fixtures and mocked host. Screenshots checked reusable and scheduled Settings in dark Portuguese (same 28 px create buttons; count left and action right), reusable filters at 589/253 px on wide Settings and stacked at 340 px, and the narrow light picker (338 px client and scroll width; no horizontal overflow). Accessibility snapshot showed named dialogue and initially focused search. In the narrow picker, tag + title search left one card; content and zero-history expanded independently, `Ocultar prompt` appeared, and collapsing left the history open. Narrow Settings showed ordered actions and an associated disabled-Use explanation; cancel returned focus to Edit. Preview tab and server were closed. Mock colors and controls do not establish host theme/token parity or Desktop semantics.
 
-**Still open in the installed Desktop:** CT-01–06 need a verified loaded revision and same-host retry; CT-09–26 and CT-27–35 have local/scripted evidence only where explicitly described above. In particular, validate native Settings composer/focus handoff, variable/confirmation transitions, actual move-project regression, host light/dark styling, zoom/reduced motion and complete keyboard behavior. Do not treat untouched or unexercised cases as passed. No installed update, publish, commit, push, or user-data operation.
+**Earlier Desktop checkpoint:** CT-01–06 and other host-dependent cases were open at the time of the preceding investigation and local verification. The owner’s final validation report below supersedes that pending status; it does not turn these into agent-observed results.
+
+## Final validation and closure — user-reported
+
+**Date:** 2026-12-14
+
+> Atualização completamente validada, você já pode marcar ela como concluída
+
+- The owner explicitly reports that Update 010 is completely validated. This
+  closes the remaining manual/Desktop cases listed above and CT-01–CT-36 in
+  [corrective-scope.md](corrective-scope.md), as user-reported.
+- The per-case Desktop results, active Desktop version/artifact identity,
+  screenshots, and logs were not supplied in this conversation. The agent did
+  not independently inspect the Desktop UI, install/update the plugin, or
+  reload the host; no independent rendering or accessibility claim is made.
+- Update status is `completed` based on the owner’s report plus the locally
+  recorded automated and bundle verification. No commit, push, installation,
+  or host reload was performed by the agent.

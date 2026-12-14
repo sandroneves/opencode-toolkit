@@ -317,3 +317,19 @@ collapsed. Implementation and final verification remain in progress.
   commit was performed.
 - Next action: validate the rebuilt artifact and remaining host cases in
   Desktop after a user-managed update.
+
+## 2026-12-14 — Update 010 completed
+
+- **Status:** `in_progress` → `completed`.
+- **Phase / situation:** The owner reported that Update 010 was completely
+  validated and authorized marking it complete. The report covers the remaining
+  Desktop/manual cases, including CT-01–CT-36, as user-reported; case-level
+  results were not supplied here and were not independently observed by the
+  agent.
+- **Evidence:** Local automated and artifact evidence remains recorded in
+  `execution.md`. No install, host reload, commit, or push was performed by the
+  agent.
+- **Session title:** Renamed to `Atualização 010 - Painéis de Prompts -
+  Concluída`; the session operation returned that exact title.
+- **Next action:** None within Update 010. The plan, execution record, history,
+  and registry now reflect completion.

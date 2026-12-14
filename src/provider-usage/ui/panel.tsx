@@ -5,6 +5,7 @@ import { usageText } from "../format"
 const translate = usageText
 
 export function PanelTabs(props: {
+  idPrefix: string
   ui: Ui
   locale: AppLocaleSource
   quota: () => JSX.Element
@@ -32,63 +33,77 @@ export function PanelTabs(props: {
 
   return (
     <div class="codex-panel">
-        <div class="codex-panel-tabs" role="tablist" aria-label={translate(props.locale, "Cotas e uso")}>
-        <button
-          type="button"
-          role="tab"
-          id="codex-tab-quota"
-          ref={quotaTab}
-          tabIndex={tab() === "quota" ? 0 : -1}
-          aria-controls="codex-panel-quota"
-          aria-selected={tab() === "quota"}
-          class="codex-panel-tab"
-          classList={{ "codex-panel-tab-active": tab() === "quota" }}
-          onClick={() => setTab("quota")}
-          onKeyDown={onTabKeyDown}
-        >
-          {translate(props.locale, "Cotas")}
-        </button>
-        <Show when={props.usage}>
+      <div class="codex-panel-tabs">
+        <div class="codex-panel-tablist" role="tablist" aria-label={translate(props.locale, "Cotas e uso")}>
           <button
             type="button"
             role="tab"
-            id="codex-tab-usage"
-            ref={usageTab}
-            tabIndex={tab() === "usage" ? 0 : -1}
-            aria-controls="codex-panel-usage"
-            aria-selected={tab() === "usage"}
+            id={`${props.idPrefix}-tab-quota`}
+            ref={quotaTab}
+            tabIndex={tab() === "quota" ? 0 : -1}
+            aria-controls={`${props.idPrefix}-panel-quota`}
+            aria-selected={tab() === "quota"}
             class="codex-panel-tab"
-            classList={{ "codex-panel-tab-active": tab() === "usage" }}
-            onClick={() => setTab("usage")}
+            classList={{ "codex-panel-tab-active": tab() === "quota" }}
+            onClick={() => setTab("quota")}
             onKeyDown={onTabKeyDown}
           >
-            {translate(props.locale, "Uso")}
+            {translate(props.locale, "Cotas")}
           </button>
-        </Show>
+          <Show when={props.usage}>
+            <button
+              type="button"
+              role="tab"
+              id={`${props.idPrefix}-tab-usage`}
+              ref={usageTab}
+              tabIndex={tab() === "usage" ? 0 : -1}
+              aria-controls={`${props.idPrefix}-panel-usage`}
+              aria-selected={tab() === "usage"}
+              class="codex-panel-tab"
+              classList={{ "codex-panel-tab-active": tab() === "usage" }}
+              onClick={() => setTab("usage")}
+              onKeyDown={onTabKeyDown}
+            >
+              {translate(props.locale, "Uso")}
+            </button>
+          </Show>
+        </div>
         <props.ui.Tooltip value={translate(props.locale, "Atualizar cotas e uso")}>
-        <props.ui.IconButton
-          class="codex-panel-refresh"
-          icon="refresh"
-          label={translate(props.locale, "Atualizar cotas e uso")}
-          variant="neutral"
-          size="small"
-          busy={props.refreshing()}
-          disabled={props.refreshing()}
-          onClick={props.refresh}
-        />
+          <props.ui.IconButton
+            class="codex-panel-refresh"
+            icon="refresh"
+            label={translate(props.locale, "Atualizar cotas e uso")}
+            variant="neutral"
+            size="small"
+            busy={props.refreshing()}
+            disabled={props.refreshing()}
+            onClick={props.refresh}
+          />
         </props.ui.Tooltip>
       </div>
       <div
         class="codex-panel-content"
         classList={{ "codex-panel-content-quota": tab() === "quota" }}
-        id={tab() === "quota" ? "codex-panel-quota" : "codex-panel-usage"}
+        id={`${props.idPrefix}-panel-quota`}
         role="tabpanel"
-        aria-labelledby={tab() === "quota" ? "codex-tab-quota" : "codex-tab-usage"}
+        aria-labelledby={`${props.idPrefix}-tab-quota`}
         tabIndex={0}
+        hidden={tab() !== "quota"}
       >
         <Show when={tab() === "quota"}>{props.quota()}</Show>
-        <Show when={tab() === "usage" && props.usage}>{props.usage?.()}</Show>
       </div>
+      <Show when={props.usage}>
+        <div
+          class="codex-panel-content"
+          id={`${props.idPrefix}-panel-usage`}
+          role="tabpanel"
+          aria-labelledby={`${props.idPrefix}-tab-usage`}
+          tabIndex={0}
+          hidden={tab() !== "usage"}
+        >
+          <Show when={tab() === "usage" && props.usage}>{props.usage?.()}</Show>
+        </div>
+      </Show>
     </div>
   )
 }

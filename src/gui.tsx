@@ -1,6 +1,7 @@
-import { Command, ComposerPill, Plugin, Slot, Style } from "@opencode/plugin/gui"
+import { Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, Slot, Store, Style } from "@opencode/plugin/gui"
 import type { ComposerPill as ComposerPillContribution, ComposerPillMenuProps, ComposerPillProps, ComposerPillView, MountedSession } from "@opencode/plugin/gui"
 import type { MainContext } from "@opencode/plugin/gui/main"
+import { Schema } from "effect"
 import { For, Show, createSignal } from "solid-js"
 import { createStore } from "solid-js/store"
 import { catalogs, translate, translateText } from "./i18n"
@@ -8,12 +9,15 @@ import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
 import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } from "./provider-usage/rpc"
-import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, selectComposerPillAccounts, usageText } from "./provider-usage/format"
+import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, usageText } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
+import { ProviderUsageSettings } from "./provider-usage/ui/settings"
 import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
 import type { AnalyticsRange, AnalyticsStats } from "./provider-usage/analytics"
+import { hasExplicitlyDeselectedAllProviders, selectVisiblePillAccounts, setProviderSelected } from "./provider-usage/preferences"
 import { findResetEvents, parseResetSnapshot, resetLabel, resetSnapshot, type ResetSnapshot } from "./provider-usage/reset-events"
+import { promptPanelLauncher } from "./ui/prompt-panel-launcher"
 import quotaCss from "./provider-usage/ui/dashboard.css?inline"
 import promptSurfacesCss from "./ui/prompt-surfaces.css?inline"
 import chatgptIcon from "./provider-usage/chatgpt.svg?raw"
@@ -24,10 +28,21 @@ import { reusablePromptsMain } from "./reusable-prompts/main"
 import { registerReusablePromptsUi } from "./reusable-prompts/ui/register"
 
 const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
-type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons }>>[0]
+const pluginStores = {
+  providerUsage: Store.global(
+    Schema.Struct({ excludedProviderIDs: Schema.Array(Schema.String) }),
+    { excludedProviderIDs: [] },
+  ),
+}
+type GuiContext = Parameters<Plugin.Setup<{ icons: typeof pluginIcons; stores: typeof pluginStores }>>[0]
 const PILL_LABEL_MAX_WIDTH = 260
 const PILL_VIEWPORT_RATIO = 0.78
 const RESET_STORAGE_KEY = "codex-usage.reset-snapshot.v1"
+const PROVIDER_USAGE_PANEL_ID = "provider-usage"
+
+function providerUsagePanelKey(pluginID: string): string {
+  return `${pluginID}:${PROVIDER_USAGE_PANEL_ID}`
+}
 
 function readResetSnapshot(): ResetSnapshot {
   try {
@@ -134,13 +149,84 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const stale = (account: ProviderUsageAccount) =>
       Boolean(usageError()) || Boolean(account.fetchedAt && now() - account.fetchedAt > 300)
     const bestID = () => bestAccountID((usage()?.accounts ?? []).filter((account) => !account.providerID || account.providerID === "openai"))
+    const renderProviderUsage = (idPrefix: string, closePopover?: () => void) => (
+      <PanelTabs
+        idPrefix={idPrefix}
+        ui={ctx.ui}
+        locale={ctx.locale.locale()}
+        refresh={refreshAll}
+        refreshing={refreshing}
+        usage={() => (
+          <UsageAnalytics
+            idPrefix={`${idPrefix}-analytics`}
+            ui={ctx.ui}
+            locale={ctx.locale.locale()}
+            icon={ctx.icons.quota}
+            refreshVersion={analyticsRefreshVersion}
+            load={async (range: AnalyticsRange, sessionID?: string) =>
+              await ctx.client.rpc(ProviderUsage).analytics({
+                range,
+                ...(sessionID ? { sessionID } : {}),
+              }) as AnalyticsStats}
+          />
+        )}
+        quota={() => (
+          <Dashboard
+            ui={ctx.ui}
+            locale={ctx.locale.locale()}
+            icon={ctx.icons.quota}
+            providerIcon={ctx.icons.chatgpt}
+            data={usage}
+            error={usageError}
+            refreshing={refreshing}
+            switching={switching}
+            now={now}
+            stale={stale}
+            bestID={bestID}
+            activate={(selectedAccount) => void activate(selectedAccount)}
+            refresh={refreshAll}
+            openUsage={() => {
+              closePopover?.()
+              void ctx.system.openExternal("https://chatgpt.com/codex/settings/usage")
+            }}
+            openConnections={() => {
+              closePopover?.()
+              ctx.layout.settings("providers")
+            }}
+          />
+        )}
+      />
+    )
     ctx.add(Style, quotaCss)
+    ctx.add(SettingsPage, {
+      id: "toolkit",
+      title: "Toolkit",
+      render: () => (
+        <ProviderUsageSettings
+          ui={ctx.ui}
+          locale={ctx.locale.locale()}
+          data={usage}
+          error={usageError}
+          refreshing={refreshing}
+          preferences={() => ctx.stores.providerUsage.value}
+          setProviderSelected={(providerID, selected) => {
+            ctx.stores.providerUsage.update((draft) => {
+              const next = setProviderSelected(draft, providerID, selected)
+              draft.excludedProviderIDs = [...next.excludedProviderIDs]
+            })
+          }}
+          refresh={refreshAll}
+        />
+      ),
+    })
     ctx.add(ComposerPill, {
       id: "provider-usage",
       order: 20,
       show: (_input: ComposerPillProps): ComposerPillView | undefined => {
         const accounts = usage()?.accounts ?? []
-        const active = selectComposerPillAccounts(accounts)
+        const preferences = ctx.stores.providerUsage.value
+        const active = selectVisiblePillAccounts(accounts, preferences)
+        if (hasExplicitlyDeselectedAllProviders(accounts, preferences)) return undefined
         if (active.length === 0) {
           if (!usage() && !usageError()) return undefined
           return {
@@ -168,53 +254,33 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
           title: `${usageTranslate(ctx.locale.locale(), "Cotas por provedor")} — ${quotaPillAccessibleSummary(active, ctx.locale.locale())}`,
         }
       },
-      menu: (input: ComposerPillMenuProps) => (
-        <PanelTabs
-          ui={ctx.ui}
-          locale={ctx.locale.locale()}
-          refresh={refreshAll}
-          refreshing={refreshing}
-          usage={() => (
-            <UsageAnalytics
-              ui={ctx.ui}
-              locale={ctx.locale.locale()}
-               icon={ctx.icons.quota}
-              refreshVersion={analyticsRefreshVersion}
-              load={async (range: AnalyticsRange, sessionID?: string) =>
-                await ctx.client.rpc(ProviderUsage).analytics({
-                  range,
-                  ...(sessionID ? { sessionID } : {}),
-                }) as AnalyticsStats}
-            />
-          )}
-          quota={() => (
-            <Dashboard
-              ui={ctx.ui}
-              locale={ctx.locale.locale()}
-               icon={ctx.icons.quota}
-               providerIcon={ctx.icons.chatgpt}
-              data={usage}
-              error={usageError}
-              refreshing={refreshing}
-              switching={switching}
-              now={now}
-              stale={stale}
-              bestID={bestID}
-              activate={(account) => void activate(account)}
-              refresh={refreshAll}
-              openUsage={() => {
-                input.close()
-                void ctx.system.openExternal("https://chatgpt.com/codex/settings/usage")
-              }}
-              openConnections={() => {
-                input.close()
-                ctx.layout.settings("providers")
-              }}
-            />
-          )}
-        />
-      ),
+      menu: (input: ComposerPillMenuProps) => renderProviderUsage("provider-usage-popover", input.close),
     } satisfies ComposerPillContribution)
+    const providerUsagePanelTab = {
+      id: PROVIDER_USAGE_PANEL_ID,
+      get title() {
+        return t("menu.providerUsage")
+      },
+      fallback: false,
+    }
+    ctx.add(Panel, {
+      id: PROVIDER_USAGE_PANEL_ID,
+      region: "side",
+      wide: true,
+      list: () => [providerUsagePanelTab],
+      render: () => (
+        <div class="codex-provider-usage-side-panel">
+          {renderProviderUsage("provider-usage-side-panel")}
+        </div>
+      ),
+    })
+    ctx.add(MenuItem, () => promptPanelLauncher(ctx, {
+      id: "provider-usage-open-panel",
+      panelKey: providerUsagePanelKey(ctx.id),
+      icon: ctx.icons.quota,
+      keybind: `${ctx.id}.provider-usage-open`,
+      title: () => t("menu.providerUsage"),
+    }))
     ctx.add(Slot, {
       at: "window.bottom",
       order: 20,
@@ -297,6 +363,21 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     }
 
     ctx.add(Command, {
+      id: "provider-usage-open",
+      get title() {
+        return t("menu.providerUsage")
+      },
+      bind: "ctrl+alt+q",
+      section: "session",
+      hidden: true,
+      run: () => {
+        const session = ctx.sessions.current()
+        if (session) ctx.layout.open(providerUsagePanelKey(ctx.id), session)
+        else ctx.toast.show({ title: t("status.noActiveSession"), variant: "default" })
+      },
+    })
+
+    ctx.add(Command, {
       id: "move-session",
       get title() {
         return t("menu.moveSession")
@@ -326,6 +407,12 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
                 icon: "folder",
                 keys: ctx.keybinds.keybind(`${ctx.id}.move-session`),
                 onSelect: () => void chooseProject(input.session),
+              },
+              {
+                label: t("menu.providerUsage"),
+                icon: ctx.icons.quota,
+                keys: ctx.keybinds.keybind(`${ctx.id}.provider-usage-open`),
+                onSelect: () => ctx.layout.open(providerUsagePanelKey(ctx.id), input.session),
               },
               {
                 label: t("menu.scheduledPrompts"),
@@ -484,7 +571,8 @@ export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain, r
 
 export default Plugin.define({
   i18n: catalogs,
-   icons: pluginIcons,
+  stores: pluginStores,
+  icons: pluginIcons,
   setup: composeSetup(guiSetups),
   main: composeAsyncSetup(guiMainSetups),
 })

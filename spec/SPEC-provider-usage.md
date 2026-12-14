@@ -5,8 +5,9 @@
 Integrate the full behavior of `opencode-provider-usage` into the
 `opencode-toolkit` package so users can remove the standalone provider
 plugin after parity is verified. Provide provider quota/account status and
-local usage analytics in the Toolkit GUI. Keep credentials and usage data
-on their existing OpenCode/local storage paths.
+local usage analytics in the Toolkit GUI, available from the composer pill
+and a native session side panel. Keep credentials and usage data on their
+existing OpenCode/local storage paths.
 
 ## Tech Stack
 
@@ -30,8 +31,8 @@ on their existing OpenCode/local storage paths.
   filtering.
 - `src/provider-usage/analytics-reader.ts` — read-only local OpenCode DB
   access.
-- `src/provider-usage/ui/` — quota dashboard, summary pill, analytics
-  views, and styles.
+- `src/provider-usage/ui/` — quota dashboard, composer summary/popover,
+  native session panel, analytics views, and styles.
 - `src/i18n.ts` — localized Toolkit strings, following the existing
   Toolkit locale catalog.
 - `tests/` — adapter, privacy, analytics, formatting, reset-event, and
@@ -74,6 +75,11 @@ return accounts.map((account) => ({
   (`today`, `24h`, `7d`, `30d`, `90d`, `all`), provider/session filters,
   token/cost totals, model breakdowns, and existing Toolkit locale
   behavior.
+- Verify the native side panel exposes both `Cotas` and `Uso` from session
+  Actions, the right-side panel launcher, the `+` menu, and its dedicated
+  keyboard shortcut; keep the composer popover available independently.
+- Verify simultaneous composer-popover and side-panel rendering has unique
+  tab/analytics ARIA IDs and keyboard-accessible analytics-table overflow.
 - Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
   implementation. Actual provider API behavior requires separate
   authenticated/manual verification and must not be claimed from mocked
@@ -96,6 +102,9 @@ return accounts.map((account) => ({
 - The integrated quota UI covers all 23 source-supported providers and
   retains account state, quota windows, auth/error status, manual and
   automatic refresh, reset notifications, and account actions.
+- The complete quota and usage views are accessible from both the composer
+  pill popover and the native session side panel; Actions, side-panel
+  launcher/`+`, and the dedicated shortcut open the same side panel.
 - The integrated usage view retains all source time ranges, session and
   provider filters, token/cost totals, activity, and model breakdowns.
 - Usage history is read-only and stays on the machine; credentials remain

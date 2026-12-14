@@ -27,3 +27,13 @@ test("quota tab has one inner scroll owner while analytics keeps panel scrolling
   assert.match(quotaBody, /overflow-y:\s*auto/)
   assert.match(panel, /overflow:\s*auto/)
 })
+
+test("provider modal tabs leave trailing space for the refresh action", () => {
+  const row = rule(".codex-panel-tabs")
+  const tablist = rule(".codex-panel-tablist")
+
+  assert.match(row, /display:\s*flex/)
+  assert.match(tablist, /display:\s*flex/)
+  assert.match(tablist, /min-width:\s*0/)
+  assert.match(css, /\.codex-panel-tabs\s*>\s*:last-child\s*\{[^}]*margin-left:\s*auto/)
+})

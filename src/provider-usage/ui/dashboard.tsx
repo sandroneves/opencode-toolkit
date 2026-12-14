@@ -57,16 +57,25 @@ function needsAuth(account: AccountUsage): boolean {
   return account.authStatus === "required" || account.authStatus === "expired"
 }
 
-function accountWindows(account: AccountUsage, locale: AppLocaleSource): Array<{ title: string; window: UsageWindow }> {
+function accountWindows(
+  account: AccountUsage,
+  locale: AppLocaleSource,
+  openRouterLabel: string,
+): Array<{ title: string; window: UsageWindow }> {
+  const isOpenRouter = account.providerID?.toLowerCase() === "openrouter"
+    || account.providerName?.toLowerCase() === "openrouter"
+  const windowLabel = (window: UsageWindow, index: number) =>
+    isOpenRouter ? openRouterLabel : usageWindowLabel(window, index, locale)
+
   if (account.windows?.length) {
     return account.windows.map((window, index) => ({
-      title: usageWindowLabel(window, index, locale),
+      title: windowLabel(window, index),
       window,
     }))
   }
   return [
-    ...(account.primary ? [{ title: usageWindowLabel(account.primary, 0, locale), window: account.primary }] : []),
-    ...(account.secondary ? [{ title: usageWindowLabel(account.secondary, 1, locale), window: account.secondary }] : []),
+    ...(account.primary ? [{ title: windowLabel(account.primary, 0), window: account.primary }] : []),
+    ...(account.secondary ? [{ title: windowLabel(account.secondary, 1), window: account.secondary }] : []),
   ]
 }
 
@@ -77,11 +86,11 @@ export function Dashboard(props: DashboardProps) {
   const anyStale = createMemo(() => accounts().some((account) => props.stale(account)))
   const hasAccountIssue = createMemo(() => accounts().some((account) => !account.ok))
 
-  const footerState = createMemo<{ label: string; tone: "success" | "warning" | "muted" }>(() => {
+  const footerState = createMemo<{ label: string; tone: "success" | "warning" | "muted"; icon?: "warning" }>(() => {
     if (props.refreshing()) return { label: translate(props.locale, "Consultando…"), tone: "muted" }
     if (hasError()) return { label: translate(props.locale, "Falha na última consulta"), tone: "warning" }
     if (anyStale()) return { label: translate(props.locale, "Dados desatualizados"), tone: "warning" }
-    if (hasAccountIssue()) return { label: translate(props.locale, "Consulta parcial"), tone: "warning" }
+    if (hasAccountIssue()) return { label: translate(props.locale, "Consulta parcial"), tone: "warning", icon: "warning" }
     if (props.data()) return { label: "", tone: "success" }
     return { label: translate(props.locale, "Aguardando consulta"), tone: "muted" }
   })
@@ -111,15 +120,7 @@ export function Dashboard(props: DashboardProps) {
           <Show
             when={props.refreshing()}
             fallback={
-              <Show
-                when={hasError() || anyStale()}
-                fallback={
-                  <Show when={hasAccountIssue()}>
-                    <props.ui.Icon name="warning" size="small" class="codex-level-yellow" />
-                    <span>{translate(props.locale, "Parcial")}</span>
-                  </Show>
-                }
-              >
+              <Show when={hasError() || anyStale()}>
                 <props.ui.Icon name="warning" size="small" class="codex-level-yellow" />
                 <span>{translate(props.locale, "Desatualizado")}</span>
               </Show>
@@ -246,7 +247,9 @@ export function Dashboard(props: DashboardProps) {
             </props.ui.Tooltip>
             <Show when={footerState().tone !== "success"}>
               <span class={`codex-state codex-state-${footerState().tone}`}>
-                <span class="codex-dot" />
+                {footerState().icon === "warning"
+                  ? <props.ui.Icon name="warning" size="small" />
+                  : <span class="codex-dot" />}
                 {footerState().label}
               </span>
             </Show>
@@ -276,7 +279,9 @@ function AccountCard(props: {
   const identity = createMemo(() => accountDisplayIdentity(props.account, props.locale))
   const auth = createMemo(() => authLabel(props.account, props.locale))
   const switchingThis = createMemo(() => props.switching === props.account.id)
-  const windows = createMemo(() => accountWindows(props.account, props.locale))
+  const windows = createMemo(() =>
+    accountWindows(props.account, props.locale, usageText(props.locale, "Limite de gastos da chave de API")),
+  )
   const hasWindows = createMemo(() => windows().length > 0)
   const authRequired = createMemo(() => needsAuth(props.account))
   const showError = createMemo(() => !props.account.ok && !authRequired())

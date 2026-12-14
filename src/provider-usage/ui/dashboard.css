@@ -550,6 +550,22 @@
   overflow: hidden;
 }
 
+.codex-provider-usage-side-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.codex-provider-usage-side-panel .codex-panel {
+  height: 100%;
+}
+
 .codex-panel-tabs {
   width: 100%;
   box-sizing: border-box;
@@ -563,8 +579,18 @@
   background: var(--v2-background-bg-layer-01);
 }
 
+.codex-panel-tablist {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+}
+
+.codex-panel-tabs > :last-child {
+  margin-left: auto;
+}
+
 .codex-panel-refresh {
-  margin: 0 0 4px auto;
+  margin: 0 0 4px;
 }
 
 .codex-panel-tab {
@@ -854,6 +880,11 @@
   overflow-x: auto;
   border: 1px solid var(--v2-border-border-muted);
   border-radius: 7px;
+}
+
+.codex-analytics-table-wrap:focus-visible {
+  outline: 2px solid var(--v2-text-text-accent);
+  outline-offset: 2px;
 }
 
 .codex-analytics-table {

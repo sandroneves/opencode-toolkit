@@ -60,3 +60,47 @@ Chronological continuity record. Do not include credentials, transcripts, or per
 - **Completed since prior entry:** Completed affected-module mapping, stable task checklist and project-specific planned verification commands.
 - **Verification:** `git diff --check` — PASS (exit 0); inline PowerShell record/link/ID/status/whitespace assertions — PASS (exit 0). Product tests, typecheck, build, Desktop runtime verification and provider requests were not run.
 - **Next action:** Owner reviews/approves the plan and checklist; implementation requires separate explicit authorization.
+
+## 2026-12-14 — Implementation authorized
+
+- **Status:** `pending` → `in_progress`.
+- **Phase / situation:** Implementation is underway following the owner's explicit request, “pode realizar a implementação”.
+- **Completed since prior entry:** Renamed the dedicated session to `Atualização 011 - Uso de tokens - Em andamento`; synchronized the registry, plan, and execution checklist with the authorized implementation state.
+- **Decisions / blockers:** Local code, tests, and update records are in scope. Authenticated provider calls, credential changes, Desktop installation/cutover, publishing, and deployment remain unauthorized. Preserve unrelated working-tree changes.
+- **Verification:** No product changes or tests verified yet in this checkpoint.
+- **Next action:** Implement tasks 011-01 through 011-06, gather focused evidence, then run final checks after reconciling all writers.
+
+## 2026-12-14 — Implementation and local verification complete
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** All six scoped implementation tasks are complete in source, tests, and the rebuilt GUI bundle. Local checks pass; rendered Desktop validation remains open.
+- **Completed since prior entry:** Moved modal refresh to the trailing edge; removed the duplicate partial header state and added the footer warning icon; sanitized Google route diagnostics and added both Gemini CLI/Google AGY fixture paths; labeled OpenRouter's API-key spending limit and added ratio/fallback tests; registered the Toolkit Settings page with provider exclusions persisted through `Store.global`; filtered the pill by selected provider and fit at least three summaries within its 260 px formatter budget when data permits.
+- **Verification:** `npm test -- tests/quota-adapters.test.ts` — PASS (exit 0; 19 tests). Final focused command `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts tests/provider-usage-settings.test.ts tests/provider-usage-summary.test.ts tests/provider-usage-format.test.ts tests/quota-adapters.test.ts` — PASS (exit 0; 6 files, 60 tests). `npm test` — PASS (exit 0; 28 files, 298 passed, 1 skipped). `npm run typecheck` — PASS (exit 0). `npm run build:gui` — PASS (exit 0; `dist/gui-experimental.cjs`, 256.14 kB, gzip 70.63 kB).
+- **Decisions / blockers:** Google behavior is verified only with mocked credentials/responses; no authenticated provider calls were made. No Desktop installation or reload was performed. Source tests and the production build do not establish the host-rendered settings, modal, or composer pill layout.
+- **Next action:** Owner validates the manual Desktop cases in this execution checklist, especially cross-window/restart preference persistence and the composer pill at default/narrow widths; then record results and close the update if all criteria pass.
+
+## 2026-12-14 — Native provider-usage panel added to scope
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** The owner expanded Update 011 after the original six implementation tasks passed local checks. The owner requested: “Não pare o que já está fazendo, mas eu queria acrescentar aqui no escopo dessa atualização.” They clarified: “Todos os três (Recommended), Lembra de incluir também o atalho, tá?”, chose “Cotas e Uso completos (Recommended)” and specified “Tecla dedicada”.
+- **Completed since prior entry:** Read-only mapping confirmed the existing host patterns: `Panel` with `region: "side"`, one `session.panel` launcher for the native panel list and `+` menu, a session Actions menu entry, and a session `Command.bind`. The pinned SDK supports the command's configurable shortcut and hiding it from the command palette.
+- **Decisions / blockers:** Add tasks `011-07` and `011-08`. The side panel reuses the full `Cotas`/`Uso` composition; all four requested routes open the same panel (Actions, panel list, `+`, keyboard shortcut). Use `Ctrl+Alt+Q` as the default, following existing Toolkit shortcuts and leaving remapping to Settings → Shortcuts. Keep the ComposerPill popover independent; ensure simultaneous mounts have unique ARIA IDs. The owner said: “Sobre aquele pedido de autorização que você mandou ali, ó. Eu não vejo necessidade nela, tá? Deixa que eu faça a validação manualmente, entende? Depois de implementar, não tem problema não.” The owner will run manual Desktop validation after implementation; the agent does not install/reload the plugin or make authenticated provider requests.
+- **Verification:** Scope and host extension points reviewed; no product code or tests changed for the extension yet.
+- **Next action:** Implement tasks `011-07` and `011-08`, run their focused tests, then rerun the full suite, typecheck, and GUI build. Hand the manual Desktop cases to the owner.
+
+## 2026-12-14 — Side-panel and shortcut implementation started
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** Implementation of the newly scoped tasks `011-07` and `011-08` has started in the source/test lane.
+- **Decisions / blockers:** Reuse the complete existing `Cotas`/`Uso` content in a native right-side panel, preserve the ComposerPill popover, and expose one panel through session Actions, the side-panel launcher/`+`, and `Ctrl+Alt+Q`. The command remains hidden from the palette and has no slash command. The owner will validate manually after delivery; the agent will not install/reload the plugin or make authenticated provider requests.
+- **Verification:** No source/test changes from the extension have been reconciled or tested yet.
+- **Next action:** Reconcile the implementation and focused evidence from the source/test lane, then run final checks once all writers have finished.
+
+## 2026-12-14 — Side-panel implementation and automated checks complete
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** Tasks `011-07` and `011-08` are implemented and automated verification passes. Native Desktop validation remains open for the owner.
+- **Completed since prior entry:** Registered one native `Cotas`/`Uso` side panel and exposed it through session Actions, the side-panel launcher/`+`, and the hidden, remappable `Ctrl+Alt+Q` command. Preserved the ComposerPill popover, added per-instance IDs and persistent matching tabpanel targets, a shared visible-focus treatment for analytics overflow, and a stable localized `PanelTab` object that follows the pinned SDK identity contract. Updated `DESIGN.md` and `spec/SPEC-provider-usage.md`.
+- **Verification:** TDD regression tests were run for missing entry points, inactive ARIA panel targets, and stable tab identity; full automated results and the concurrent storage-test timeout/recovery are recorded in `execution.md`. Final full suite, typecheck, and GUI build pass. No plugin install/reload, Desktop runtime validation, or authenticated provider request was performed.
+- **Decisions / blockers:** The first full-suite invocation ran alongside typecheck/build and timed out in `tests/reusable-prompts-storage.test.ts`; that test passed alone and the full suite passed on a later standalone run. Do not close the update until the owner records Desktop evidence for panel fit, keyboard table scrolling, actions, and shortcut remapping.
+- **Next action:** Owner performs the manual Desktop cases in `execution.md` and reports the observed results for the history/registry before closure.

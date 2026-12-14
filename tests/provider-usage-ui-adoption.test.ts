@@ -16,6 +16,45 @@ test("provider tabs implement roving keyboard navigation and selected panel sema
   assert.match(panel, /End/)
 })
 
+test("provider refresh is the trailing control outside the tablist", () => {
+  const row = panel.match(/<div class="codex-panel-tabs">([\s\S]*?)<\/div>\s*<div\s+class="codex-panel-content"/)?.[1]
+  assert.ok(row, "expected a tabs row containing separate tablist and refresh siblings")
+
+  const tablist = row.match(/<div class="codex-panel-tablist" role="tablist"[\s\S]*?<\/div>/)?.[0]
+  const refresh = row.match(/<props\.ui\.Tooltip value=\{translate\(props\.locale, "Atualizar cotas e uso"\)\}>[\s\S]*?<\/props\.ui\.Tooltip>/)?.[0]
+  assert.ok(tablist, "expected a tablist wrapper")
+  assert.ok(refresh, "expected the existing refresh tooltip and icon button")
+  assert.ok(row.indexOf(tablist) < row.indexOf(refresh), "refresh should trail the tablist")
+  assert.doesNotMatch(tablist, /Tooltip|IconButton/, "the refresh control must not be a tablist child")
+  assert.match(refresh, /label=\{translate\(props\.locale, "Atualizar cotas e uso"\)\}/)
+  assert.match(refresh, /busy=\{props\.refreshing\(\)\}/)
+  assert.match(refresh, /disabled=\{props\.refreshing\(\)\}/)
+  assert.match(refresh, /onClick=\{props\.refresh\}/)
+})
+
+test("partial query status is footer-only and keeps other dashboard state indicators", () => {
+  const header = dashboard.match(/<div class="codex-header-state">([\s\S]*?)<\/div>\s*<\/div>\s*<div class="codex-body">/)?.[1]
+  const footer = dashboard.slice(dashboard.indexOf('<div class="codex-footer">'), dashboard.indexOf("function AccountCard"))
+  assert.ok(header, "expected a dashboard header state")
+  assert.doesNotMatch(header, /"Parcial"/)
+  assert.match(footer, /footerState\(\)\.icon === "warning"[\s\S]*?<props\.ui\.Icon name="warning" size="small"\s*\/>[\s\S]*?\{footerState\(\)\.label\}/)
+  assert.match(dashboard, /if \(hasAccountIssue\(\)\) return \{ label: translate\(props\.locale, "Consulta parcial"\), tone: "warning", icon: "warning" \}/)
+  assert.match(dashboard, /if \(props\.refreshing\(\)\) return \{ label: translate\(props\.locale, "Consultando…"\)/)
+  assert.match(dashboard, /if \(hasError\(\)\) return \{ label: translate\(props\.locale, "Falha na última consulta"\)/)
+  assert.match(dashboard, /if \(anyStale\(\)\) return \{ label: translate\(props\.locale, "Dados desatualizados"\)/)
+  assert.match(dashboard, /<Show when={showError\(\)}>[\s\S]*?props\.account\.error/)
+})
+
+test("OpenRouter quota metric has a translated key-spending-limit accessible label", () => {
+  const windows = dashboard.match(/function accountWindows\([\s\S]*?\n\}/)?.[0]
+  assert.ok(windows, "expected the account window label builder")
+  assert.match(windows, /account\.providerID\?\.toLowerCase\(\) === "openrouter"/)
+  assert.match(windows, /openRouterLabel/)
+  assert.match(dashboard, /usageText\(props\.locale, "Limite de gastos da chave de API"\)/)
+  assert.match(dashboard, /role="progressbar"[\s\S]*?aria-label=\{props\.title\}/)
+  assert.doesNotMatch(dashboard, /translate\(props\.locale, "Disponível"\)/)
+})
+
 test("provider UI uses host icon actions and translated names", () => {
   assert.match(dashboard, /<props\.ui\.IconButton/)
   assert.match(dashboard, /translate\(props\.locale, "Uso no site"\)/)
@@ -27,4 +66,42 @@ test("provider UI uses host controls, confirmed theme tokens, and feature-wide r
   assert.doesNotMatch(css, /--v2-text-text-weak|#[\da-f]{3,8}\b/i)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.codex-usage[\s\S]*\.codex-analytics/)
   assert.match(css, /font-variant-numeric:\s*tabular-nums/)
+})
+
+test("provider tabs and analytics use per-instance IDs for every ARIA relationship", () => {
+  assert.match(panel, /idPrefix: string/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-tab-quota`\}/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-tab-usage`\}/)
+  assert.match(panel, /aria-controls=\{\`\$\{props\.idPrefix\}-panel-quota\`\}/)
+  assert.match(panel, /aria-controls=\{\`\$\{props\.idPrefix\}-panel-usage\`\}/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-quota`\}/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-usage`\}/)
+  assert.match(panel, /aria-labelledby=\{`\$\{props\.idPrefix\}-tab-quota`\}/)
+  assert.match(panel, /aria-labelledby=\{`\$\{props\.idPrefix\}-tab-usage`\}/)
+
+  assert.match(analytics, /idPrefix: string/)
+  assert.match(analytics, /id=\{`\$\{props\.idPrefix\}-title`\}/)
+  assert.match(analytics, /id=\{`\$\{props\.idPrefix\}-tokens`\}/)
+  assert.match(analytics, /id=\{`\$\{props\.idPrefix\}-activity`\}/)
+  assert.match(analytics, /id=\{`\$\{props\.idPrefix\}-models`\}/)
+  assert.match(analytics, /aria-labelledby=\{\`\$\{props\.idPrefix\}-title\`\}/)
+  assert.match(analytics, /aria-labelledby=\{\`\$\{props\.idPrefix\}-(?:tokens|activity|models)\`\}/)
+})
+
+test("keeps both tabpanel targets present with matching IDs and lazy per-tab content", () => {
+  assert.equal((panel.match(/role="tabpanel"/g) ?? []).length, 2, "each tab's aria-controls target must exist")
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-quota`\}[\s\S]*?role="tabpanel"[\s\S]*?aria-labelledby=\{`\$\{props\.idPrefix\}-tab-quota`\}/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-usage`\}[\s\S]*?role="tabpanel"[\s\S]*?aria-labelledby=\{`\$\{props\.idPrefix\}-tab-usage`\}/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-quota`\}[\s\S]*?hidden=\{tab\(\) !== "quota"\}[\s\S]*?<Show when=\{tab\(\) === "quota"\}>/)
+  assert.match(panel, /id=\{`\$\{props\.idPrefix\}-panel-usage`\}[\s\S]*?hidden=\{tab\(\) !== "usage"\}[\s\S]*?<Show when=\{tab\(\) === "usage" && props\.usage\}>/)
+  assert.match(panel, /classList=\{\{ "codex-panel-content-quota": tab\(\) === "quota" \}\}/)
+})
+
+test("analytics table overflow is keyboard-focusable, named, and visibly focused", () => {
+  const scroller = analytics.match(/<div\s+class="codex-analytics-table-wrap"[\s\S]*?>/)?.[0]
+  assert.ok(scroller, "expected a horizontal table scroller")
+  assert.match(scroller, /tabIndex=\{0\}/)
+  assert.match(scroller, /role="region"/)
+  assert.match(scroller, /aria-label=\{text\(props\.locale, "Uso por modelo"\)\}/)
+  assert.match(css, /\.codex-analytics-table-wrap:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--v2-text-text-accent\)/)
 })

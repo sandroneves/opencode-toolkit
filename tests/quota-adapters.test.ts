@@ -8,6 +8,7 @@ import {
   parseCursorUsageStats,
   quotaWindow,
   readProviderQuotaAccounts,
+  type ResolvedProviderCredential,
 } from "../src/provider-usage/quota-adapters"
 
 test("built-in provider catalog covers the Quota 6.3.0 provider set", () => {
@@ -263,7 +264,7 @@ test("Google quota adapters read provider data with the resolved OAuth account",
       get: async ({ integrationID }) => ({
         data: {
           connections: integrationID === "google"
-            ? [{ type: "credential", id: "google-login", label: "google@example.com" }]
+            ? [{ type: "credential", id: "google-login", label: "Gemini API key" }]
             : [],
         },
       }),
@@ -280,6 +281,214 @@ test("Google quota adapters read provider data with the resolved OAuth account",
     const agy = accounts.find((item) => item.providerID === "google-agy")
     assert.equal(gemini?.windows[0]?.remainingPercent, 40)
     assert.equal(agy?.windows[0]?.remainingPercent, 20)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+async function queryOpenRouterAccount(body: unknown) {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (input) => {
+    assert.equal(String(input), "https://openrouter.ai/api/v1/key")
+    return Response.json(body)
+  }
+  try {
+    return await readProviderQuotaAccounts({
+      get: async ({ integrationID }) => ({
+        data: {
+          connections: integrationID === "openrouter"
+            ? [{ type: "credential" as const, id: "openrouter-account", label: "OpenRouter" }]
+            : [],
+        },
+      }),
+      connection: {
+        active: async () => undefined,
+        resolve: async () => ({ type: "key", key: "openrouter-test-key" }),
+      },
+    })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+}
+
+test("OpenRouter uses the provider-reported remaining key-limit ratio", async () => {
+  const accounts = await queryOpenRouterAccount({ data: { limit: 100, limit_remaining: 80 } })
+  const openrouter = accounts.find((account) => account.providerID === "openrouter")
+
+  assert.equal(openrouter?.ok, true)
+  assert.deepEqual(openrouter?.windows, [{ label: "Crédito", remainingPercent: 80 }])
+})
+
+test("OpenRouter falls back to bounded usage-over-limit math when remaining is unavailable", async () => {
+  const belowLimit = (await queryOpenRouterAccount({
+    data: { limit: 100, usage: 35, limit_remaining: "unavailable" },
+  })).find((account) => account.providerID === "openrouter")
+  assert.equal(belowLimit?.windows[0]?.remainingPercent, 65)
+
+  const overLimit = (await queryOpenRouterAccount({
+    data: { limit: 100, usage: 120 },
+  })).find((account) => account.providerID === "openrouter")
+  assert.equal(overLimit?.windows[0]?.remainingPercent, 0)
+})
+
+test("OpenRouter returns no fabricated percentage when its key limit is absent or invalid", async () => {
+  const invalidLimit = (await queryOpenRouterAccount({
+    data: { limit: 0, usage: 0, limit_remaining: 0 },
+  })).find((account) => account.providerID === "openrouter")
+  assert.equal(invalidLimit?.ok, true)
+  assert.deepEqual(invalidLimit?.windows, [])
+  assert.equal("primary" in (invalidLimit ?? {}), false)
+
+  const missingValues = (await queryOpenRouterAccount({
+    data: { limit: 100 },
+  })).find((account) => account.providerID === "openrouter")
+  assert.equal(missingValues?.ok, true)
+  assert.deepEqual(missingValues?.windows, [])
+  assert.equal("secondary" in (missingValues ?? {}), false)
+})
+
+const GOOGLE_PROJECT_ENV = [
+  "OPENCODE_AGY_PROJECT_ID",
+  "OPENCODE_GEMINI_PROJECT_ID",
+  "GOOGLE_CLOUD_PROJECT",
+  "GOOGLE_CLOUD_PROJECT_ID",
+] as const
+
+async function queryGoogleAccounts(
+  credential: ResolvedProviderCredential | undefined,
+  label = "Google account",
+) {
+  return readProviderQuotaAccounts({
+    get: async ({ integrationID }) => ({
+      data: {
+        connections: integrationID === "google"
+          ? [{ type: "credential" as const, id: "google-account", label }]
+          : [],
+      },
+    }),
+    connection: {
+      active: async () => undefined,
+      resolve: async () => credential,
+    },
+  })
+}
+
+async function withoutGoogleProjectEnvironment<T>(run: () => Promise<T>): Promise<T> {
+  const previous = new Map(GOOGLE_PROJECT_ENV.map((name) => [name, process.env[name]]))
+  for (const name of GOOGLE_PROJECT_ENV) delete process.env[name]
+  try {
+    return await run()
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+}
+
+test("Google API-key and external credentials are rejected before either OAuth endpoint", async () => {
+  const originalFetch = globalThis.fetch
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests += 1
+    return Response.json({})
+  }
+  try {
+    for (const credential of [
+      { type: "key", key: "google-api-key-secret" },
+      { type: "external", metadata: { cookie: "google-cookie-secret" } },
+    ] satisfies ResolvedProviderCredential[]) {
+      const accounts = await queryGoogleAccounts(credential, "Gemini CLI")
+      const google = accounts.filter((account) =>
+        account.providerID === "google-gemini-cli" || account.providerID === "google-agy",
+      )
+      assert.equal(google.length, 2)
+      assert.equal(google.every((account) => !account.ok && account.windows.length === 0), true)
+      assert.equal(google.every((account) => !("primary" in account)), true)
+      assert.equal(google.every((account) => !("secondary" in account)), true)
+      assert.doesNotMatch(JSON.stringify(google), /google-api-key-secret|google-cookie-secret/)
+    }
+    assert.equal(requests, 0)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test("Google OAuth credentials without a project ID fail without quota values", async () => {
+  const originalFetch = globalThis.fetch
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests += 1
+    return Response.json({})
+  }
+  try {
+    await withoutGoogleProjectEnvironment(async () => {
+      const accounts = await queryGoogleAccounts(
+        { type: "oauth", access: "google-access-secret", metadata: {} },
+      )
+      const google = accounts.filter((account) =>
+        account.providerID === "google-gemini-cli" || account.providerID === "google-agy",
+      )
+      assert.equal(google.length, 2)
+      assert.equal(google.every((account) => !account.ok && account.windows.length === 0), true)
+      assert.equal(google.every((account) => !("primary" in account)), true)
+      assert.equal(google.every((account) => /projeto Google/.test(account.error ?? "")), true)
+      assert.doesNotMatch(JSON.stringify(google), /google-access-secret/)
+      assert.equal(requests, 0)
+    })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test("Google HTTP failures and malformed route bodies never produce quota percentages", async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (input) => !String(input).includes("daily-cloudcode-pa")
+    ? new Response("upstream diagnostic", { status: 503 })
+    : Response.json({ groups: "invalid", buckets: "invalid" })
+  try {
+    const accounts = await queryGoogleAccounts({
+      type: "oauth",
+      access: "google-access-secret",
+      metadata: { projectId: "google-project-1" },
+    })
+    const gemini = accounts.find((account) => account.providerID === "google-gemini-cli")
+    const agy = accounts.find((account) => account.providerID === "google-agy")
+    assert.equal(gemini?.ok, false)
+    assert.equal(gemini?.windows.length, 0)
+    assert.match(gemini?.error ?? "", /HTTP 503/)
+    assert.equal(agy?.ok, false)
+    assert.equal(agy?.windows.length, 0)
+    assert.match(agy?.error ?? "", /Nenhuma cota disponível/)
+    assert.doesNotMatch(JSON.stringify([gemini, agy]), /google-access-secret|upstream diagnostic/)
+    assert.equal("primary" in (gemini ?? {}), false)
+    assert.equal("secondary" in (agy ?? {}), false)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test("Google adapter errors do not expose access tokens or credential material", async () => {
+  const originalFetch = globalThis.fetch
+  const accessToken = "google-access-secret"
+  globalThis.fetch = async () => {
+    throw new Error(`request diagnostic echoed Bearer ${accessToken}`)
+  }
+  try {
+    const accounts = await queryGoogleAccounts({
+      type: "oauth",
+      access: accessToken,
+      metadata: { projectId: "google-project-1", refreshToken: "google-refresh-secret" },
+    })
+    const google = accounts.filter((account) =>
+      account.providerID === "google-gemini-cli" || account.providerID === "google-agy",
+    )
+    assert.equal(google.length, 2)
+    assert.equal(google.every((account) => !account.ok && account.windows.length === 0), true)
+    assert.doesNotMatch(
+      JSON.stringify(google),
+      /google-access-secret|google-refresh-secret|request diagnostic echoed/,
+    )
   } finally {
     globalThis.fetch = originalFetch
   }

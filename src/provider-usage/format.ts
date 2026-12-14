@@ -88,7 +88,9 @@ export function availabilityFor(account: AccountUsage, locale: AppLocaleSource =
     return { label: usageText(locale, label), tone: "danger", level: "gray", exhausted: true, partial }
   }
   const level = windowLevel(lowest)
-  const label = level === "red" ? "Crítico" : level === "orange" ? "Limite próximo" : "Disponível"
+  const label = isOpenRouterAccount(account)
+    ? "Limite de gastos da chave de API"
+    : level === "red" ? "Crítico" : level === "orange" ? "Limite próximo" : "Disponível"
   return { label: usageText(locale, label), tone: levelTone(level), level, exhausted: false, partial }
 }
 
@@ -176,7 +178,7 @@ function isOpenRouterAccount(account: AccountUsage): boolean {
 function quotaPillProviderDetail(account: AccountUsage, locale: AppLocaleSource): string {
   const windows = quotaPillWindows(account, locale)
   const values = windows.map((window) => isOpenRouterAccount(account)
-    ? formatPercent(window.percent)
+    ? `${usageText(locale, "Limite de gastos da chave de API")} ${formatPercent(window.percent)}`
     : `${window.label} ${formatPercent(window.percent)}`)
   return `${quotaPillProviderName(account)} ${values.length ? values.join(", ") : "—"}`
 }
@@ -187,8 +189,18 @@ function quotaPillProviderCompact(account: AccountUsage, locale: AppLocaleSource
   return `${quotaPillProviderName(account)} ${remaining.length ? formatPercent(Math.min(...remaining)) : "—"}`
 }
 
+function quotaPillProviderShort(account: AccountUsage, locale: AppLocaleSource): string {
+  const name = quotaPillProviderName(account)
+  const compact = quotaPillProviderCompact(account, locale)
+  return `${abbreviateName(name, 6)}${compact.slice(name.length)}`
+}
+
 function fitsComposerPill(label: string, availableWidth: number): boolean {
   return label.length * 7 + 40 <= availableWidth
+}
+
+function fitsShortComposerPill(label: string, availableWidth: number): boolean {
+  return label.length * 5.25 + 40 <= availableWidth
 }
 
 export function quotaPillAccessibleSummary(accounts: readonly AccountUsage[], locale: AppLocaleSource = "pt"): string {
@@ -204,12 +216,18 @@ export function quotaPillSummary(accounts: readonly AccountUsage[], availableWid
   const allCompact = compact.join(" · ")
   if (fitsComposerPill(allCompact, availableWidth)) return allCompact
 
-  for (let visibleCount = compact.length - 1; visibleCount > 0; visibleCount -= 1) {
+  const short = accounts.map((account) => quotaPillProviderShort(account, locale))
+  for (let visibleCount = compact.length; visibleCount > 0; visibleCount -= 1) {
     const hiddenCount = compact.length - visibleCount
-    const candidate = `${compact.slice(0, visibleCount).join(" · ")} +${hiddenCount}`
+    const suffix = hiddenCount ? ` +${hiddenCount}` : ""
+    const candidate = `${compact.slice(0, visibleCount).join(" · ")}${suffix}`
     if (fitsComposerPill(candidate, availableWidth)) return candidate
+    if (visibleCount >= Math.min(3, compact.length)) {
+      const shortCandidate = `${short.slice(0, visibleCount).join(" · ")}${suffix}`
+      if (fitsShortComposerPill(shortCandidate, availableWidth)) return shortCandidate
+    }
   }
-  return compact[0]
+  return short[0] ?? compact[0]
 }
 
 export function abbreviateName(name: string, max = 16): string {
