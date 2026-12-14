@@ -11,12 +11,14 @@ export function promptPanelLauncher(ctx: LauncherContext, options: {
   id: string
   panelKey: string
   icon: PanelMenuItem["icon"]
+  keybind: string
   title: () => string
 }): PanelMenuItem {
   return {
     id: options.id,
     menu: "session.panel",
     icon: options.icon,
+    keybind: options.keybind,
     get title() { return options.title() },
     get opened() {
       const session = ctx.sessions.current()

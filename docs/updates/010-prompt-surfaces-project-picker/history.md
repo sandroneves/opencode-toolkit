@@ -247,3 +247,9 @@ collapsed. Implementation and final verification remain in progress.
 
 - With owner approval, register only Scheduled Prompts and Reusable Prompts as ordinary `session.panel` menu items. The pinned OpenCode API shares these entries between the native empty side-region launcher and `+`; existing panels open for the current session and are omitted from the empty launcher when already open. Move Project, Settings and the `/prompt` picker are unchanged.
 - RED: `npm test -- tests/prompt-panel-launcher.test.ts` — missing implementation, exit 1. GREEN: `npm test -- tests/prompt-panel-launcher.test.ts tests/reusable-prompts-registration.test.ts tests/scheduled-prompts-ui.test.ts` — 33 passed, exit 0. `npm run typecheck`, `npm run build:gui`, and `git -c core.safecrlf=false diff --check` passed. Desktop verification with the rebuilt artifact is pending; no installation or commit.
+
+## Prompt panel keyboard shortcuts
+
+- Owner approved `Ctrl+Alt+A` for Scheduled Prompts and `Ctrl+Alt+U` for Reusable Prompts. Both menu entries reference the published command IDs so the host renders the current shortcut. `/prompt` still opens the picker; the new reusable-panel command is separate.
+- No conflict found in Toolkit bindings or the inspected v2.5.1 host command sources. Settings, other plugins and OS-level bindings were not inspected.
+- RED: `npm test -- tests/prompt-panel-launcher.test.ts --reporter=dot` — 2 failed, 2 passed (exit 1). GREEN: `npm test -- tests/prompt-panel-launcher.test.ts tests/reusable-prompts-registration.test.ts tests/scheduled-prompts-ui.test.ts` — 34 passed (exit 0). Typecheck, GUI build and `git -c core.safecrlf=false diff --check` passed (exit 0). Actual key handling and displayed hints still need Desktop validation; no installation or commit.

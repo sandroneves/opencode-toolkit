@@ -114,6 +114,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
     id: "scheduled-prompts-open-panel",
     panelKey,
     icon: "clock",
+    keybind: `${ctx.id}.scheduled-prompts-open`,
     title: () => t("panel.title"),
   }))
   ctx.add(SettingsPage, {
@@ -149,6 +150,8 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
   })
   ctx.add(Command, {
     id: "scheduled-prompts-open",
+    bind: "ctrl+alt+a",
+    section: "session",
     get title() { return t("panel.title") },
     get description() { return t("command.description") },
     featured: true,

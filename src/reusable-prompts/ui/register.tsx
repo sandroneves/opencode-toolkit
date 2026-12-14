@@ -182,12 +182,14 @@ export function registerReusablePromptsUi(
     list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
     render: () => manager("panel"),
   })
-  ctx.add(MenuItem, promptPanelLauncher(ctx, {
+  const launcher = promptPanelLauncher(ctx, {
     id: "reusable-prompts-open-panel",
     panelKey,
     icon: "file-document",
+    keybind: `${ctx.id}.reusable-prompts-open-panel`,
     title: () => t("panel.title"),
-  }))
+  })
+  ctx.add(MenuItem, launcher)
 
   ctx.add(SettingsPage, {
     id: REUSABLE_PROMPTS_PANEL_ID,
@@ -208,6 +210,14 @@ export function registerReusablePromptsUi(
     ),
   })
 
+  ctx.add(Command, {
+    id: "reusable-prompts-open-panel",
+    get title() { return launcher.title },
+    bind: "ctrl+alt+u",
+    section: "session",
+    get enabled() { return Boolean(ctx.sessions.current()) },
+    run: launcher.run,
+  })
   ctx.add(Command, {
     id: "reusable-prompts-open",
     get title() { return t("command.title") },
