@@ -5,17 +5,18 @@
 - **ID:** `010`
 - **Status:** `completed`
 - **Created:** `2026-12-13`
-- **Last updated:** `2026-12-13`
-- **Situation:** Approved prompt-surface and project-label changes are implemented; focused/full tests, typecheck, GUI build, source review, and whitespace verification passed. Desktop rendering and contrast/assistive-technology validation remain explicitly unverified.
-- **Next action:** User may run the Desktop cases in `execution.md` after loading the updated build; no install, publish, deployment, or host change was performed.
+- **Last updated:** `2026-12-14`
+- **Situation:** The source changes and tracked GUI bundle are synchronized in the working tree. Bundle inspection confirms the previously missing width, disclosure, and card styles are now present; tests, typecheck, build, and diff checks pass.
+- **Next action:** User must commit the prepared bundle, update the installed plugin using the matching installation method, and reload/restart OpenCode. No commit, install, or host operation was performed.
 - **Dedicated session title:** `Atualização 010 - Polimento de Prompts e Projetos - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related specs or updates:** [Update 009 — Complete Toolkit Design System Adoption](../009-toolkit-design-system-adoption/plan.md) · [DESIGN.md](../../../DESIGN.md)
 
-**Status rule:** Implementation and all automated/source acceptance criteria
-are complete. Desktop visual/accessibility checks are an external validation
-handoff and are not claimed as performed.
+**Status rule:** Source implementation and the package GUI artifact now match
+in the working tree. The follow-up commit and installation/reload are user
+actions outside this session's authorization. Desktop visual/accessibility
+checks remain an external validation handoff and are not claimed as performed.
 
 ## 1. Request, proposal, and scope
 
@@ -57,6 +58,9 @@ full path as both title and description.
   - Preserve host-native interaction patterns: the prompt picker and
     move-project command remain dialogs; scheduled-prompt management remains a
     side panel.
+  - Keep tracked `dist/gui-experimental.cjs` synchronized with source in the
+    working tree because it is the package's exported GUI entry point; prepare
+    it for a follow-up commit.
 - Excluded:
   - Converting all dialogs to panels or all panels to dialogs.
   - Replacing the host `ctx.dialogs.select` or `ctx.ui.Dialog` primitives with
@@ -142,6 +146,7 @@ full path as both title and description.
 | 1. Prompt surfaces | `010-01` | Picker uses dialog width; cards share the agreed visual foundation; scheduled prompt text is hidden until disclosure opens; domain-specific content/actions remain. |
 | 2. Project option labels | `010-02` | A readable project/folder name is shown at left, canonical path at right, and choosing an option still targets the canonical path in both move entry points. |
 | 3. Verification and handoff | `010-03` | Focused/full tests, typecheck, GUI build, source review, and whitespace check are recorded; Desktop validation remains clearly attributed/pending. |
+| 4. Distribution artifact | `010-04` | Tracked GUI bundle contains the current source behavior and is ready for a user-authorized follow-up commit. |
 
 ## 5. Technical plan
 
@@ -151,11 +156,13 @@ full path as both title and description.
 | `src/reusable-prompts/ui/reusable-prompts.css` and `src/scheduled-prompts/ui/scheduled-prompts.css` | Normalize list/card spacing, radius, and base surface/border; remove only the decorative reusable-card accent rail; preserve each card's metadata and action layout. | Task `010-01`; follow `DESIGN.md`; do not alter host panel/dialog contracts. |
 | `src/scheduled-prompts/ui/panel.tsx`, `src/i18n.ts`, `tests/scheduled-prompts-ui.test.ts`, `tests/i18n.test.ts` | Replace interpolated preview text in the collapsed `<summary>` with a fixed localized reveal label; retain full content in expanded `<pre>`. | Task `010-01`; preserve native disclosure semantics and all nine locale catalogs. |
 | `src/project-menu-targets.ts`, `tests/project-menu-targets.test.ts` | Preserve meaningful display names; use a cross-platform directory-basename fallback for empty/path-like names; preserve canonical directory. | Task `010-02`; existing GUI passes these target fields to title/description/value. |
+| `dist/gui-experimental.cjs` and `package.json` GUI export | Rebuild the tracked GUI bundle so the `./gui-experimental` entry point contains the approved source changes. | Task `010-04`; artifact is included in the local worktree and ready for a follow-up commit; do not commit or install without authorization. |
 | `docs/updates/010-prompt-surfaces-project-picker/*`, `docs/updates/README.md` | Keep scope, checklist, decisions, evidence, status, and next step synchronized. | Orchestrator-owned. |
 
 ## 6. Completion boundary
 
-- **Required criteria:** All acceptance criteria in Tasks `010-01` and `010-02`.
+- **Required criteria:** All acceptance criteria in Tasks `010-01`, `010-02`,
+  and `010-04`.
 - **Required verification:** Focused tests for changed modules, full test suite,
   typecheck, GUI build, source review, `git diff --check`, and a concrete
   Desktop validation handoff in `execution.md`. Executing the manual Desktop
@@ -166,8 +173,9 @@ full path as both title and description.
 - **Documentation to update:** This plan, execution checklist, chronological
   history, update registry; update `DESIGN.md` only if the implementation
   changes a durable design rule (not expected).
-- **Rollback or cutover boundary:** Revert only the 010 source/test/doc delta.
-  No installation, host operation, or cutover is included.
+- **Rollback or cutover boundary:** Revert only the 010 source/test/doc/bundle
+  delta. No installation, host operation, or cutover is included.
 - **Conditions for `completed`:** All stated implementation and automated
   criteria pass, evidence is recorded, manual observations/limitations are
-  attributed accurately, and no implementation blocker remains.
+  attributed accurately, and the GUI bundle in the working tree reflects the
+  approved source changes. Commit/install/reload remain separate user actions.

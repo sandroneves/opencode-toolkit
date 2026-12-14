@@ -146,10 +146,67 @@ pending without implying installation or runtime verification.
 - Focused: `npm test -- tests/project-menu-targets.test.ts` — 3 tests passed, exit 0.
 - Full: `npm test` — 24 files, 223 passed, 1 skipped (224 total), exit 0.
 - `npm run typecheck` — passed, exit 0.
-- `npm run build:gui` — passed, exit 0; generated tracked bundle was restored.
+- `npm run build:gui` — passed, exit 0. At this initial phase the generated
+  bundle was restored; Task `010-04` later rebuilt and retained the corrected
+  artifact in the working tree.
 - `git diff --check` — passed after final documentation edits, exit 0.
 - Desktop interaction/rendering, contrast, and assistive-technology scenarios
   remain pending user validation; no install or host operation was performed.
+
+## Phase 4: Distribution bundle correction
+
+### Task 010-04: Include the current source behavior in the GUI bundle
+
+**Description:** Rebuild the tracked GUI export after discovering that the
+latest source commit left `dist/gui-experimental.cjs` unchanged. Verify that
+the generated artifact changes and includes the updated prompt/project
+behavior that OpenCode loads.
+
+**Dependencies:** `010-01`, `010-02`
+
+**Files or interfaces:** `package.json` GUI export
+(`./gui-experimental` → `./dist/gui-experimental.cjs`) and
+`dist/gui-experimental.cjs`.
+
+**Acceptance criteria:**
+
+- [x] Rebuilding creates a diff in the tracked GUI bundle for the approved
+  source changes.
+- [x] The bundle contains the current fixed scheduled-prompt disclosure text
+  and updated picker/card behavior.
+- [x] The user-facing package artifact can be included in a follow-up commit;
+  no commit, publish, install, or host reload is performed by the agent.
+
+**Verification:**
+
+- [x] Automated: `npm run build:gui`
+- [x] Inspect `git diff -- dist/gui-experimental.cjs` and verify changed bundle
+  contains updated strings/styles from current source.
+- [x] Re-run `npm test`, `npm run typecheck`, and `git diff --check` after the
+  artifact and update records are settled.
+
+**Results / evidence:**
+
+- Diagnosis: `package.json` exports `./gui-experimental` from
+  `./dist/gui-experimental.cjs`; latest commit `5e496fc` changed source and
+  tests but did not change the tracked bundle. Installation docs say Git-based
+  updates use the committed bundle and do not build locally.
+- `npm run build:gui` — passed, exit 0; generated a tracked bundle diff
+  (`4 insertions, 4 deletions`, minified output).
+- Bundle comparison against `HEAD` confirmed:
+  - `Show prompt`: absent in committed bundle, present in rebuilt bundle.
+  - `.reusable-prompt-picker{width:100%;max-width:100%}`: absent in committed
+    bundle, present in rebuilt bundle.
+  - Reusable and scheduled card base rules with `gap:12px`: absent in committed
+    bundle, present in rebuilt bundle.
+  - Old picker width `width:min(440px,calc(100vw - 32px))` and scheduled
+    preview `slice(0,160)`: present in committed bundle, absent in rebuilt
+    bundle.
+- `npm test` — 24 files passed; 223 passed, 1 skipped (224 total), exit 0.
+- `npm run typecheck` — passed (`tsc --noEmit`), exit 0.
+- `git diff --check` — passed, exit 0 (including final record edits).
+- The current GUI bundle is prepared in the working tree. A follow-up commit
+  and plugin update/reload are still required; neither was performed here.
 
 ## Final checkpoint
 
@@ -163,8 +220,9 @@ pending without implying installation or runtime verification.
 - `npm test` — passed; 24 files, 223 passed, 1 skipped (224 total), exit 0.
 - `npm run typecheck` — passed (`tsc --noEmit`), exit 0.
 - `npm run build:gui` — passed; Vite built `dist/gui-experimental.cjs`,
-  exit 0. The generated tracked bundle was restored; no build artifact remains
-  in the working diff.
+  exit 0. At that checkpoint, the generated tracked bundle was restored. The
+  follow-up diagnosis and retained bundle correction are recorded in Task
+  `010-04`.
 - `git diff --check` — passed, exit 0.
 - Read-only final source review — no actionable findings.
 - Manual Desktop cases are pending; the agent did not install or launch the

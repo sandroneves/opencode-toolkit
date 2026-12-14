@@ -58,3 +58,44 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   installed or launched.
 - **Next action:** User may run the manual Desktop scenarios in `execution.md`
   after loading the updated build.
+
+## 2026-12-14 — Post-install report; distribution artifact gap found
+
+- **Status:** `completed` → `in_progress`
+- **Phase / situation:** User reported that the newest commit and plugin update
+  showed no visible changes. Diagnosis found the source edits are present in
+  `5e496fc`, but `dist/gui-experimental.cjs` did not change in that commit.
+- **Evidence:** `package.json` maps `./gui-experimental` to
+  `./dist/gui-experimental.cjs`; `docs/installation.md` says Git/archive
+  installs consume the committed bundle without a local build. The GUI source
+  therefore had not reached the runtime artifact fetched by the user.
+- **Decision / blocker:** Add bundle synchronization to Update 010's completion
+  criteria. Build locally and prepare the artifact only; do not commit, install,
+  publish, or reload OpenCode.
+- **Verification:** Inspected `git show --stat HEAD`, package export, and
+  installation instructions. Rebuild/content verification is pending.
+- **Next action:** Run `npm run build:gui`, inspect the bundle diff, and rerun
+  final checks.
+
+## 2026-12-14 — GUI bundle synchronized; implementation complete
+
+- **Status:** `in_progress` → `completed`
+- **Phase / situation:** The distributable bundle has been rebuilt from the
+  approved source. It is available as a local working-tree change, ready for a
+  user-authorized follow-up commit.
+- **Completed since prior entry:** Rebuilt tracked
+  `dist/gui-experimental.cjs`; confirmed it now includes the fixed disclosure
+  label, full-width picker constraints, and aligned card rules, and no longer
+  contains the old picker width or 160-character prompt preview.
+- **Decision / blocker:** Do not commit, push, install, or reload the host
+  without explicit authorization. The source/bundle implementation is complete;
+  the user's commit and plugin update/reload are external follow-up steps.
+- **Verification:** `npm run build:gui` — passed, exit 0;
+  `npm test` — 24 files, 223 passed, 1 skipped (224 total), exit 0;
+  `npm run typecheck` — passed, exit 0; `git diff --check` — passed, exit 0.
+- **Limitations:** Desktop rendering, contrast, and assistive-technology
+  behavior remain unverified. The rebuilt bundle has not been committed or
+  installed.
+- **Next action:** Commit `dist/gui-experimental.cjs` with the existing source
+  commit or in a follow-up commit, update the installed plugin by the same
+  installation method, then reload or restart OpenCode.
