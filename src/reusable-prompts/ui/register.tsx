@@ -102,6 +102,7 @@ export function registerReusablePromptsUi(
     openOwnedDialog((dialog) => (
       <ctx.ui.Dialog title={t("picker.title")} description={t("picker.description")} size="large">
         <PromptPicker
+          ui={ctx.ui}
           api={api}
           origin={origin}
           currentSession={() => ctx.sessions.current()}
@@ -120,6 +121,7 @@ export function registerReusablePromptsUi(
 
   const manager = (hideHeader = false, onUse?: (prompt: PromptRecord) => void) => (
     <ReusablePromptsManager
+      ui={ctx.ui}
       api={api}
       t={t}
       hideHeader={hideHeader}

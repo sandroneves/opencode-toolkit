@@ -92,6 +92,9 @@ being modified adversarially during a library operation.
 
 The source and automated tests were validated locally. The user waived the
 isolated Desktop compatibility gate for source-only update 005 completion. The
-Actions-menu execution, slash-menu collision behavior, focus, Settings access,
-file location in a real Desktop runtime, and visual compatibility have not
-been proven; no Desktop compatibility claim is made.
+user reports passing the documented manual scenarios on the updated build:
+opening the picker from Actions, seeing its heading once, inserting a
+variable-filled prompt without sending, and using `/prompt` and the side-panel
+Use action. Slash-command collisions, focus restoration, Settings behavior,
+actual profile-path isolation, and broader visual/host compatibility remain
+unverified; the manual result is user-reported, not an agent-run test.

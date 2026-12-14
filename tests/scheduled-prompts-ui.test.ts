@@ -76,4 +76,42 @@ describe("scheduled prompt session picker and settings layout", () => {
     expect(prompt).not.toMatch(/overflow\s*:\s*auto/)
     expect(prompt).not.toMatch(/max-height/)
   })
+
+  it("uses the asynchronous host confirmation service for deletions", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+    expect(panel).toMatch(/await props\.confirm\(/)
+    expect(register).toMatch(/ctx\.dialogs\.confirm\(\{\s*title: message,\s*confirm: t\("task\.delete"\),\s*danger: true/)
+    expect(register).not.toContain("window.confirm")
+  })
+
+  it("uses host-native actions and controls while retaining native semantic exceptions", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    expect(panel).toContain("<UI.Button")
+    expect(editor).toContain("<UI.TextInput")
+    expect(editor).toContain("<UI.Select")
+    expect(editor).toContain("<textarea")
+    expect(editor).toContain('type="datetime-local"')
+  })
+
+  it("keeps scheduled-prompt styling on the host type and action system", () => {
+    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    expect(styles).not.toMatch(/font-size:\s*(?:[0-9]|1[01](?:\.\d+)?)px/)
+    expect(styles).not.toMatch(/\.scheduled-prompts-(?:primary|danger-action)\b/)
+    expect(styles).toMatch(/container-type:\s*inline-size/)
+    expect(styles).toMatch(/prefers-reduced-motion:\s*reduce/)
+    expect(styles).toMatch(/--v2-text-text-muted/)
+    expect(styles).not.toMatch(/text-text-weak/)
+  })
+
+  it("gives the session search and native session selector distinct translated names", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    expect(editor).toMatch(/UI\.TextInput[^>]*label=\{props\.t\("form\.searchChats"\)\}/)
+    expect(editor).toMatch(/<select name="session"[^>]*aria-label=\{props\.t\("form\.chat"\)\}/)
+    const picker = editor.match(/<div class="scheduled-prompts-session-picker">([\s\S]*?)<\/div>\s*<label>/)?.[1] ?? ""
+    expect(picker).toContain('<UI.TextInput')
+    expect(picker).toContain('<select name="session"')
+    expect(picker).not.toContain("<label>")
+  })
 })

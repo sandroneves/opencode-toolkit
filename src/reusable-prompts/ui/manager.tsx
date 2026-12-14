@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal, onMount } from "solid-js"
+import type { JSX } from "solid-js"
 import { promptVariables } from "../core"
 import type { PromptDraft, PromptLibrarySnapshot, PromptRecord } from "../types"
 import { filterPrompts, listPromptTags } from "./filter"
@@ -15,7 +16,16 @@ export type PromptManagerTranslator = (
   variables?: Record<string, string | number>,
 ) => string
 
+export function isPromptTitleValid(title: string): boolean {
+  return title.trim().length > 0
+}
+
 export interface ReusablePromptsManagerProps {
+  ui: {
+    TextInput(props: { value: string; onInput(value: string): void; label: string; type?: "text" | "search"; onSubmit?(value: string): void; disabled?: boolean; invalid?: boolean; class?: string }): JSX.Element
+    Select(props: { options: readonly { value: string; label: string }[]; value: string | undefined; onChange(value: string): void; label: string; class?: string }): JSX.Element
+    Button(props: { children: JSX.Element; onClick?(event: MouseEvent): void; type?: "button" | "submit"; variant?: "neutral" | "contrast" | "danger" | "ghost" | "ghost-muted"; disabled?: boolean; busy?: boolean; class?: string }): JSX.Element
+  }
   api: PromptLibraryApi
   t: PromptManagerTranslator
   hideHeader?: boolean
@@ -170,18 +180,18 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
         <div class="reusable-prompts-error" role="alert">
           <h2>{props.t("reusable.panel.failure")}</h2>
           <p>{props.t("reusable.error.loadFailed")}</p>
-          <button type="button" disabled={loading()} onClick={() => void refresh()}>
+          <props.ui.Button disabled={loading()} onClick={() => void refresh()}>
             {props.t("reusable.panel.retry")}
-          </button>
+          </props.ui.Button>
         </div>
       </Show>
 
       <Show when={actionError()}>
         <div class="reusable-prompts-error" role="alert">
           <div>{actionError()}</div>
-          <button type="button" disabled={loading()} onClick={() => void refresh()}>
+          <props.ui.Button disabled={loading()} onClick={() => void refresh()}>
             {props.t("reusable.panel.retry")}
-          </button>
+          </props.ui.Button>
         </div>
       </Show>
 
@@ -206,6 +216,7 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
           {(currentEditor) => (
             <PromptEditor
               prompt={currentEditor.mode === "edit" ? currentEditor.prompt : undefined}
+              ui={props.ui}
               saving={saving()}
               reloading={loading()}
               error={formError()}
@@ -225,30 +236,29 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
           <div class="reusable-prompts-toolbar">
             <label class="reusable-prompts-field reusable-prompts-filter-search">
               <span>{props.t("reusable.panel.search")}</span>
-              <input
+              <props.ui.TextInput
                 type="search"
+                label={props.t("reusable.panel.search")}
                 value={search()}
-                onInput={(event) => setSearch(event.currentTarget.value)}
+                onInput={setSearch}
               />
             </label>
             <label class="reusable-prompts-field reusable-prompts-filter-tag">
               <span>{props.t("reusable.panel.tagFilter")}</span>
-              <select value={activeTag()} onChange={(event) => setActiveTag(event.currentTarget.value)}>
-                <option value="">{props.t("reusable.panel.allTags")}</option>
-                <For each={tags()}>{(tag) => <option value={tag}>{tag}</option>}</For>
-              </select>
+              <props.ui.Select label={props.t("reusable.panel.tagFilter")} value={activeTag()} onChange={setActiveTag}
+                options={[{ value: "", label: props.t("reusable.panel.allTags") }, ...tags().map((tag) => ({ value: tag, label: tag }))]} />
             </label>
             <span class="reusable-prompts-count">
               {props.t("reusable.panel.count", { count: filteredPrompts().length })}
             </span>
-            <button
-              type="button"
+            <props.ui.Button
+              variant="contrast"
               class="reusable-prompts-primary"
               disabled={loading() || loadFailed()}
               onClick={openCreate}
             >
               {props.t("reusable.panel.create")}
-            </button>
+            </props.ui.Button>
           </div>
 
           <Show when={!loading() && (snapshot()?.prompts.length ?? 0) === 0}>
@@ -276,6 +286,7 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
                   deleting={deletingID() === prompt.id}
                   deletingAny={Boolean(deletingID())}
                   t={props.t}
+                  ui={props.ui}
                 />
               )}
             </For>
@@ -287,6 +298,7 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
 }
 
 function PromptEditor(props: {
+  ui: ReusablePromptsManagerProps["ui"]
   prompt?: PromptRecord
   saving: boolean
   reloading: boolean
@@ -297,6 +309,7 @@ function PromptEditor(props: {
   onSave: (draft: PromptDraft) => void
 }) {
   const [title, setTitle] = createSignal(props.prompt?.title ?? "")
+  const [titleInvalid, setTitleInvalid] = createSignal(false)
   const [tags, setTags] = createSignal<string[]>([...(props.prompt?.tags ?? [])])
   const [tagInput, setTagInput] = createSignal("")
   const [body, setBody] = createSignal(props.prompt?.body ?? "")
@@ -311,6 +324,10 @@ function PromptEditor(props: {
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
+    if (!isPromptTitleValid(title())) {
+      setTitleInvalid(true)
+      return
+    }
     const form = event.currentTarget as HTMLFormElement
     if (!form.reportValidity()) return
 
@@ -336,21 +353,28 @@ function PromptEditor(props: {
       <Show when={props.error}>
         <div class="reusable-prompts-error" role="alert">
           <div>{props.error}</div>
-          <button type="button" disabled={props.reloading} onClick={props.onReload}>
+          <props.ui.Button disabled={props.reloading} onClick={props.onReload}>
             {props.t("reusable.panel.retry")}
-          </button>
+          </props.ui.Button>
         </div>
       </Show>
       <form class="reusable-prompts-form" onSubmit={submit}>
-        <label class="reusable-prompts-field">
-          <span>{props.t("reusable.form.title")}</span>
-          <input
-            name="title"
-            required
+        <div class="reusable-prompts-field">
+          <props.ui.TextInput
+            label={props.t("reusable.form.title")}
             value={title()}
-            onInput={(event) => setTitle(event.currentTarget.value)}
+            onInput={(value) => {
+              setTitle(value)
+              if (isPromptTitleValid(value)) setTitleInvalid(false)
+            }}
+            invalid={titleInvalid() && !isPromptTitleValid(title())}
           />
-        </label>
+          <Show when={titleInvalid() && !isPromptTitleValid(title())}>
+            <span class="reusable-prompts-error" role="alert">
+              {props.t("reusable.variables.invalid")}
+            </span>
+          </Show>
+        </div>
 
         <div class="reusable-prompts-field">
           <label for="reusable-prompts-tags">{props.t("reusable.form.tags")}</label>
@@ -358,27 +382,21 @@ function PromptEditor(props: {
             <For each={tags()}>{(tag, index) => (
               <li>
                 <span>{tag}</span>
-                <button
-                  type="button"
-                  aria-label={`${props.t("reusable.panel.delete")}: ${tag}`}
+                <props.ui.Button
+                  variant="ghost-muted"
                   disabled={props.saving}
                   onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
                 >
-                  <span aria-hidden="true">×</span>
-                </button>
+                  {props.t("reusable.panel.delete")}: {tag}
+                </props.ui.Button>
               </li>
             )}</For>
           </ul>
-          <input
-            id="reusable-prompts-tags"
+          <props.ui.TextInput
+            label={props.t("reusable.form.tags")}
             value={tagInput()}
-            aria-describedby="reusable-prompts-tag-hint"
-            onInput={(event) => setTagInput(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return
-              event.preventDefault()
-              addTag()
-            }}
+            onInput={setTagInput}
+            onSubmit={addTag}
           />
           <span id="reusable-prompts-tag-hint" class="reusable-prompts-hint">
             {props.t("reusable.form.tagHint")}
@@ -405,12 +423,12 @@ function PromptEditor(props: {
         </Show>
 
         <div class="reusable-prompts-form-actions">
-          <button type="submit" class="reusable-prompts-primary" disabled={props.saving}>
+          <props.ui.Button type="submit" variant="contrast" busy={props.saving} disabled={props.saving}>
             {props.saving ? props.t("reusable.form.saving") : props.t("reusable.form.save")}
-          </button>
-          <button type="button" onClick={props.onCancel} disabled={props.saving}>
+          </props.ui.Button>
+          <props.ui.Button onClick={props.onCancel} disabled={props.saving}>
             {props.t("reusable.form.cancel")}
-          </button>
+          </props.ui.Button>
         </div>
       </form>
     </section>
@@ -418,6 +436,7 @@ function PromptEditor(props: {
 }
 
 function PromptRow(props: {
+  ui: ReusablePromptsManagerProps["ui"]
   prompt: PromptRecord
   onUse?: (prompt: PromptRecord) => void
   onEdit: () => void
@@ -449,17 +468,17 @@ function PromptRow(props: {
           >
             <p>{props.t("reusable.confirm.delete", { title: props.prompt.title })}</p>
             <div class="reusable-prompts-actions">
-              <button type="button" disabled={props.deleting} onClick={props.onCancelDelete}>
+              <props.ui.Button disabled={props.deleting} onClick={props.onCancelDelete}>
                 {props.t("reusable.form.cancel")}
-              </button>
-              <button
-                type="button"
-                class="reusable-prompts-danger-action"
+              </props.ui.Button>
+              <props.ui.Button
+                variant="danger"
+                busy={props.deleting}
                 disabled={props.deleting}
                 onClick={props.onConfirmDelete}
               >
                 {props.t("reusable.panel.delete")}
-              </button>
+              </props.ui.Button>
             </div>
           </div>
         </Show>
@@ -467,26 +486,24 @@ function PromptRow(props: {
         <Show when={!props.confirmingDelete}>
           <div class="reusable-prompts-actions">
             <Show when={props.onUse}>
-              <button
-                type="button"
-                class="reusable-prompts-primary"
+              <props.ui.Button
+                variant="contrast"
                 disabled={props.deletingAny}
                 onClick={() => props.onUse?.(props.prompt)}
               >
                 {props.t("reusable.panel.use")}
-              </button>
+              </props.ui.Button>
             </Show>
-            <button type="button" disabled={props.deletingAny} onClick={props.onEdit}>
+            <props.ui.Button disabled={props.deletingAny} onClick={props.onEdit}>
               {props.t("reusable.panel.edit")}
-            </button>
-            <button
-              type="button"
-              class="reusable-prompts-danger-action"
+            </props.ui.Button>
+            <props.ui.Button
+              variant="danger"
               disabled={props.deletingAny}
               onClick={props.onDelete}
             >
               {props.t("reusable.panel.delete")}
-            </button>
+            </props.ui.Button>
           </div>
         </Show>
       </article>

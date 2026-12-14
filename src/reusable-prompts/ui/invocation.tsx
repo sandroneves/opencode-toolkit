@@ -14,6 +14,7 @@ export type PromptInvocationTranslator = (
 ) => string
 
 export interface PromptPickerProps {
+  ui: PromptVariableFormProps["ui"]
   api: ReusablePromptsApi
   origin: PromptOrigin
   currentSession: () => MountedSession | undefined
@@ -106,18 +107,17 @@ export function PromptPicker(props: PromptPickerProps) {
       <div class="reusable-prompt-picker-filters">
         <label>
           <span>{props.t("reusable.picker.search")}</span>
-          <input
+          <props.ui.TextInput
+            label={props.t("reusable.picker.search")}
             type="search"
             value={query()}
-            onInput={(event) => setQuery(event.currentTarget.value)}
+            onInput={setQuery}
           />
         </label>
         <label>
           <span>{props.t("reusable.picker.tagFilter")}</span>
-          <select value={activeTag()} onChange={(event) => setActiveTag(event.currentTarget.value)}>
-            <option value="">{props.t("reusable.picker.allTags")}</option>
-            <For each={tags()}>{(tag) => <option value={tag}>{tag}</option>}</For>
-          </select>
+          <props.ui.Select label={props.t("reusable.picker.tagFilter")} value={activeTag()} onChange={setActiveTag}
+            options={[{ value: "", label: props.t("reusable.picker.allTags") }, ...tags().map((tag) => ({ value: tag, label: tag }))]} />
         </label>
       </div>
 
@@ -127,7 +127,7 @@ export function PromptPicker(props: PromptPickerProps) {
       <Show when={failed()}>
         <div class="reusable-prompt-picker-error" role="alert">
           <p>{props.t("reusable.picker.loadFailed")}</p>
-          <button type="button" onClick={() => void load()}>{props.t("reusable.panel.retry")}</button>
+          <props.ui.Button onClick={() => void load()}>{props.t("reusable.panel.retry")}</props.ui.Button>
         </div>
       </Show>
       <Show when={!loading() && !failed() && prompts().length === 0}>
@@ -140,8 +140,8 @@ export function PromptPicker(props: PromptPickerProps) {
         <For each={filteredPrompts()}>
           {(prompt) => (
             <li>
-              <button
-                type="button"
+              <props.ui.Button
+                variant="neutral"
                 class="reusable-prompt-picker-option"
                 disabled={loading() || failed()}
                 onClick={() => props.onSelect(prompt)}
@@ -152,7 +152,7 @@ export function PromptPicker(props: PromptPickerProps) {
                     <For each={prompt.tags}>{(tag) => <span>{tag}</span>}</For>
                   </span>
                 </Show>
-              </button>
+              </props.ui.Button>
             </li>
           )}
         </For>
@@ -169,6 +169,9 @@ export interface PromptVariableFormProps {
       size?: "fit" | "normal" | "large" | "x-large"
       children?: JSX.Element
     }): JSX.Element
+    TextInput(props: { value: string; onInput(value: string): void; label: string; type?: "text" | "search"; disabled?: boolean; invalid?: boolean; class?: string }): JSX.Element
+    Select(props: { options: readonly { value: string; label: string }[]; value: string | undefined; onChange(value: string): void; label: string; class?: string }): JSX.Element
+    Button(props: { children: JSX.Element; onClick?(event: MouseEvent): void; type?: "button" | "submit"; variant?: "neutral" | "contrast" | "danger" | "ghost" | "ghost-muted"; disabled?: boolean; busy?: boolean; class?: string }): JSX.Element
   }
   dialog: DialogHandle
   prompt: PromptRecord
@@ -274,10 +277,10 @@ export function PromptVariableForm(props: PromptVariableFormProps) {
             )}
           </For>
           <div class="reusable-prompt-variable-actions">
-            <button type="submit">{props.t("reusable.variables.insert")}</button>
-            <button type="button" onClick={() => props.dialog.close()}>
+            <props.ui.Button type="submit" variant="contrast">{props.t("reusable.variables.insert")}</props.ui.Button>
+            <props.ui.Button onClick={() => props.dialog.close()}>
               {props.t("reusable.variables.cancel")}
-            </button>
+            </props.ui.Button>
           </div>
         </form>
       </section>

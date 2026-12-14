@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js"
+import type { Ui } from "@opencode/plugin/gui"
 import type { ScheduledTask, Schedule, Destination, BusyPolicy } from "../types"
 import { decodeScheduledPromptSessionKey, encodeScheduledPromptSessionKey } from "./session-selection"
 
@@ -39,6 +40,7 @@ function localDateTimeInput(epoch?: number | string): string {
 }
 
 export function TaskEditor(props: {
+  ui: Ui
   task?: ScheduledTask
   sessions: readonly ScheduledPromptSession[]
   sessionsLoading?: boolean
@@ -48,7 +50,10 @@ export function TaskEditor(props: {
   onCancel: () => void
   onSave: (input: ScheduledPromptInput) => void
 }) {
+  const UI = props.ui
   const [scheduleType, setScheduleType] = createSignal<"once" | "interval">(props.task?.schedule.type ?? "interval")
+  const [destination, setDestination] = createSignal<Destination>(props.task?.destination ?? "target")
+  const [busyPolicy, setBusyPolicy] = createSignal<BusyPolicy>(props.task?.busyPolicy ?? "queue")
   const [sessionQuery, setSessionQuery] = createSignal("")
   const [validationError, setValidationError] = createSignal("")
   const [selectedSessionKey, setSelectedSessionKey] = createSignal(props.task
@@ -69,7 +74,7 @@ export function TaskEditor(props: {
     if (!form.reportValidity()) return
     const data = new FormData(form)
     const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(selectedSessionKey())
-    const type = String(data.get("scheduleType"))
+    const type = scheduleType()
     let schedule: Schedule
 
     if (type === "interval") {
@@ -93,8 +98,8 @@ export function TaskEditor(props: {
       prompt: String(data.get("prompt") ?? "").trim(),
       serverID,
       targetSessionID,
-      destination: String(data.get("destination")) as Destination,
-      busyPolicy: String(data.get("busyPolicy")) as BusyPolicy,
+      destination: destination(),
+      busyPolicy: busyPolicy(),
       schedule,
     })
   }
@@ -114,15 +119,8 @@ export function TaskEditor(props: {
           <span>{props.t("form.title")}</span>
           <input name="title" required maxlength="120" value={props.task?.title ?? ""} />
         </label>
-        <label>
-          <span>{props.t("form.chat")}</span>
-          <input
-            type="search"
-            aria-label={props.t("form.searchChats")}
-            placeholder={props.t("form.searchChats")}
-            value={sessionQuery()}
-            onInput={(event) => setSessionQuery(event.currentTarget.value)}
-          />
+        <div class="scheduled-prompts-session-picker">
+          <UI.TextInput type="search" label={props.t("form.searchChats")} placeholder={props.t("form.searchChats")} value={sessionQuery()} onInput={setSessionQuery} />
           <Show when={props.sessionsLoading}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.loadingChats")}</span>
           </Show>
@@ -132,7 +130,7 @@ export function TaskEditor(props: {
           <Show when={!props.sessionsLoading && props.sessions.length > 0 && filteredSessions().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingChats")}</span>
           </Show>
-          <select name="session" required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
+          <select name="session" aria-label={props.t("form.chat")} required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
             <option value="" disabled selected={!selectedSessionKey()}>{props.t("form.chooseChat")}</option>
             <Show when={retainedSession()}>
               <option value={selectedSessionKey()} selected>{retainedSession()}</option>
@@ -154,7 +152,7 @@ export function TaskEditor(props: {
               )}
             </For>
           </select>
-        </label>
+        </div>
         <label>
           <span>{props.t("form.prompt")}</span>
           <textarea name="prompt" required maxlength="20000" value={props.task?.prompt ?? ""} />
@@ -163,10 +161,10 @@ export function TaskEditor(props: {
           <legend>{props.t("form.schedule")}</legend>
           <label>
             <span>{props.t("form.scheduleType")}</span>
-            <select name="scheduleType" value={scheduleType()} onChange={(event) => setScheduleType(event.currentTarget.value as "once" | "interval")}>
-              <option value="interval">{props.t("form.interval")}</option>
-              <option value="once">{props.t("form.once")}</option>
-            </select>
+            <UI.Select label={props.t("form.scheduleType")} value={scheduleType()} onChange={(value: "once" | "interval") => setScheduleType(value)} options={[
+              { value: "interval", label: props.t("form.interval") },
+              { value: "once", label: props.t("form.once") },
+            ]} />
           </label>
           <Show when={scheduleType() === "interval"}>
             <label>
@@ -196,24 +194,24 @@ export function TaskEditor(props: {
         </fieldset>
         <label>
           <span>{props.t("form.destination")}</span>
-          <select name="destination" value={props.task?.destination ?? "target"}>
-            <option value="target">{props.t("form.destinationTarget")}</option>
-            <option value="task">{props.t("form.destinationTask")}</option>
-            <option value="new">{props.t("form.destinationNew")}</option>
-          </select>
+          <UI.Select label={props.t("form.destination")} value={destination()} onChange={setDestination} options={[
+            { value: "target", label: props.t("form.destinationTarget") },
+            { value: "task", label: props.t("form.destinationTask") },
+            { value: "new", label: props.t("form.destinationNew") },
+          ]} />
         </label>
         <label>
           <span>{props.t("form.busyPolicy")}</span>
-          <select name="busyPolicy" value={props.task?.busyPolicy ?? "queue"}>
-            <option value="queue">{props.t("form.queue")}</option>
-            <option value="idle-only">{props.t("form.skip")}</option>
-          </select>
+          <UI.Select label={props.t("form.busyPolicy")} value={busyPolicy()} onChange={setBusyPolicy} options={[
+            { value: "queue", label: props.t("form.queue") },
+            { value: "idle-only", label: props.t("form.skip") },
+          ]} />
         </label>
         <div class="scheduled-prompts-form-actions">
-          <button type="submit" class="scheduled-prompts-primary" disabled={props.saving}>
+          <UI.Button type="submit" variant="contrast" busy={props.saving}>
             {props.saving ? props.t("form.saving") : props.t("form.save")}
-          </button>
-          <button type="button" onClick={props.onCancel} disabled={props.saving}>{props.t("form.cancel")}</button>
+          </UI.Button>
+          <UI.Button type="button" variant="neutral" onClick={props.onCancel} disabled={props.saving}>{props.t("form.cancel")}</UI.Button>
         </div>
       </form>
     </section>

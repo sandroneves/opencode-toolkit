@@ -666,3 +666,24 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   reload, launch, publication, or deployment occurred.
 - **Next action:** None for local source scope. Any additional host validation
   is a separate user-run step.
+
+## 2026-12-13 — User reports manual scenarios passed
+
+- **Status:** `completed` → `completed`.
+- **Phase / situation:** The user reports testing all manual scenarios listed
+  in the delivery response and says the updated build worked.
+- **Completed since prior entry:** Recorded the user's validation in this
+  execution record, plan, registry, feature spec, and user guide.
+- **User-reported validation:** The reusable-prompts pill is absent; Actions
+  opens the picker with one visible title and description; filling a
+  synthetic variable prompt inserts it into the draft without sending; `/prompt`
+  and the side-panel Use action still open the picker.
+- **Verification:** No source code changed. This turn updated documentation
+  only; no automated tests were rerun. `git diff --check` passed with only
+  LF-to-CRLF working-copy warnings. The earlier automated test, typecheck, and
+  GUI build evidence remains valid.
+- **Decisions / limitations:** The report confirms only those manual scenarios.
+  It does not establish the waived `G01`–`G03`, actual profile-path isolation,
+  slash-collision handling, focus restoration, or broad visual/host
+  compatibility. Preserve it as user-reported evidence, not agent-run testing.
+- **Next action:** None for update `005`.

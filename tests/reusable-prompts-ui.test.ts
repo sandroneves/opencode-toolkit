@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { translate } from "../src/i18n"
 import { filterPrompts, listPromptTags } from "../src/reusable-prompts/ui/filter"
+import { isPromptTitleValid } from "../src/reusable-prompts/ui/manager"
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
 
@@ -140,6 +141,20 @@ describe("reusable prompt manager component contract", () => {
     expect(manager).toContain('props.t("reusable.error.saveFailed")')
   })
 
+  it("blocks blank and whitespace-only titles and announces the field error", () => {
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const editor = manager.slice(manager.indexOf("function PromptEditor"))
+    expect(editor).toContain("titleInvalid")
+    expect(editor).toMatch(/if \(!isPromptTitleValid\(title\(\)\)\)[\s\S]*?setTitleInvalid\(true\)[\s\S]*?return/)
+    expect(editor).toContain('invalid={titleInvalid() && !isPromptTitleValid(title())}')
+    expect(editor).toContain('role="alert"')
+    expect(editor).toContain('props.t("reusable.variables.invalid")')
+    expect(isPromptTitleValid("")).toBe(false)
+    expect(isPromptTitleValid(" \t\n ")).toBe(false)
+    expect(isPromptTitleValid("A prompt")).toBe(true)
+    expect(editor.indexOf("if (!isPromptTitleValid(title()))")).toBeLessThan(editor.indexOf("props.onSave({"))
+  })
+
   it("links invalid whitespace-only variable fields from a focusable submit summary", () => {
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
     const variableForm = invocationUi.slice(invocationUi.indexOf("export function PromptVariableForm"))
@@ -166,5 +181,30 @@ describe("reusable prompt manager component contract", () => {
     expect(styles).toMatch(/@container/)
     expect(styles).not.toMatch(/#[\da-f]{3,8}\b/i)
     expect(styles).not.toMatch(/\b(?:rgb|hsl)a?\s*\(/i)
+  })
+
+  it("uses host controls for supported text, choice, and action controls", () => {
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
+    expect(manager).toContain("ui.TextInput")
+    expect(manager).toContain("ui.Select")
+    expect(manager).toContain("ui.Button")
+    expect(manager).toContain('variant="danger"')
+    expect(manager).toContain('variant="contrast"')
+    expect(invocation).toContain("ui.TextInput")
+    expect(invocation).toContain("ui.Select")
+    expect(invocation).toContain("ui.Button")
+    expect(manager).not.toMatch(/<button|<input|<select/)
+    expect(invocation).not.toMatch(/<input|<select/)
+    expect(invocation).toContain("<textarea")
+  })
+
+  it("inherits host typography and uses reduced-motion-safe panel layouts", () => {
+    const managerStyles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const invocationStyles = source("../src/reusable-prompts/ui/invocation.css")
+    expect(managerStyles).not.toMatch(/font-size:\s*(?:10|11|12)(?:px|\.5px)/)
+    expect(invocationStyles).not.toMatch(/font-size:\s*(?:10|11|12)(?:px|\.5px)/)
+    expect(invocationStyles).toMatch(/@container/)
+    expect(invocationStyles).toMatch(/prefers-reduced-motion:\s*reduce/)
   })
 })

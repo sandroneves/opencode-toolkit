@@ -169,42 +169,41 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
       </header>
 
       <div class="codex-analytics-filters">
-        <label>
+        <div>
           <span>{text(props.locale, "Período")}</span>
-          <select value={range()} onChange={(event) => {
-            const next = event.currentTarget.value as AnalyticsRange
+          <props.ui.Select label={text(props.locale, "Período")} value={range()} options={ranges} onChange={(next) => {
             setRange(next)
             void refresh(next)
-          }}>
-            <For each={ranges}>{(item) => <option value={item.value}>{item.label}</option>}</For>
-          </select>
-        </label>
-        <label>
+          }} />
+        </div>
+        <div>
           <span>{text(props.locale, "Provedor")}</span>
-          <select aria-label={text(props.locale, "Provedor")} value={provider()} onChange={(event) => setProvider(event.currentTarget.value)}>
-            <option value="all">{text(props.locale, "Todos")}</option>
-            <For each={providers()}>{(item) => <option value={item}>{item}</option>}</For>
-          </select>
-        </label>
-        <label>
+          <props.ui.Select
+            label={text(props.locale, "Provedor")}
+            value={provider()}
+            options={[
+              { value: "all", label: text(props.locale, "Todos") },
+              ...providers().map((item) => ({ value: item, label: item })),
+            ]}
+            onChange={setProvider}
+          />
+        </div>
+        <div>
           <span>{text(props.locale, "Sessão + subagentes")}</span>
-          <select value={sessionID()} onChange={(event) => {
-            const next = event.currentTarget.value
+          <props.ui.Select label={text(props.locale, "Sessão + subagentes")} value={sessionID()} options={[
+            { value: "", label: text(props.locale, "Todas") },
+            ...(stats()?.sessionOptions ?? []).map((item) => ({ value: item.id, label: sessionTitle(item.title, props.locale) })),
+          ]} onChange={(next) => {
             setSessionID(next)
             void refresh(range(), next)
-          }}>
-            <option value="">{text(props.locale, "Todas")}</option>
-            <For each={stats()?.sessionOptions ?? []}>
-              {(item) => <option value={item.id}>{sessionTitle(item.title, props.locale)}</option>}
-            </For>
-          </select>
-        </label>
+          }} />
+        </div>
       </div>
 
       <Show when={error()}>
         <div class="codex-analytics-error" role="alert">
           <span>{error()}</span>
-          <button type="button" onClick={() => void refresh()}>{text(props.locale, "Tentar novamente")}</button>
+          <props.ui.Button size="small" variant="neutral" onClick={() => void refresh()}>{text(props.locale, "Tentar novamente")}</props.ui.Button>
         </div>
       </Show>
       <Show when={stats()} fallback={
@@ -250,6 +249,11 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
                     </div>
                   }</For>
                 </div>
+                <ul class="codex-analytics-visually-hidden" aria-label={text(props.locale, "Etapas por dia")}>
+                  <For each={activities()}>{(day) =>
+                    <li>{day.date}: {text(props.locale, "{count} etapas", { count: day.steps })}</li>
+                  }</For>
+                </ul>
               </Show>
             </Show>
           </section>

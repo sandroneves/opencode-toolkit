@@ -124,8 +124,11 @@ execution, dialog lifetime, slash-command collision handling, visual layout,
 actual user-data path isolation, or integration with the existing quota pill
 and scheduler.
 The user waived the `G01`–`G03` Desktop gate and runtime evidence for source-only
-update 005 completion; those behaviors remain unverified and must not be
-claimed as Desktop compatibility. Future host compatibility work requires a
-separate isolated runtime validation. See the
+update 005 completion. The user later reports passing the documented manual
+Actions-menu, modal-heading, variable insertion/no-send, `/prompt`, and panel
+Use scenarios on the updated build. This report is not agent-run verification;
+the waived `G01`–`G03`, profile-path isolation, slash collisions, focus
+restoration, and broad host/visual compatibility remain unverified. Do not
+claim broader Desktop compatibility. See the
 [user guide](../docs/reusable-prompts.md) and the
 [update 005 execution record](../docs/updates/005-reusable-prompt-library/execution.md).

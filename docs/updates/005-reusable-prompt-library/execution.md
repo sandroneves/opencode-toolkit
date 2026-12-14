@@ -447,6 +447,14 @@ menu and have it dispatch the existing reusable-prompts command.
 - Desktop behavior for this latest Actions-menu build was not tested. The
   user's successful earlier command-bar invocation is user-reported only and
   does not validate this new menu path.
+- Subsequent user report (2026-12-13): the user says all manual scenarios in
+  the delivery response passed on the updated build: the reusable-prompt pill
+  is absent; Actions opens the picker with one visible title and description;
+  selecting a synthetic variable prompt inserts into the draft without
+  sending; `/prompt` and side-panel Use still open the picker. This is
+  user-reported validation, not an agent-run check. It does not establish the
+  waived `G01`–`G03`, actual profile isolation, or broad visual/host
+  compatibility.
 
 ## Phase checkpoint: Local library and invocation
 

@@ -245,24 +245,24 @@
 }
 
 .codex-level-green {
-  color: var(--v2-state-fg-success, #22c55e);
+  color: var(--v2-state-fg-success);
 }
 
 .codex-level-yellow {
-  color: var(--v2-state-fg-warning, #eab308);
+  color: var(--v2-state-fg-warning);
 }
 
 .codex-level-red {
-  color: var(--v2-state-fg-danger, #ef4444);
+  color: var(--v2-state-fg-danger);
 }
 
 .codex-level-orange {
-  color: #f59e0b;
+  color: var(--v2-state-fg-warning);
 }
 
 .codex-level-gray,
 .codex-level-unknown {
-  color: var(--v2-text-text-faint, #737373);
+  color: var(--v2-text-text-muted);
 }
 
 .codex-auth-ok {
@@ -352,23 +352,23 @@
 }
 
 .codex-fill-green {
-  background: var(--v2-state-fg-success, #22c55e);
+  background: var(--v2-state-fg-success);
 }
 
 .codex-fill-yellow {
-  background: var(--v2-state-fg-warning, #eab308);
+  background: var(--v2-state-fg-warning);
 }
 
 .codex-fill-orange {
-  background: #f59e0b;
+  background: var(--v2-state-fg-warning);
 }
 
 .codex-fill-red {
-  background: var(--v2-state-fg-danger, #ef4444);
+  background: var(--v2-state-fg-danger);
 }
 
 .codex-fill-gray {
-  background: var(--v2-text-text-faint, #737373);
+  background: var(--v2-text-text-muted);
 }
 
 .codex-fill-unknown {
@@ -395,7 +395,7 @@
 
 .codex-countdown {
   flex: none;
-  color: var(--v2-text-text-weak);
+  color: var(--v2-text-text-muted);
   white-space: nowrap;
 }
 
@@ -500,22 +500,6 @@
   color: var(--v2-state-fg-warning);
 }
 
-.codex-panel-refresh,
-.codex-footer-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  padding: 0;
-  border: 1px solid var(--v2-border-border-muted);
-  border-radius: 6px;
-  background: var(--v2-background-bg-layer-02);
-  color: var(--v2-text-text-muted);
-  cursor: pointer;
-}
-
 .codex-skeleton {
   display: flex;
   flex-direction: column;
@@ -581,23 +565,6 @@
 
 .codex-panel-refresh {
   margin: 0 0 4px auto;
-}
-
-.codex-panel-refresh:hover:not(:disabled),
-.codex-footer-action:hover:not(:disabled) {
-  color: var(--v2-text-text-base);
-}
-
-.codex-panel-refresh:focus-visible,
-.codex-footer-action:focus-visible {
-  outline: 2px solid var(--v2-text-text-accent);
-  outline-offset: 2px;
-}
-
-.codex-panel-refresh:disabled,
-.codex-footer-action:disabled {
-  cursor: default;
-  opacity: 0.6;
 }
 
 .codex-panel-tab {
@@ -723,7 +690,7 @@
   background: var(--v2-background-bg-layer-01);
 }
 
-.codex-analytics-filters label {
+.codex-analytics-filters > div {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -731,25 +698,6 @@
   color: var(--v2-text-text-muted);
   font-size: 10.5px;
   font-weight: 600;
-}
-
-.codex-analytics-filters select {
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--v2-border-border-muted);
-  border-radius: 6px;
-  background: var(--v2-background-bg-layer-02);
-  color: var(--v2-text-text-base);
-  font: inherit;
-  font-size: 11px;
-}
-
-.codex-analytics-filters select:focus-visible,
-.codex-analytics-error button:focus-visible {
-  outline: 2px solid var(--v2-text-text-accent);
-  outline-offset: 2px;
 }
 
 .codex-analytics-content {
@@ -823,9 +771,16 @@
 }
 
 .codex-analytics-token-input { background: var(--v2-text-text-accent); }
-.codex-analytics-token-cache-read { background: #42b8a5; }
-.codex-analytics-token-cache-write { background: #8d79d6; }
-.codex-analytics-token-output { background: #e0a34e; }
+.codex-analytics-token-cache-read {
+  background: repeating-linear-gradient(135deg, var(--v2-text-text-accent) 0 3px, transparent 3px 6px);
+}
+.codex-analytics-token-cache-write {
+  background: repeating-linear-gradient(90deg, var(--v2-text-text-accent) 0 2px, transparent 2px 5px);
+}
+.codex-analytics-token-output {
+  background: var(--v2-text-text-accent);
+  border-inline: 1px solid var(--v2-background-bg-layer-02);
+}
 
 .codex-analytics-tokenlegend {
   display: grid;
@@ -996,7 +951,22 @@
   }
 }
 
+/* Essential panel copy and dense data stay readable at the documented 12px minimum. */
+.codex-usage :is(.codex-subtitle, .codex-header-state, .codex-banner, .codex-badge,
+  .codex-active-label, .codex-status-line, .codex-window-title, .codex-window-percent,
+  .codex-reset, .codex-callout, .codex-empty-text, .codex-state, .codex-updated,
+  .codex-bottom-strip),
+.codex-analytics :is(.codex-subtitle, .codex-analytics-loading, .codex-analytics-filters > div,
+  .codex-analytics-metrics article span, .codex-analytics-section p,
+  .codex-analytics-tokenlegend li, .codex-analytics-day, .codex-analytics-table,
+  .codex-analytics-table th, .codex-analytics-note, .codex-analytics-error) {
+  font-size: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .codex-usage *,
+  .codex-usage *::before,
+  .codex-usage *::after,
   .codex-analytics *,
   .codex-analytics *::before,
   .codex-analytics *::after {

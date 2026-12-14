@@ -224,24 +224,26 @@ export function Dashboard(props: DashboardProps) {
       <div class="codex-footer">
         <div class="codex-footer-row">
           <div class="codex-footer-leading">
-            <button
+            <props.ui.Tooltip value={translate(props.locale, "Uso no site")}>
+            <props.ui.IconButton
               class="codex-footer-action"
-              type="button"
-              aria-label="Uso no site"
-              title="Uso no site"
+              icon="square-arrow-top-right"
+              label={translate(props.locale, "Uso no site")}
+              variant="neutral"
+              size="small"
               onClick={props.openUsage}
-            >
-              <props.ui.Icon name="square-arrow-top-right" size="small" />
-            </button>
-            <button
+            />
+            </props.ui.Tooltip>
+            <props.ui.Tooltip value={translate(props.locale, "Adicionar provedores")}>
+            <props.ui.IconButton
               class="codex-footer-action"
-              type="button"
-              aria-label="Adicionar provedores"
-              title="Adicionar provedores"
+              icon="providers"
+              label={translate(props.locale, "Adicionar provedores")}
+              variant="neutral"
+              size="small"
               onClick={props.openConnections}
-            >
-              <props.ui.Icon name="providers" size="small" />
-            </button>
+            />
+            </props.ui.Tooltip>
             <Show when={footerState().tone !== "success"}>
               <span class={`codex-state codex-state-${footerState().tone}`}>
                 <span class="codex-dot" />

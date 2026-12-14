@@ -88,11 +88,16 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
   const panel = () => (
     <ScheduledPromptsPanel
       api={ipc}
+      ui={ctx.ui}
       currentServerID={() => ctx.sessions.current()?.server.id}
       availableServerIDs={() => ctx.servers.list()}
       locale={ctx.locale.locale()}
       t={t}
-      confirm={(message) => typeof window !== "undefined" && window.confirm(message)}
+      confirm={(message) => ctx.dialogs.confirm({
+        title: message,
+        confirm: t("task.delete"),
+        danger: true,
+      })}
     />
   )
 
@@ -120,11 +125,16 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
       <ctx.ui.SettingsLayout title={t("panel.title")} description={t("settings.body")}>
         <ScheduledPromptsPanel
           api={ipc}
+          ui={ctx.ui}
           currentServerID={() => ctx.sessions.current()?.server.id}
           availableServerIDs={() => ctx.servers.list()}
           locale={ctx.locale.locale()}
           t={t}
-          confirm={(message) => typeof window !== "undefined" && window.confirm(message)}
+          confirm={(message) => ctx.dialogs.confirm({
+            title: message,
+            confirm: t("task.delete"),
+            danger: true,
+          })}
           hideHeader
         />
       </ctx.ui.SettingsLayout>

@@ -9,7 +9,7 @@
 - **Created:** `2026-12-13`
 - **Last updated:** `2026-12-13`
 - **Dedicated session title:** `Atualização 005 - Biblioteca de Prompts - Concluída`
-- **Situation:** Source-only delivery and follow-ups are complete. The user reports that an earlier build successfully created and invoked a prompt through the command-bar shortcut. The duplicate modal heading is removed, the nonworking composer pill is removed per user request, and Saved prompts is available from the existing Actions menu in source. Latest automated checks pass. Desktop behavior for the new Actions-menu path and visual compatibility remain unverified and are not claimed.
+- **Situation:** Source-only delivery and follow-ups are complete. The user reports that the updated build passed the documented manual scenarios: the pill is absent, Actions opens the picker with one heading, prompt variables insert into the draft without sending, and `/prompt` plus panel Use still open the picker. Broader Desktop compatibility, profile isolation, and visual consistency across features remain unverified.
 - **Next action:** None for local source scope. Any validation of the rebuilt Desktop plugin is a separate user-run step; no installation or Desktop launch was performed.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)

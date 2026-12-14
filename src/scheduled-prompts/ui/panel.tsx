@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import type { Ui } from "@opencode/plugin/gui"
 import type { ScheduledTask } from "../types"
 import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
 
@@ -47,14 +48,16 @@ const reasonKeys: Record<string, string> = {
 }
 
 export function ScheduledPromptsPanel(props: {
+  ui: Ui
   api: ScheduledPromptsApi
   currentServerID: () => string | undefined
   availableServerIDs: () => readonly string[]
   locale: string
   t: TranslateText
-  confirm: (message: string) => boolean
+  confirm: (message: string) => Promise<boolean>
   hideHeader?: boolean
 }) {
+  const UI = props.ui
   const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
   const [sessions, setSessions] = createSignal<ScheduledPromptSession[]>([])
   const [loading, setLoading] = createSignal(false)
@@ -187,7 +190,7 @@ export function ScheduledPromptsPanel(props: {
   }
 
   const remove = async (task: ScheduledTask) => {
-    if (!props.confirm(props.t("task.deleteConfirm", { title: task.title }))) return
+    if (!await props.confirm(props.t("task.deleteConfirm", { title: task.title }))) return
     setWorkingID(task.id)
     setError("")
     try {
@@ -229,22 +232,23 @@ export function ScheduledPromptsPanel(props: {
           <h1>{props.t("panel.title")}</h1>
           <p>{props.t("panel.description")}</p>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</button>
+        <UI.Button variant="neutral" size="small" onClick={() => void refresh()} disabled={loading()}>{props.t("panel.refresh")}</UI.Button>
       </header>
       </Show>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
       <div class="scheduled-prompts-toolbar">
         <span class="scheduled-prompts-count">{props.t("panel.count", { count: tasks().length })}</span>
         <Show when={!editorOpen()}>
-          <button type="button" class="scheduled-prompts-primary" onClick={() => void openCreate()}>
+          <UI.Button variant="contrast" onClick={() => void openCreate()}>
             {props.t("panel.create")}
-          </button>
+          </UI.Button>
         </Show>
       </div>
       <Show when={editorOpen() && (editing() ?? "new")} keyed>
         {(task) => (
           <TaskEditor
             task={task === "new" ? undefined : task}
+            ui={props.ui}
             sessions={sessions()}
             sessionsLoading={sessionsLoading()}
             saving={saving()}
@@ -294,12 +298,12 @@ export function ScheduledPromptsPanel(props: {
               <pre>{task.prompt}</pre>
             </details>
             <div class="scheduled-prompts-actions" aria-label={props.t("task.actions", { title: task.title })}>
-              <button type="button" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
+              <UI.Button variant="neutral" size="small" disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
                 {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
-              </button>
-              <button type="button" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</button>
-              <button type="button" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</button>
-              <button type="button" class="scheduled-prompts-danger-action" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</button>
+              </UI.Button>
+              <UI.Button variant="neutral" size="small" disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
+              <UI.Button variant="neutral" size="small" disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
+              <UI.Button variant="danger" size="small" disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
             </div>
             <Show when={task.history?.length}>
               <details class="scheduled-prompts-history">
