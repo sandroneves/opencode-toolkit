@@ -133,6 +133,6 @@ test("provider tab labels are left-aligned with a leading icon", () => {
   assert.ok(usageTab, "expected the usage tab")
   assert.match(quotaTab, /<props\.ui\.Icon name="speed-test" size="small"\s*\/>[\s\S]*?translate\(props\.locale, "Cotas"\)/)
   assert.match(usageTab, /<props\.ui\.Icon name="window-analytics" size="small"\s*\/>[\s\S]*?translate\(props\.locale, "Uso"\)/)
-  assert.match(css, /\.codex-panel-tablist\s*\{[^}]*justify-content:\s*flex-start/)
-  assert.match(css, /\.codex-panel-tab\s*\{[^}]*justify-content:\s*flex-start[^}]*text-align:\s*left/)
+  assert.match(css, /\.codex-panel \.codex-panel-tablist\[role="tablist"\]\s*\{[^}]*justify-content:\s*flex-start/)
+  assert.match(css, /\.codex-panel \.codex-panel-tab\[role="tab"\]\s*\{[^}]*justify-content:\s*flex-start[^}]*text-align:\s*left/)
 })

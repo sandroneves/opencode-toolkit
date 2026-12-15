@@ -590,7 +590,7 @@
   background: var(--v2-background-bg-layer-01);
 }
 
-.codex-panel-tablist {
+.codex-panel .codex-panel-tablist[role="tablist"] {
   display: flex;
   justify-content: flex-start;
   min-width: 0;
@@ -605,7 +605,7 @@
   margin: 0;
 }
 
-.codex-panel-tab {
+.codex-panel .codex-panel-tab[role="tab"] {
   display: flex;
   align-items: center;
   justify-content: flex-start;

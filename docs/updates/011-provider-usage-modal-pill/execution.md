@@ -2,7 +2,7 @@
 
 Plan: [plan.md](plan.md) · History: [history.md](history.md)
 
-Implementation was authorized. Focused tests and evidence are recorded per task. The owner reports completing the manual Desktop validation; detailed case-by-case observations were not supplied. The agent did not make provider requests or install/reload the Desktop plugin.
+Implementation was authorized. Focused tests and evidence are recorded per task. The owner reports completing the original manual Desktop validation; the corrective visual check in Task 011-09 is still open. The agent did not make provider requests or install/reload the Desktop plugin.
 
 ## Phase 1: Provider usage status and modal
 
@@ -277,16 +277,49 @@ Run focused tests while implementing; run all final checks after reconciling all
 
 ## Final checkpoint
 
-- [x] All accepted criteria have automated or user-reported manual validation evidence; case-by-case Desktop observations were not supplied.
+- [ ] All accepted criteria for the reopened scope have evidence; the Task 011-09 Desktop visual check remains open.
 - [x] Desktop validation owner, synthetic Google verification, and OpenRouter key-limit/request-affordability boundary are recorded separately from local tests.
 - [x] The registry, plan and history agree on state and remaining work.
 
-**Authorization:** User explicitly requested implementation: “pode realizar a implementação”.
+**Authorization:** User explicitly requested implementation: “pode realizar a implementação”. For the corrective follow-up, the owner said “isso mesmo, faça” and “isso deve ser feito ainda dentro do escopo da 11”.
 
 **Automated verification before scope extension:** `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts tests/provider-usage-settings.test.ts tests/provider-usage-summary.test.ts tests/provider-usage-format.test.ts tests/quota-adapters.test.ts` — PASS, exit 0; 6 files, 60 tests. `npm test` — PASS, exit 0; 28 files, 298 passed, 1 skipped (299 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (256.14 kB, gzip 70.63 kB). Re-run final checks after tasks 011-07/08 are implemented.
 
 **Final automated verification after scope extension:** `npm test -- tests/provider-usage-panel.test.ts` — PASS, exit 0; 1 file, 5 tests after the stable-tab fix. `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-panel.test.ts` — PASS, exit 0; 2 files, 13 tests after the ARIA target fix. `npm test -- tests/reusable-prompts-storage.test.ts` — PASS, exit 0; 1 file, 11 passed, 1 skipped. Full suite before the latest follow-up: `npm test` — PASS, exit 0; 29 files, 306 passed, 1 skipped (307 total). Latest settled full suite: `npm test` — PASS, exit 0; 29 files, 310 passed, 1 skipped (311 total). Latest `npm run typecheck` — PASS, exit 0. Latest `npm run build:gui` — PASS, exit 0; Vite built `dist/gui-experimental.cjs` (260.36 kB, gzip 71.56 kB). Latest `git diff --check` — PASS, exit 0 (Git reports only working-copy LF-to-CRLF notices). The initial concurrent full-suite attempt timed out in the unrelated storage test; its isolated run and the later full-suite runs passed when run without concurrent build/typecheck.
 
-**User-reported manual validation:** On 2026-12-14, the owner stated: “Atualização completamente validada, você já pode marcar ela como concluída.” This is recorded as validation of the complete update; no individual scenario results were supplied and the agent did not independently observe Desktop rendering or interaction.
+**User-reported manual validation of original scope:** On 2026-12-14, the owner stated: “Atualização completamente validada, você já pode marcar ela como concluída.” This was recorded as validation of the original update; no individual scenario results were supplied and the agent did not independently observe Desktop rendering or interaction.
 
-**Not performed by the agent:** Desktop rendering/interaction, installed plugin update/reload, and authenticated provider requests. Google automated tests use mocked credentials and responses only. The owner report closes the update; it does not change the boundary on agent-run authenticated requests or host operations.
+**Current follow-up:** The owner reports that tab titles still appeared centered and confirmed the correction belongs within Update 011. The new CSS has not been visually checked in Desktop; owner validation in Task 011-09 remains open.
+
+**Not performed by the agent:** Desktop rendering/interaction after the latest CSS change, installed plugin update/reload, and authenticated provider requests. Google automated tests use mocked credentials and responses only.
+
+### Task 011-09: Enforce left-aligned provider tab labels against host styles
+
+**Description:** Correct the reported visual centering of the `Cotas`/`Uso` tab group and its icon-label content while keeping the change inside the existing Task 011-07 scope.
+
+**Dependencies:** Task 011-07 (existing provider tab implementation).
+
+**Files or interfaces:** `src/provider-usage/ui/dashboard.css`, `tests/provider-usage-ui-adoption.test.ts`, `tests/provider-usage-layout.test.ts`.
+
+**Acceptance criteria:**
+
+- [x] Toolkit-scoped tablist rules place the tab group at the left with selectors more specific than generic role-based tablist rules.
+- [x] Toolkit-scoped tab-button rules align each icon and localized title from the left, with the icon first, using selectors more specific than generic role-based tab rules.
+- [x] Existing labels, keyboard navigation, selected state, refresh placement, and ARIA relationships remain unchanged.
+
+**Verification:**
+
+- [x] Automated: add a focused regression assertion first; it failed against the existing single-class selectors, then passed after strengthening the CSS selectors.
+- [x] Automated: `npm test -- tests/provider-usage-layout.test.ts tests/provider-usage-ui-adoption.test.ts` — PASS, exit 0; 2 files, 15 tests.
+- [x] Automated: `npm test -- tests/quota-adapters.test.ts` — PASS, exit 0; 1 file, 19 tests (isolated follow-up for two timeouts in the first full-suite run).
+- [x] Automated: final `npm test` — PASS, exit 0; 29 files, 311 passed, 1 skipped (312 total). `npm run typecheck` — PASS, exit 0. `npm run build:gui` — PASS, exit 0; `dist/gui-experimental.cjs` 260.55 kB, gzip 71.60 kB. `git diff --check` — PASS, exit 0.
+
+**Manual/Desktop validation:**
+
+- [ ] Owner loads the updated build and checks both `Cotas` and `Uso` on the ComposerPill popover and right-side panel. Expected: each tab's icon and title start at the left, icon before title; the tab group itself does not sit centered. Agent must not install/reload the plugin.
+
+**Results / evidence:**
+
+- Regression test first failed against the prior `.codex-panel-tablist`/`.codex-panel-tab` selectors because it required tablist and tab selectors scoped through `.codex-panel` and qualified by their ARIA roles.
+- The initial full-suite attempt also reported that `tests/provider-usage-layout.test.ts` could not find the renamed compound-selector rule and two `quota-adapters.test.ts` cases timed out under suite load. Updated the layout helper to target the scoped role selector; `quota-adapters.test.ts` passed alone, and the next full-suite run passed. No assertion was skipped or weakened.
+- Updated `dashboard.css` with the more-specific `.codex-panel .codex-panel-tablist[role="tablist"]` and `.codex-panel .codex-panel-tab[role="tab"]` selectors. Markup, icon/title order, labels, keyboard handling, and ARIA behavior are unchanged.
