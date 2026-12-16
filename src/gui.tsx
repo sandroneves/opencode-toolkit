@@ -12,7 +12,7 @@ import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } fr
 import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, supportsCredentialActivation, usageText } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
-import { ProviderUsageSettings, decodeFailoverModelValue, encodeFailoverModelValue, type FailoverModelOption } from "./provider-usage/ui/settings"
+import { ProviderUsageSettings, decodeFailoverModelValue, dedupeFailoverModelOptions, encodeFailoverModelValue, withPendingPresetProvider, type FailoverModelOption } from "./provider-usage/ui/settings"
 import type { FailoverDestination, ProviderFailoverPolicy } from "./provider-usage/failover-policy"
 import { defaultProviderFailoverPolicy } from "./provider-usage/failover-policy"
 import { accountQuotaState, decideProviderFailover } from "./provider-usage/failover-decision"
@@ -75,6 +75,13 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const [failoverPolicies, setFailoverPolicies] = createSignal<ProviderFailoverPolicy[]>([])
     const [failoverModels, setFailoverModels] = createSignal<FailoverModelOption[]>([])
     const [failoverBusy, setFailoverBusy] = createSignal(false)
+    // Owned here, outside the Settings page component, so choosing "preset"
+    // without a destination yet survives the host remounting the settings
+    // page when the destination Select is opened/focused.
+    const [pendingPresetProviders, setPendingPresetProviders] = createSignal<ReadonlySet<string>>(new Set())
+    const setPendingPresetProvider = (providerID: string, pending: boolean) => {
+      setPendingPresetProviders((current) => withPendingPresetProvider(current, providerID, pending))
+    }
     const autoFailoverApplied = new Set<string>()
     let autoFailoverInFlight = false
     let failoverPoliciesLoaded = false
@@ -221,14 +228,19 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const currentModelClient = () => ctx.sessions.current()?.server.client ?? ctx.client
     let failoverModelsInflight: Promise<FailoverModelOption[]> | undefined
     let failoverModelsLoaded = false
+    let failoverModelsClient: typeof ctx.client | undefined
     const loadFailoverModels = (client: typeof ctx.client, force = false): Promise<FailoverModelOption[]> => {
-      if (!force && failoverModelsLoaded) return Promise.resolve(failoverModels())
+      // Only reuse the cache for the client it was loaded from, and never
+      // cache an empty/failed catalog: the first client tried at setup may
+      // be a fallback with no chat models, which must not block a retry
+      // from the current session's client.
+      if (!force && failoverModelsLoaded && failoverModelsClient === client) return Promise.resolve(failoverModels())
       if (failoverModelsInflight) return failoverModelsInflight
       failoverModelsInflight = (async () => {
         try {
           const output = await client.model.list({ types: ["chat"] })
           const rows = Array.isArray(output.data) ? output.data : []
-          const models = rows
+          const models = dedupeFailoverModelOptions(rows
             .filter((model) => model.enabled && model.providerID && model.id)
             .map((model) => ({
               providerID: String(model.providerID),
@@ -240,16 +252,17 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
               providerID: model.providerID,
               modelID: model.modelID,
               label: `${model.providerID} · ${model.name}`,
-            }))
+            })))
           if (!stopped) {
             setFailoverModels(models)
-            failoverModelsLoaded = true
+            failoverModelsLoaded = models.length > 0
+            if (models.length > 0) failoverModelsClient = client
           }
           return models
         } catch {
           if (!stopped) {
             setFailoverModels([])
-            failoverModelsLoaded = true
+            failoverModelsLoaded = false
           }
           return []
         } finally {
@@ -567,7 +580,6 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       id: "toolkit",
       title: "Toolkit",
       render: () => {
-        void loadFailoverModels(currentModelClient())
         return (
           <ProviderUsageSettings
             ui={ctx.ui}
@@ -587,6 +599,9 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             failoverModels={failoverModels}
             onFailoverPolicyChange={(policy) => void saveFailoverPolicy(policy)}
             failoverBusy={failoverBusy}
+            pendingPresetProviders={pendingPresetProviders}
+            onPendingPresetProviderChange={setPendingPresetProvider}
+            onFailoverModelsRequested={() => void loadFailoverModels(currentModelClient())}
           />
         )
       },
@@ -663,6 +678,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     if (typeof window !== "undefined") window.addEventListener("resize", updateViewportWidth)
     void refresh()
     void loadFailoverPoliciesOnce()
+    void loadFailoverModels(currentModelClient())
     void (async () => {
       try {
         const stream = ctx.client.event.subscribe({

@@ -79,3 +79,11 @@
 - **Decisions / blockers:** No remaining local source work. No commit, installation, publication, live-account, or Desktop visual validation was performed by the agent.
 - **Verification:** `npm test` exit 0 (33 files, 421 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0.
 - **Next action:** None for the local source scope. Optional: owner runs the Desktop validation cases from the delivery.
+
+## 2026-12-16 — Corrective fix: destination Select row disappeared
+
+- **Status:** `completed` → `completed`.
+- **Phase / situation:** Post-completion corrective fix within the completed local source scope; Desktop observation remains user-run.
+- **Completed since prior entry:** Root cause was component-local pending-preset state plus a render-time model-catalog load in Settings: opening/focusing the destination `Ui.Select` could remount the settings page, reset the pending preset, and hide the destination row. The pending state is now owned by the GUI setup across mounts, model loading moved out of render (setup/mount/preset choice) with per-client non-empty caching, and model options are deduped by exact provider/model pair.
+- **Verification:** Focused Settings/UI tests and `npm run typecheck` passed in the UI lane; orchestrator reran `npm test` exit 0 (33 files, 424 passed, 1 skipped), `npm run typecheck` exit 0, `npm run build:gui` exit 0, and `git diff --check` exit 0. Desktop click behavior was not agent-observed.
+- **Next action:** None for the local source scope. Optional: owner confirms in Desktop that the destination row stays visible while the Select is open.

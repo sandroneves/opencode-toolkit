@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js"
+import { For, Show, createMemo, createSignal, onMount } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
 import type { AppLocaleSource } from "../format"
 import { bestFirstAccountOrder, usageText } from "../format"
@@ -30,6 +30,42 @@ export function decodeFailoverModelValue(value: string): FailoverDestination | u
   }
 }
 
+/** Returns a new set with the provider marked (or unmarked) as a pending preset choice. */
+export function withPendingPresetProvider(
+  current: ReadonlySet<string>,
+  providerID: string,
+  pending: boolean,
+): ReadonlySet<string> {
+  const normalized = providerID.trim().toLowerCase()
+  if (!normalized || current.has(normalized) === pending) return current
+  const next = new Set(current)
+  if (pending) next.add(normalized)
+  else next.delete(normalized)
+  return next
+}
+
+export function isPendingPresetProvider(
+  current: ReadonlySet<string> | undefined,
+  providerID: string,
+): boolean {
+  return Boolean(current?.has(providerID.trim().toLowerCase()))
+}
+
+/** Keeps the first option per exact providerID + modelID pair; Ui.Select requires unique values. */
+export function dedupeFailoverModelOptions(
+  models: readonly FailoverModelOption[],
+): FailoverModelOption[] {
+  const seen = new Set<string>()
+  const unique: FailoverModelOption[] = []
+  for (const model of models) {
+    const key = JSON.stringify([model.providerID, model.modelID])
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(model)
+  }
+  return unique
+}
+
 const FALLBACK_MODES: readonly FailoverFallbackMode[] = ["stop", "ask", "preset"]
 
 export function ProviderUsageSettings(props: {
@@ -45,27 +81,37 @@ export function ProviderUsageSettings(props: {
   failoverModels?: () => readonly FailoverModelOption[]
   onFailoverPolicyChange?: (policy: ProviderFailoverPolicy) => void
   failoverBusy?: () => boolean
+  // Lifted by the GUI setup so a pending preset choice survives this page
+  // being remounted (e.g. when the host opens/focuses the destination Select).
+  pendingPresetProviders?: () => ReadonlySet<string>
+  onPendingPresetProviderChange?: (providerID: string, pending: boolean) => void
+  onFailoverModelsRequested?: () => void
 }) {
   const providers = createMemo(() => providerUsageOptions(props.data()?.accounts ?? []))
-  const models = createMemo(() => props.failoverModels?.() ?? [])
+  const models = createMemo(() => dedupeFailoverModelOptions(props.failoverModels?.() ?? []))
   const busy = () => props.failoverBusy?.() ?? false
   const canWrite = () => Boolean(props.onFailoverPolicyChange) && !busy()
-  // A preset choice without a saved destination cannot be persisted yet;
-  // keep it local until a destination model is picked.
-  const [pendingPreset, setPendingPreset] = createSignal<ReadonlySet<string>>(new Set())
+  // A preset choice without a saved destination cannot be persisted yet.
+  // The GUI owns this state across mounts; the local signal is only a
+  // fallback for callers that do not lift it.
+  const [localPendingPreset, setLocalPendingPreset] = createSignal<ReadonlySet<string>>(new Set())
+  const pendingPreset = () => props.pendingPresetProviders?.() ?? localPendingPreset()
 
   const effectiveMode = (providerID: string, policy: ProviderFailoverPolicy): FailoverFallbackMode =>
-    pendingPreset().has(providerID.toLowerCase()) ? "preset" : policy.fallbackMode
+    isPendingPresetProvider(pendingPreset(), providerID) ? "preset" : policy.fallbackMode
 
   const markPendingPreset = (providerID: string, pending: boolean) => {
-    const normalized = providerID.toLowerCase()
-    setPendingPreset((current) => {
-      const next = new Set(current)
-      if (pending) next.add(normalized)
-      else next.delete(normalized)
-      return next
-    })
+    if (props.onPendingPresetProviderChange) {
+      props.onPendingPresetProviderChange(providerID, pending)
+    } else {
+      setLocalPendingPreset((current) => withPendingPresetProvider(current, providerID, pending))
+    }
   }
+
+  // Load the model catalog on mount, never during render: a render-time
+  // load can update signals while the host is opening the Select and
+  // remount this page, which previously dropped the pending preset row.
+  onMount(() => props.onFailoverModelsRequested?.())
 
   const policyFor = (providerID: string): ProviderFailoverPolicy => {
     const found = props.failoverPolicies?.()?.find(
@@ -82,6 +128,7 @@ export function ProviderUsageSettings(props: {
     const policy = policyFor(providerID)
     if (fallbackMode === "preset" && !policy.destination) {
       markPendingPreset(providerID, true)
+      props.onFailoverModelsRequested?.()
       return
     }
     markPendingPreset(providerID, false)

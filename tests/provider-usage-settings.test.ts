@@ -9,6 +9,11 @@ import {
   setProviderSelected,
 } from "../src/provider-usage/preferences"
 import { bestFirstAccountOrder, quotaPillSummary } from "../src/provider-usage/format"
+import {
+  dedupeFailoverModelOptions,
+  isPendingPresetProvider,
+  withPendingPresetProvider,
+} from "../src/provider-usage/ui/settings"
 import type { ProviderUsageAccount } from "../src/provider-usage/rpc"
 
 function account(overrides: Partial<ProviderUsageAccount> = {}): ProviderUsageAccount {
@@ -244,4 +249,81 @@ test("gui runs automatic failover once per episode behind session and activation
   // The shared model applier serves the manual and both automatic flows.
   assert.ok((gui.match(/applyFailoverModel\(composer,/g) ?? []).length >= 3)
   assert.match(gui, /"Trocar de conta"/)
+})
+
+test("pending preset choice survives a Settings remount because the GUI setup owns the state", () => {
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  // The lifted signal lives in the GUI setup, outside the page component.
+  assert.match(gui, /const \[pendingPresetProviders, setPendingPresetProviders\] = createSignal<ReadonlySet<string>>\(new Set\(\)\)/)
+  assert.match(gui, /pendingPresetProviders=\{pendingPresetProviders\}/)
+  assert.match(gui, /onPendingPresetProviderChange=\{setPendingPresetProvider\}/)
+  assert.match(settings, /pendingPresetProviders\?\./)
+  assert.match(settings, /props\.onPendingPresetProviderChange\(providerID, pending\)/)
+
+  // Simulate the lifecycle: the first mount marks "preset" for OpenAI, then
+  // the host remounts the page (new component instance, same lifted state in
+  // the GUI setup). The remounted instance must still resolve to "preset",
+  // so the destination row does not disappear when its Select is opened.
+  let lifted: ReadonlySet<string> = new Set()
+  const guiSetter = (providerID: string, pending: boolean) => {
+    lifted = withPendingPresetProvider(lifted, providerID, pending)
+  }
+  guiSetter("OpenAI", true)
+  const remountedPendingPreset = () => lifted
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "openai"), true)
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "anthropic"), false)
+
+  // Picking a destination (or switching the mode away) clears the pending
+  // flag; marking is case-insensitive and idempotent.
+  guiSetter("OPENAI", false)
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "openai"), false)
+  assert.equal(withPendingPresetProvider(lifted, "openai", false), lifted)
+})
+
+test("Settings render does not load failover models; loading happens on mount/setup and on preset choice", () => {
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  const render = gui.slice(gui.indexOf("ctx.add(SettingsPage"), gui.indexOf("ctx.add(ComposerPill"))
+  assert.ok(render.length > 0, "expected a SettingsPage registration")
+  // Registering the onFailoverModelsRequested callback in JSX is fine; it is
+  // only invoked from the mount hook / preset choice. The render body itself
+  // must not call the loader (previously: `void loadFailoverModels(...)`).
+  const renderWithoutCallback = render.replace(
+    /onFailoverModelsRequested=\{\(\) => void loadFailoverModels\(currentModelClient\(\)\)\}/,
+    "",
+  )
+  assert.doesNotMatch(renderWithoutCallback, /loadFailoverModels|currentModelClient/, "render must not trigger a model load")
+
+  // The catalog is requested from the component mount hook and when the
+  // user chooses preset without a destination, plus once at GUI setup.
+  assert.match(settings, /onMount\(\(\) => props\.onFailoverModelsRequested\?\.\(\)\)/)
+  assert.match(settings, /markPendingPreset\(providerID, true\)\s*props\.onFailoverModelsRequested\?\.\(\)/)
+  assert.match(gui, /onFailoverModelsRequested=\{\(\) => void loadFailoverModels\(currentModelClient\(\)\)\}/)
+  const setupKick = gui.indexOf("void loadFailoverModels(currentModelClient())", gui.indexOf("void loadFailoverPoliciesOnce()"))
+  assert.ok(setupKick > 0, "setup should preload failover models outside render")
+  // An empty catalog from a fallback client must not be cached as loaded.
+  assert.match(gui, /failoverModelsLoaded = models\.length > 0/)
+  assert.match(gui, /failoverModelsClient === client/)
+})
+
+test("failover model options are deduped by exact provider and model ID", () => {
+  assert.deepEqual(
+    dedupeFailoverModelOptions([
+      { providerID: "openai", modelID: "gpt-5", label: "openai · GPT-5" },
+      { providerID: "openai", modelID: "gpt-5", label: "duplicate label" },
+      { providerID: "openrouter", modelID: "gpt-5", label: "openrouter · GPT-5" },
+      { providerID: "openai", modelID: "gpt-5-mini", label: "openai · GPT-5 mini" },
+    ]),
+    [
+      { providerID: "openai", modelID: "gpt-5", label: "openai · GPT-5" },
+      { providerID: "openrouter", modelID: "gpt-5", label: "openrouter · GPT-5" },
+      { providerID: "openai", modelID: "gpt-5-mini", label: "openai · GPT-5 mini" },
+    ],
+  )
+
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+  assert.match(settings, /dedupeFailoverModelOptions\(props\.failoverModels\?\.\(\) \?\? \[\]\)/)
 })
