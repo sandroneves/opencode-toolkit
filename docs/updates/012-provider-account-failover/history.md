@@ -1,0 +1,72 @@
+# Update History — 012: Automatic Account Failover on Provider Quota Exhaustion
+
+## 2026-12-15 — Initial registration
+
+- **Status:** New → `pending`.
+- **Phase / situation:** Conceptual proposal recorded; safe per-account routing and provider eligibility are unverified.
+- **Completed since prior entry:** Reserved ID `012`, recorded the proposal and draft checklist, and verified the dedicated session title as `Atualização 012 - Troca automática de conta por cota - Pendente`.
+- **Decisions / blockers:** The trigger is confirmed exhaustion of an account's usage quota; the requested switch stays within the same provider. The initial provider and whether V1 may retry the interrupted request are open. The proposed default is to apply the switch to the next request only.
+- **Verification:** Product tests and live/provider-account verification not run; no code, credentials, or configuration changed.
+- **Next action:** Confirm the first provider and V1 continuation behavior before completing the feasibility review.
+
+## 2026-12-15 — Read-only feasibility checkpoint
+
+- **Status:** `pending` → `pending`.
+- **Completed since prior entry:** Reviewed the Toolkit quota and manual activation paths and the OpenCode V2 credential and retry contracts linked in the plan.
+- **Decisions / blockers:** The documented activation changes the saved credential active for an integration, not an explicitly session-scoped binding. The owner must decide whether that broader scope is allowed if no narrower option is available.
+- **Verification:** Source and documentation review only; activation, request routing, and retry behavior were not exercised.
+- **Next action:** Confirm the first provider and V1 continuation behavior before completing the feasibility review.
+
+## 2026-12-15 — Toolkit Settings and cross-provider fallback
+
+- **Status:** `pending` → `pending`.
+- **Phase / situation:** Configurable same-provider and cross-provider fallback recorded; routing and Desktop behavior are unverified.
+- **Completed since prior entry:** Expanded the conceptual scope and draft checklist to capture opt-in account switching in Toolkit Settings, a predefined cross-provider model, and an explicit choice when a fallback cannot be applied.
+- **Decisions / blockers:** Exact provider/model presets and the stop-with-notice policy are proposals. The first provider, activation scope, and continuation behavior remain open.
+- **Verification:** Documentation only; no Settings implementation, account or configuration changes, or runtime checks.
+- **Next action:** Confirm the first provider, activation scope, and whether a cross-provider route is an exact provider/model pair.
+
+## 2026-12-15 — Conceptual and technical planning complete
+
+- **Status:** `pending` → `pending`.
+- **Phase / situation:** Conceptual and technical plans complete; native automatic routing and provider eligibility are unverified.
+- **Completed since prior entry:** Recorded the scope, Settings behavior, data flow, affected contracts, criteria, exact verification commands, and capability-gated implementation path. The owner requested completion of the conceptual and technical plan, not implementation or execution of the experiment. The dedicated session title was verified again.
+- **Decisions / blockers:** V1 planning baseline uses an exact destination pair, OpenAI/Codex OAuth as the first candidate, only the next explicit submission, and local session isolation. Review found the pinned Desktop GUI can select a model for subsequent requests but does not establish native automatic interception. Integration-wide credential activation is excluded. Record each feature independently at the feasibility checkpoint before offering it.
+- **Verification:** Read-only source, installed version metadata, and pinned SDK declaration review. The plan validator (`python "$HOME/.config/opencode/skills/tlc-plan/scripts/validate_plan.py" docs/updates/012-provider-account-failover/plan.md --strict`) and `git diff --check` passed with exit 0. No runtime experiment, product tests, provider calls, or configuration changes were performed.
+- **Next action:** Obtain authorization for the isolated feasibility checkpoint `012-01`.
+
+## 2026-12-15 — Optional pause for scheduled prompts
+
+- **Status:** `pending` → `pending`.
+- **Phase / situation:** Plan includes an opt-in pause for affected scheduled prompts; routing and scheduler feasibility are unverified.
+- **Completed since prior entry:** Added per-provider Settings opt-in, scheduler pre-dispatch guard, criteria for unaffected tasks and no cancellation of dispatched work, and checklist task `012-05`.
+- **Decisions / blockers:** The proposed default is off; manual resume without replay is recommended but not confirmed. Scheduler provider/account attribution requires evidence independent of native Desktop routing.
+- **Verification:** Documentation and read-only scheduler inspection only; no runtime experiments, scheduled runs, or configuration changes.
+- **Next action:** Confirm the resume policy and obtain authorization for the isolated feasibility checkpoint `012-01`.
+
+## 2026-12-16 — Phase A implementation authorized
+
+- **Status:** `pending` → `in_progress`.
+- **Phase / situation:** Phase A reduced slice authorized and in progress; automatic isolated routing remains unavailable pending `012-01`.
+- **Completed since prior entry:** The owner instructed `aplique a atualização`. An architecture review rejected per-request credential-header injection for this build and limited implementation to persisted policy, a pure decision engine, explicit manual session-model recovery, and scheduler pause/resume plumbing without automatic attribution or dispatch.
+- **Decisions / blockers:** Manual resume with no catch-up is adopted. Capabilities are `sameProviderAccountBinding: false`, `automaticCrossProvider: false`, `manualSessionModelRecovery: true`, and `scheduledPauseAttribution: false`. No live accounts, providers, installed copy, or host configuration are in scope.
+- **Verification:** Architecture and pinned-SDK declaration review only; implementation and runtime evidence are pending.
+- **Next action:** Implement and verify the Phase A policy, manual recovery, and scheduler pause/resume plumbing.
+
+## 2026-12-16 — Phase A implementation and automated verification
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** Phase A implemented and automatically verified; automatic isolated routing and Desktop visual validation remain open.
+- **Completed since prior entry:** Persisted fail-closed per-provider policy via server storage/RPC with capability flags; added a pure quota/failover decision engine; added explicit user-confirmed session-model recovery for preset/ask flows; added scheduler quota-pause fields and manual resume without catch-up. Automatic same-provider binding, automatic cross-provider routing at send time, and automatic scheduler attribution remain unavailable.
+- **Decisions / blockers:** Header credential injection and integration-wide automatic activation remain rejected for this build. `012-01` runtime/Desktop evidence is still required before enabling any false capability.
+- **Verification:** `npm test` exit 0 (32 files, 391 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. No Desktop visual, isolated runtime experiment, live provider, or live account validation was run.
+- **Next action:** Run the isolated `012-01` feasibility/Desktop validation before enabling any automatic capability.
+
+## 2026-12-16 — Phase B local implementation complete
+
+- **Status:** `in_progress` → `in_progress`.
+- **Phase / situation:** Phase B implemented locally and automatically verified; Desktop visual validation remains open.
+- **Completed since prior entry:** Enabled opt-in account-switch and scheduled-pause Settings; added episode-guarded automatic account activation for future requests and routed-session preset/ask preparation; added server `failoverPrepareScheduled` plus a fail-closed scheduler guard on due ticks and run-now; updated capabilities to `automaticCrossProvider: true` and `scheduledPauseAttribution: true` while keeping `sameProviderAccountBinding: false`.
+- **Decisions / blockers:** The owner instructed finishing all remaining local work in one delivery. Header injection and replay remain rejected. Desktop visual/manual validation is the only remaining execution evidence.
+- **Verification:** `npm test` exit 0 (33 files, 421 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. No Desktop visual or live provider/account validation was run by the agent.
+- **Next action:** Owner runs the Desktop validation cases in the delivery, then Update 012 can close.

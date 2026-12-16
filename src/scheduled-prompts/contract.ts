@@ -16,7 +16,11 @@ export const ScheduledTaskSchema = Schema.Struct({
   busyPolicy: Schema.Literals(["queue", "idle-only"]),
   schedule: Schedule,
   status: Schema.Literals(["active", "paused", "done"]),
-  nextDueAt: Schema.Number, createdAt: Schema.optional(Schema.Number),
+  nextDueAt: Schema.Number,
+  pauseReason: Schema.optional(Schema.String),
+  pauseProviderID: Schema.optional(Schema.String),
+  pausedAt: Schema.optional(Schema.Number),
+  createdAt: Schema.optional(Schema.Number),
   taskSessionID: Schema.optional(Schema.String), history: Schema.Array(Run),
 })
 const TaskInput = Schema.Struct({

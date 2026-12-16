@@ -14,6 +14,19 @@ import {
   type ProviderUsageAccount,
   type ProviderUsageResult,
 } from "./rpc"
+import {
+  FAILOVER_CAPABILITIES,
+  defaultProviderFailoverPolicy,
+  normalizeProviderFailoverPolicies,
+  normalizeProviderFailoverPolicy,
+  upsertProviderFailoverPolicy,
+  type ProviderFailoverPolicy,
+} from "./failover-policy"
+import {
+  accountMinKnownRemainingPercent,
+  accountQuotaState,
+  earliestFutureResetAt,
+} from "./failover-decision"
 
 const USAGE_URL = "https://chatgpt.com/backend-api/codex/usage"
 const CACHE_MS = 15_000
@@ -22,13 +35,24 @@ interface IntegrationApi extends QuotaIntegrationApi {
   get(input: { integrationID: string }): Promise<{ data: { connections: ConnectionInfo[] } }>
 }
 
+export interface FailoverPolicyStorage {
+  get(key: string): Promise<unknown>
+  set(key: string, value: unknown): Promise<void>
+}
+
 interface ProviderUsageOptions {
   integration: IntegrationApi
   activate: (input: { credentialID: string }) => Promise<unknown>
   fetch?: typeof fetch
   readQuotaAccounts?: (integration: QuotaIntegrationApi) => Promise<ProviderQuotaAccount[]>
   readAnalytics?: (range: AnalyticsRange, sessionID?: string) => Promise<AnalyticsStats>
+  storage?: FailoverPolicyStorage
 }
+
+const FAILOVER_STORAGE_KEY = "failover-policy.v1"
+const FAILOVER_LOAD_ERROR = "Não foi possível carregar a política de alternância"
+const FAILOVER_SAVE_ERROR = "Não foi possível salvar a política de alternância"
+const FAILOVER_INVALID_ERROR = "Política de alternância inválida"
 
 const ANALYTICS_RANGES = new Set<AnalyticsRange>(["today", "24h", "7d", "30d", "90d", "all"])
 const MAX_SESSION_ID_LENGTH = 256
@@ -222,18 +246,241 @@ export function createProviderUsageHandlers(options: ProviderUsageOptions) {
     }
     return (options.readAnalytics ?? readAnalyticsFromDatabase)(input.range as AnalyticsRange, sessionID as string | undefined)
   }
-  return { read, activate, analytics }
+
+  let memoryPolicies: ProviderFailoverPolicy[] = []
+  const failoverCapabilities = () => ({ ...FAILOVER_CAPABILITIES })
+  const loadFailoverPolicies = async (): Promise<ProviderFailoverPolicy[]> => {
+    if (!options.storage) return normalizeProviderFailoverPolicies(memoryPolicies)
+    const raw = await options.storage.get(FAILOVER_STORAGE_KEY)
+    return normalizeProviderFailoverPolicies(raw)
+  }
+  const saveFailoverPolicies = async (policies: ProviderFailoverPolicy[]): Promise<void> => {
+    const snapshot = normalizeProviderFailoverPolicies(policies)
+    if (!options.storage) {
+      memoryPolicies = snapshot
+      return
+    }
+    await options.storage.set(FAILOVER_STORAGE_KEY, { version: 1, policies: snapshot })
+  }
+  const failoverRead = async () => {
+    try {
+      const policies = await loadFailoverPolicies()
+      return { ok: true as const, policies, capabilities: failoverCapabilities() }
+    } catch {
+      return {
+        ok: false as const,
+        policies: [] as ProviderFailoverPolicy[],
+        capabilities: failoverCapabilities(),
+        error: FAILOVER_LOAD_ERROR,
+      }
+    }
+  }
+  const failoverWrite = async (input?: { policy?: unknown }) => {
+    let current: ProviderFailoverPolicy[]
+    try {
+      current = await loadFailoverPolicies()
+    } catch {
+      return {
+        ok: false as const,
+        policies: [] as ProviderFailoverPolicy[],
+        capabilities: failoverCapabilities(),
+        error: FAILOVER_LOAD_ERROR,
+      }
+    }
+    let next: ProviderFailoverPolicy[]
+    try {
+      next = upsertProviderFailoverPolicy(current, normalizeProviderFailoverPolicy(input?.policy))
+    } catch {
+      return {
+        ok: false as const,
+        policies: current,
+        capabilities: failoverCapabilities(),
+        error: FAILOVER_INVALID_ERROR,
+      }
+    }
+    try {
+      await saveFailoverPolicies(next)
+    } catch {
+      return {
+        ok: false as const,
+        policies: current,
+        capabilities: failoverCapabilities(),
+        error: FAILOVER_SAVE_ERROR,
+      }
+    }
+    return { ok: true as const, policies: next, capabilities: failoverCapabilities() }
+  }
+
+  const failoverPrepareScheduled = async (input?: { providerID?: unknown; accountID?: unknown }) => {
+    const providerID = typeof input?.providerID === "string" ? input.providerID.trim().toLowerCase() : ""
+    const none = (reason: string) => ({ pause: false, action: "none" as const, providerID, reason })
+    if (!providerID || providerID.length > 128) return none("unknown-attribution")
+
+    let policy: ProviderFailoverPolicy
+    try {
+      const policies = await loadFailoverPolicies()
+      policy = policies.find((entry) => entry.providerID === providerID)
+        ?? defaultProviderFailoverPolicy(providerID)
+    } catch {
+      return none("unknown-quota")
+    }
+    const switchEnabled = policy.accountSwitchEnabled === true
+    const pauseEnabled = policy.pauseScheduledPrompts === true
+    if (!switchEnabled && !pauseEnabled) return none("setting-disabled")
+
+    const accountsForProvider = (result?: ProviderUsageResult): ProviderUsageAccount[] => (
+      Array.isArray(result?.accounts)
+        ? result.accounts.filter((account) => account &&
+            typeof account.id === "string" &&
+            typeof account.providerID === "string" &&
+            account.providerID.trim().toLowerCase() === providerID)
+        : []
+    )
+    const needsFreshRead = (result?: ProviderUsageResult): boolean => {
+      if (!result || result.ok !== true) return true
+      const providerAccounts = accountsForProvider(result)
+      if (!providerAccounts.length) return true
+      const nowSec = Math.floor(Date.now() / 1000)
+      return providerAccounts.some((account) =>
+        typeof account.fetchedAt !== "number" || !Number.isFinite(account.fetchedAt) ||
+        account.fetchedAt > nowSec || nowSec - account.fetchedAt > 15)
+    }
+
+    let result: ProviderUsageResult
+    try {
+      result = await read()
+    } catch {
+      result = { ok: false, accounts: [], fetchedAt: Math.floor(Date.now() / 1000) }
+    }
+    if (needsFreshRead(result)) {
+      try {
+        result = await read({ fresh: true })
+      } catch {
+        return none("unknown-quota")
+      }
+    }
+    if (!result || result.ok !== true) return none("unknown-quota")
+
+    const nowSec = Math.floor(Date.now() / 1000)
+    const providerAccounts = accountsForProvider(result)
+    const pauseResult = (resetAccount?: ProviderUsageAccount, resetAccounts?: ProviderUsageAccount[]) => {
+      let resetAt: number | undefined
+      const candidates = resetAccounts ?? (resetAccount ? [resetAccount] : [])
+      for (const candidate of candidates) {
+        const candidateResetAt = earliestFutureResetAt(candidate, nowSec)
+        if (candidateResetAt !== undefined && (resetAt === undefined || candidateResetAt < resetAt)) {
+          resetAt = candidateResetAt
+        }
+      }
+      return {
+        pause: true,
+        action: "pause" as const,
+        providerID,
+        reason: "quota-exhausted",
+        ...(resetAt !== undefined ? { resetAt } : {}),
+      }
+    }
+
+    let effective: ProviderUsageAccount | undefined
+    if (input?.accountID !== undefined) {
+      if (typeof input.accountID !== "string") return none("unknown-attribution")
+      effective = providerAccounts.find((account) => account.id === input.accountID)
+      if (!effective) return none("unknown-attribution")
+    } else {
+      effective = providerAccounts.find((account) => account.active)
+    }
+
+    if (!effective) {
+      if (providerAccounts.length > 0 &&
+          providerAccounts.every((account) => accountQuotaState(account, nowSec) === "exhausted")) {
+        if (pauseEnabled) return pauseResult(undefined, providerAccounts)
+        return none("no-eligible-account")
+      }
+      return none("unknown-attribution")
+    }
+
+    const effectiveState = accountQuotaState(effective, nowSec)
+    if (effectiveState === "available") return none("source-available")
+    if (effectiveState !== "exhausted") return none("unknown-quota")
+
+    let eligible: ProviderUsageAccount | undefined
+    if (switchEnabled) {
+      let ordered: ProviderUsageAccount[]
+      if (policy.accountOrder.length > 0) {
+        const byID = new Map<string, ProviderUsageAccount>()
+        for (const account of providerAccounts) {
+          if (!byID.has(account.id)) byID.set(account.id, account)
+        }
+        ordered = []
+        const seen = new Set<string>()
+        for (const accountID of policy.accountOrder) {
+          if (seen.has(accountID)) continue
+          seen.add(accountID)
+          const candidate = byID.get(accountID)
+          if (candidate && candidate.id !== effective.id) ordered.push(candidate)
+        }
+      } else {
+        ordered = providerAccounts
+          .filter((account) => account.id !== effective.id)
+          .slice()
+          .sort((a, b) => {
+            const aAvailable = accountQuotaState(a, nowSec) === "available" ? 0 : 1
+            const bAvailable = accountQuotaState(b, nowSec) === "available" ? 0 : 1
+            if (aAvailable !== bAvailable) return aAvailable - bAvailable
+            const aRemaining = accountMinKnownRemainingPercent(a) ?? Number.NEGATIVE_INFINITY
+            const bRemaining = accountMinKnownRemainingPercent(b) ?? Number.NEGATIVE_INFINITY
+            if (aRemaining !== bRemaining) return bRemaining - aRemaining
+            return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+          })
+      }
+      eligible = ordered.find((account) => accountQuotaState(account, nowSec) === "available")
+    }
+
+    const activationSupported = providerID === "openai" || providerID === "openrouter"
+    if (eligible && activationSupported) {
+      const activation = await activate({ credentialID: eligible.id })
+      if (activation.ok) {
+        return {
+          pause: false,
+          action: "activate" as const,
+          providerID,
+          accountID: eligible.id,
+          reason: "eligible-account",
+        }
+      }
+      if (pauseEnabled) return pauseResult(effective)
+      return none("activation-failed")
+    }
+
+    if (pauseEnabled) return pauseResult(effective)
+    return none(eligible ? "account-switch-unsupported" : "no-eligible-account")
+  }
+  return { read, activate, analytics, failoverRead, failoverWrite, failoverPrepareScheduled }
 }
 
 export async function setupProviderUsage(ctx: Plugin.Context): Promise<() => Promise<void>> {
+  const ctxStorage = (ctx as unknown as { storage?: FailoverPolicyStorage }).storage
+  const storage: FailoverPolicyStorage | undefined = ctxStorage &&
+      typeof ctxStorage.get === "function" && typeof ctxStorage.set === "function"
+    ? {
+        get: (key: string) => ctxStorage.get(key),
+        set: (key: string, value: unknown) => ctxStorage.set(key, value as never),
+      }
+    : undefined
   const handlers = createProviderUsageHandlers({
     integration: ctx.integration as unknown as IntegrationApi,
     activate: (input) => ctx.credential.activate(input),
+    storage,
   })
   const registration = await ctx.rpc.register(ProviderUsage, {
     read: (input) => handlers.read(input as { fresh?: boolean } | undefined),
     activate: (input) => handlers.activate(input as { credentialID: string }),
     analytics: (input) => handlers.analytics(input as { range: unknown; sessionID?: unknown }),
+    failoverRead: () => handlers.failoverRead(),
+    failoverWrite: (input) => handlers.failoverWrite(input as { policy?: unknown }),
+    failoverPrepareScheduled: (input) => handlers.failoverPrepareScheduled(
+      input as { providerID?: unknown; accountID?: unknown },
+    ),
   })
   return () => registration.dispose()
 }

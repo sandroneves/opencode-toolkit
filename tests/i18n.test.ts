@@ -18,7 +18,7 @@ const canonicalScheduledPromptKeys = [
   "history.title", "history.queued", "history.completed", "history.destination",
   "reason.already-running", "reason.accepted-by-session", "reason.session-became-idle",
   "reason.activity-unverifiable", "reason.session-not-idle", "reason.session-unavailable",
-  "reason.execution-error", "reason.missed-while-offline", "reason.unknown",
+  "reason.execution-error", "reason.missed-while-offline", "reason.quota-exhausted", "reason.unknown",
   "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
   "settings.description", "settings.body", "command.description", "command.slash",
 ] as const

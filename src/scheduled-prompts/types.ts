@@ -22,6 +22,9 @@ export interface ScheduledTask {
   schedule: Schedule
   status: TaskStatus
   nextDueAt: number
+  pauseReason?: string
+  pauseProviderID?: string
+  pausedAt?: number
   createdAt?: number
   taskSessionID?: string
   history: RunRecord[]
@@ -36,6 +39,9 @@ export type TaskInput = {
   destination?: unknown
   busyPolicy?: unknown
   status?: unknown
+  pauseReason?: unknown
+  pauseProviderID?: unknown
+  pausedAt?: unknown
   createdAt?: unknown
   nextDueAt?: unknown
   history?: unknown

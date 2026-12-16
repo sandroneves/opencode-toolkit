@@ -1,5 +1,5 @@
 import { Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, Slot, Store, Style } from "@opencode/plugin/gui"
-import type { ComposerPill as ComposerPillContribution, ComposerPillMenuProps, ComposerPillProps, ComposerPillView, MountedSession } from "@opencode/plugin/gui"
+import type { Composer, ComposerPill as ComposerPillContribution, ComposerPillMenuProps, ComposerPillProps, ComposerPillView, MountedSession } from "@opencode/plugin/gui"
 import type { MainContext } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
 import { For, Show, createSignal } from "solid-js"
@@ -9,10 +9,13 @@ import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
 import { ProviderUsage, type ProviderUsageAccount, type ProviderUsageResult } from "./provider-usage/rpc"
-import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, usageText } from "./provider-usage/format"
+import { accountEmail, bestAccountID, compactAccountLabel, compactUsageWindowLabel, formatPercent, formatPlan, knownPercent, quotaPillAccessibleSummary, quotaPillSummary, quotaSummaryTone, supportsCredentialActivation, usageText } from "./provider-usage/format"
 import { Dashboard } from "./provider-usage/ui/dashboard"
 import { PanelTabs } from "./provider-usage/ui/panel"
-import { ProviderUsageSettings } from "./provider-usage/ui/settings"
+import { ProviderUsageSettings, decodeFailoverModelValue, encodeFailoverModelValue, type FailoverModelOption } from "./provider-usage/ui/settings"
+import type { FailoverDestination, ProviderFailoverPolicy } from "./provider-usage/failover-policy"
+import { defaultProviderFailoverPolicy } from "./provider-usage/failover-policy"
+import { accountQuotaState, decideProviderFailover } from "./provider-usage/failover-decision"
 import { UsageAnalytics } from "./provider-usage/ui/analytics-view"
 import type { AnalyticsRange, AnalyticsStats } from "./provider-usage/analytics"
 import { hasExplicitlyDeselectedAllProviders, selectVisiblePillAccounts, setProviderSelected } from "./provider-usage/preferences"
@@ -69,6 +72,13 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       typeof window === "undefined" ? undefined : window.innerWidth,
     )
     const [analyticsRefreshVersion, setAnalyticsRefreshVersion] = createSignal(0)
+    const [failoverPolicies, setFailoverPolicies] = createSignal<ProviderFailoverPolicy[]>([])
+    const [failoverModels, setFailoverModels] = createSignal<FailoverModelOption[]>([])
+    const [failoverBusy, setFailoverBusy] = createSignal(false)
+    const autoFailoverApplied = new Set<string>()
+    let autoFailoverInFlight = false
+    let failoverPoliciesLoaded = false
+    let failoverPoliciesLoadPromise: Promise<void> | undefined
     let stopped = false
     let inflight: Promise<void> | undefined
     let pendingFresh = false
@@ -110,6 +120,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
              }
              setUsage(result)
              setUsageError(undefined)
+             if (!stopped) void tryAutoFailover(result.accounts)
           }
         } catch {
           if (!stopped) setUsageError(usageTranslate(ctx.locale.locale(), "Não foi possível carregar as cotas"))
@@ -149,6 +160,358 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const stale = (account: ProviderUsageAccount) =>
       Boolean(usageError()) || Boolean(account.fetchedAt && now() - account.fetchedAt > 300)
     const bestID = () => bestAccountID((usage()?.accounts ?? []).filter((account) => !account.providerID || account.providerID === "openai"))
+    const failoverPolicyFor = (providerID: string | undefined): ProviderFailoverPolicy | undefined => {
+      const normalized = providerID?.trim().toLowerCase()
+      if (!normalized) return undefined
+      return failoverPolicies().find((policy) => policy.providerID.trim().toLowerCase() === normalized)
+        ?? defaultProviderFailoverPolicy(normalized)
+    }
+    const loadFailoverPolicies = async (): Promise<void> => {
+      try {
+        const result = await ctx.client.rpc(ProviderUsage).failoverRead({}) as unknown as {
+          ok: boolean
+          policies?: ProviderFailoverPolicy[]
+          error?: string
+        }
+        if (stopped || !result.ok) return
+        setFailoverPolicies(Array.isArray(result.policies) ? result.policies : [])
+      } catch {
+        // Failover settings fall back to per-provider defaults in the UI.
+      }
+    }
+    const loadFailoverPoliciesOnce = (): Promise<void> => {
+      if (failoverPoliciesLoaded) return Promise.resolve()
+      failoverPoliciesLoadPromise ??= loadFailoverPolicies().then(() => {
+        if (!stopped) failoverPoliciesLoaded = true
+      })
+      return failoverPoliciesLoadPromise
+    }
+    const saveFailoverPolicy = async (policy: ProviderFailoverPolicy): Promise<void> => {
+      if (failoverBusy()) return
+      setFailoverBusy(true)
+      try {
+        const result = await ctx.client.rpc(ProviderUsage).failoverWrite({ policy }) as unknown as {
+          ok: boolean
+          policies?: ProviderFailoverPolicy[]
+          error?: string
+        }
+        if (!result.ok) throw new Error(result.error ?? "save failed")
+        if (stopped) return
+        failoverPoliciesLoaded = true
+        if (Array.isArray(result.policies)) {
+          setFailoverPolicies(result.policies)
+        } else {
+          setFailoverPolicies((current) => {
+            const next = current.filter((item) => item.providerID !== policy.providerID)
+            next.push(policy)
+            return next
+          })
+        }
+      } catch {
+        if (!stopped) {
+          ctx.toast.show({
+            title: usageTranslate(ctx.locale.locale(), "Não foi possível salvar a configuração de falha de cota."),
+            variant: "error",
+          })
+        }
+      } finally {
+        if (!stopped) setFailoverBusy(false)
+      }
+    }
+    const currentModelClient = () => ctx.sessions.current()?.server.client ?? ctx.client
+    let failoverModelsInflight: Promise<FailoverModelOption[]> | undefined
+    let failoverModelsLoaded = false
+    const loadFailoverModels = (client: typeof ctx.client, force = false): Promise<FailoverModelOption[]> => {
+      if (!force && failoverModelsLoaded) return Promise.resolve(failoverModels())
+      if (failoverModelsInflight) return failoverModelsInflight
+      failoverModelsInflight = (async () => {
+        try {
+          const output = await client.model.list({ types: ["chat"] })
+          const rows = Array.isArray(output.data) ? output.data : []
+          const models = rows
+            .filter((model) => model.enabled && model.providerID && model.id)
+            .map((model) => ({
+              providerID: String(model.providerID),
+              modelID: model.id,
+              name: model.name?.trim() || model.id,
+            }))
+            .sort((a, b) => a.providerID.localeCompare(b.providerID) || a.name.localeCompare(b.name) || a.modelID.localeCompare(b.modelID))
+            .map((model): FailoverModelOption => ({
+              providerID: model.providerID,
+              modelID: model.modelID,
+              label: `${model.providerID} · ${model.name}`,
+            }))
+          if (!stopped) {
+            setFailoverModels(models)
+            failoverModelsLoaded = true
+          }
+          return models
+        } catch {
+          if (!stopped) {
+            setFailoverModels([])
+            failoverModelsLoaded = true
+          }
+          return []
+        } finally {
+          failoverModelsInflight = undefined
+        }
+      })()
+      return failoverModelsInflight
+    }
+    const failoverDestinationAvailable = (policy: ProviderFailoverPolicy | undefined): boolean => {
+      if (!policy?.destination) return false
+      return failoverModels().some(
+        (model) => model.providerID === policy.destination!.providerID && model.modelID === policy.destination!.modelID,
+      )
+    }
+    const modelLabelFor = (destination: FailoverDestination, models: readonly FailoverModelOption[]): string =>
+      models.find((model) => model.providerID === destination.providerID && model.modelID === destination.modelID)?.label
+      ?? `${destination.providerID} · ${destination.modelID}`
+    const applyFailoverModel = (
+      composer: Composer,
+      destination: FailoverDestination,
+      models: readonly FailoverModelOption[],
+      providerLabel: string,
+    ): boolean => {
+      const label = modelLabelFor(destination, models)
+      const applied = composer.setModel({
+        providerID: destination.providerID,
+        modelID: destination.modelID,
+        ...(destination.variant ? { variant: destination.variant } : {}),
+      })
+      if (!applied) {
+        ctx.toast.show({
+          title: usageTranslate(ctx.locale.locale(), "Não foi possível aplicar o modelo selecionado."),
+          variant: "error",
+        })
+        return false
+      }
+      ctx.toast.show({
+        title: usageTranslate(ctx.locale.locale(), "Modelo da sessão alterado para {model}", { model: label }),
+        description: usageTranslate(ctx.locale.locale(), "Cota da conta ativa esgotada em {provider}.", { provider: providerLabel }),
+        variant: "success",
+      })
+      return true
+    }
+    const pruneAutoFailoverEpisodes = (accounts: readonly ProviderUsageAccount[]): void => {
+      for (const episodeKey of [...autoFailoverApplied]) {
+        const [providerID, sourceAccountID] = episodeKey.split("\0")
+        if (!providerID || !sourceAccountID) {
+          autoFailoverApplied.delete(episodeKey)
+          continue
+        }
+        const source = accounts.find(
+          (account) => account.id === sourceAccountID && account.providerID?.trim().toLowerCase() === providerID,
+        )
+        if (!source || accountQuotaState(source, now()) !== "exhausted") {
+          autoFailoverApplied.delete(episodeKey)
+        }
+      }
+    }
+    const tryAutoFailover = async (accounts: readonly ProviderUsageAccount[]): Promise<void> => {
+      if (stopped || autoFailoverInFlight || failoverBusy()) return
+      await loadFailoverPoliciesOnce()
+      if (stopped || autoFailoverInFlight || refreshing() || failoverBusy()) return
+      pruneAutoFailoverEpisodes(accounts)
+      const policies = failoverPolicies()
+      if (policies.length === 0) return
+      autoFailoverInFlight = true
+      try {
+        for (const policy of policies) {
+          if (stopped) return
+          const decision = decideProviderFailover({
+            policy,
+            accounts,
+            destinationAvailable: policy.destination && failoverDestinationAvailable(policy) ? true : undefined,
+            nowSec: now(),
+          })
+          const sourceAccount = accounts.find(
+            (account) => account.active && account.providerID?.trim().toLowerCase() === decision.providerID,
+          )
+          if (decision.action === "same-account") {
+            if (decision.supported !== false || !policy.accountSwitchEnabled || !sourceAccount) continue
+            if (!supportsCredentialActivation(sourceAccount)) continue
+            const candidate = accounts.find((account) => account.id === decision.accountID)
+            if (!candidate) continue
+            const episodeKey = `${decision.providerID}\0${sourceAccount.id}\0${candidate.id}`
+            if (autoFailoverApplied.has(episodeKey)) continue
+            autoFailoverApplied.add(episodeKey)
+            await activate(candidate)
+            break
+          }
+          if (decision.action !== "preset" && decision.action !== "ask") continue
+          if (!sourceAccount) continue
+          const session = ctx.sessions.current()
+          const screen = ctx.screen.current()
+          const composer = screen?.composer
+          const visit = session?.visit
+          if (!session || !screen || !composer || !visit) continue
+          if (composer.model()?.providerID?.trim().toLowerCase() !== decision.providerID) continue
+          const routeStillMatches = () => {
+            const current = ctx.sessions.current()
+            return current?.key === session.key && current.visit === visit
+          }
+          const composerStillRouted = () =>
+            routeStillMatches() && composer.model()?.providerID?.trim().toLowerCase() === decision.providerID
+          const providerLabel = sourceAccount.providerName || sourceAccount.providerID || decision.providerID
+          if (decision.action === "preset") {
+            const destination = decision.destination
+            const episodeKey = `${decision.providerID}\0${sourceAccount.id}\0${session.key}\0${destination.providerID}\0${destination.modelID}`
+            if (autoFailoverApplied.has(episodeKey)) continue
+            autoFailoverApplied.add(episodeKey)
+            const models = await loadFailoverModels(session.server.client, true)
+            if (stopped) return
+            if (!composerStillRouted()) continue
+            const destinationAvailableNow = models.some(
+              (model) => model.providerID === destination.providerID && model.modelID === destination.modelID,
+            )
+            if (!destinationAvailableNow) {
+              ctx.toast.show({
+                title: usageTranslate(ctx.locale.locale(), "Não foi possível aplicar o modelo selecionado."),
+                variant: "error",
+              })
+              continue
+            }
+            applyFailoverModel(composer, destination, models, providerLabel)
+            continue
+          }
+          const episodeKey = `${decision.providerID}\0${sourceAccount.id}\0${session.key}`
+          if (autoFailoverApplied.has(episodeKey)) continue
+          autoFailoverApplied.add(episodeKey)
+          const models = await loadFailoverModels(session.server.client, true)
+          if (stopped) return
+          if (!composerStillRouted()) continue
+          if (models.length === 0) {
+            ctx.toast.show({
+              title: usageTranslate(ctx.locale.locale(), "Nenhum modelo de chat disponível para continuar."),
+              variant: "error",
+            })
+            continue
+          }
+          const selection = await ctx.dialogs.select({
+            title: usageTranslate(ctx.locale.locale(), "Escolha outro modelo"),
+            placeholder: usageTranslate(ctx.locale.locale(), "Escolha um modelo…"),
+            options: models.map((model) => ({
+              title: model.label,
+              description: model.modelID,
+              value: encodeFailoverModelValue(model),
+            })),
+          })
+          if (!selection || stopped) continue
+          const destination = decodeFailoverModelValue(selection)
+          if (!destination) continue
+          if (!composerStillRouted()) continue
+          applyFailoverModel(composer, destination, models, providerLabel)
+        }
+      } finally {
+        autoFailoverInFlight = false
+      }
+    }
+    const failoverActionFor = (account: ProviderUsageAccount): { label: string } | undefined => {
+      if (!account.active || !account.limitReached) return undefined
+      const policy = failoverPolicyFor(account.providerID)
+      const decision = decideProviderFailover({
+        policy,
+        accounts: usage()?.accounts ?? [],
+        sourceAccountID: account.id,
+        destinationAvailable: failoverDestinationAvailable(policy),
+        nowSec: now(),
+      })
+      if (decision.action === "preset" || decision.action === "ask") {
+        return { label: usageTranslate(ctx.locale.locale(), "Continuar com outro modelo…") }
+      }
+      if (decision.action === "same-account") {
+        return { label: usageTranslate(ctx.locale.locale(), "Trocar de conta") }
+      }
+      return undefined
+    }
+    const prepareFailover = async (account: ProviderUsageAccount): Promise<void> => {
+      const session = ctx.sessions.current()
+      const screen = ctx.screen.current()
+      const composer = screen?.composer
+      const visit = session?.visit
+      if (!session || !screen || !composer || !visit) {
+        ctx.toast.show({
+          title: usageTranslate(ctx.locale.locale(), "Recuperação indisponível: abra uma conversa para continuar com outro modelo."),
+          variant: "error",
+        })
+        return
+      }
+      const routeStillMatches = () => {
+        const current = ctx.sessions.current()
+        return current?.id === session.id && current.visit === visit
+      }
+      const providerLabel = account.providerName || account.providerID || "OpenAI"
+      const askForModel = async (models: readonly FailoverModelOption[]): Promise<void> => {
+        if (models.length === 0) {
+          ctx.toast.show({
+            title: usageTranslate(ctx.locale.locale(), "Nenhum modelo de chat disponível para continuar."),
+            variant: "error",
+          })
+          return
+        }
+        const selection = await ctx.dialogs.select({
+          title: usageTranslate(ctx.locale.locale(), "Escolha outro modelo"),
+          placeholder: usageTranslate(ctx.locale.locale(), "Escolha um modelo…"),
+          options: models.map((model) => ({
+            title: model.label,
+            description: model.modelID,
+            value: encodeFailoverModelValue(model),
+          })),
+        })
+        if (!selection || stopped) return
+        const destination = decodeFailoverModelValue(selection)
+        if (!destination) return
+        if (!routeStillMatches()) return
+        applyFailoverModel(composer, destination, models, providerLabel)
+      }
+      const models = await loadFailoverModels(session.server.client, true)
+      if (stopped) return
+      const policy = failoverPolicyFor(account.providerID)
+      const presetDestination = policy?.destination
+      const destinationAvailable = presetDestination !== undefined && models.some(
+        (model) => model.providerID === presetDestination.providerID && model.modelID === presetDestination.modelID,
+      )
+      const decision = decideProviderFailover({
+        policy,
+        accounts: usage()?.accounts ?? [],
+        sourceAccountID: account.id,
+        destinationAvailable,
+        nowSec: now(),
+      })
+      if (decision.action === "preset" && decision.destination) {
+        const label = modelLabelFor(decision.destination, models)
+        const confirmed = await ctx.dialogs.confirm({
+          title: usageTranslate(ctx.locale.locale(), "Usar {model} como modelo desta sessão?", { model: label }),
+          description: usageTranslate(ctx.locale.locale(), "O modelo muda somente após sua confirmação e vale para os próximos prompts desta sessão. Nada é reenviado automaticamente."),
+          confirm: usageTranslate(ctx.locale.locale(), "Usar este modelo"),
+        })
+        if (!confirmed || stopped) return
+        if (!routeStillMatches()) return
+        applyFailoverModel(composer, decision.destination, models, providerLabel)
+        return
+      }
+      if (decision.action === "ask" || decision.action === "preset") {
+        await askForModel(models)
+        return
+      }
+      if (decision.action === "same-account") {
+        const candidate = (usage()?.accounts ?? []).find((item) => item.id === decision.accountID)
+        if (candidate && supportsCredentialActivation(candidate)) {
+          await activate(candidate)
+          return
+        }
+        ctx.toast.show({
+          title: usageTranslate(ctx.locale.locale(), "Troque de conta manualmente em Cotas"),
+          description: usageTranslate(ctx.locale.locale(), "A troca automática de conta isolada não está disponível neste host. Na lista de cotas, use Usar em outra conta deste provedor."),
+        })
+        return
+      }
+      ctx.toast.show({
+        title: usageTranslate(ctx.locale.locale(), "Limite atingido"),
+        description: usageTranslate(ctx.locale.locale(), "Nenhuma recuperação automática está configurada para este provedor."),
+      })
+    }
     const renderProviderUsage = (idPrefix: string, closePopover?: () => void) => (
       <PanelTabs
         idPrefix={idPrefix}
@@ -185,6 +548,8 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             bestID={bestID}
             activate={(selectedAccount) => void activate(selectedAccount)}
             refresh={refreshAll}
+            failoverAction={failoverActionFor}
+            onFailoverRecovery={(selectedAccount) => void prepareFailover(selectedAccount)}
             openUsage={() => {
               closePopover?.()
               void ctx.system.openExternal("https://chatgpt.com/codex/settings/usage")
@@ -201,23 +566,30 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     ctx.add(SettingsPage, {
       id: "toolkit",
       title: "Toolkit",
-      render: () => (
-        <ProviderUsageSettings
-          ui={ctx.ui}
-          locale={ctx.locale.locale()}
-          data={usage}
-          error={usageError}
-          refreshing={refreshing}
-          preferences={() => ctx.stores.providerUsage.value}
-          setProviderSelected={(providerID, selected) => {
-            ctx.stores.providerUsage.update((draft) => {
-              const next = setProviderSelected(draft, providerID, selected)
-              draft.excludedProviderIDs = [...next.excludedProviderIDs]
-            })
-          }}
-          refresh={refreshAll}
-        />
-      ),
+      render: () => {
+        void loadFailoverModels(currentModelClient())
+        return (
+          <ProviderUsageSettings
+            ui={ctx.ui}
+            locale={ctx.locale.locale()}
+            data={usage}
+            error={usageError}
+            refreshing={refreshing}
+            preferences={() => ctx.stores.providerUsage.value}
+            setProviderSelected={(providerID, selected) => {
+              ctx.stores.providerUsage.update((draft) => {
+                const next = setProviderSelected(draft, providerID, selected)
+                draft.excludedProviderIDs = [...next.excludedProviderIDs]
+              })
+            }}
+            refresh={refreshAll}
+            failoverPolicies={failoverPolicies}
+            failoverModels={failoverModels}
+            onFailoverPolicyChange={(policy) => void saveFailoverPolicy(policy)}
+            failoverBusy={failoverBusy}
+          />
+        )
+      },
     })
     ctx.add(ComposerPill, {
       id: "provider-usage",
@@ -290,6 +662,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const usageRefresh = setInterval(() => void refresh(), 120_000)
     if (typeof window !== "undefined") window.addEventListener("resize", updateViewportWidth)
     void refresh()
+    void loadFailoverPoliciesOnce()
     void (async () => {
       try {
         const stream = ctx.client.event.subscribe({
@@ -509,8 +882,8 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     }
 }
 
-function usageTranslate(locale: string, message: string): string {
-  return usageText(locale, message)
+function usageTranslate(locale: string, message: string, vars?: Record<string, string | number>): string {
+  return usageText(locale, message, vars)
 }
 
 function summaryWindows(account: ProviderUsageAccount, locale: string): Array<{ label: string; remaining?: number; text?: string }> {

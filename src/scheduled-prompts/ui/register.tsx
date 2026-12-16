@@ -38,7 +38,7 @@ export const SCHEDULED_PROMPTS_UI_KEYS = [
   "history.title", "history.queued", "history.completed", "history.destination",
   "reason.already-running", "reason.accepted-by-session", "reason.session-became-idle",
   "reason.activity-unverifiable", "reason.session-not-idle", "reason.session-unavailable",
-  "reason.execution-error", "reason.missed-while-offline", "reason.unknown",
+  "reason.execution-error", "reason.missed-while-offline", "reason.quota-exhausted", "reason.unknown",
   "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
   "command.description", "command.slash",
 ] as const
@@ -52,6 +52,7 @@ const runReasonKeys: Record<string, string> = {
   "session-unavailable": "reason.session-unavailable",
   "execution-error": "reason.execution-error",
   "missed-while-offline": "reason.missed-while-offline",
+  "quota-exhausted": "reason.quota-exhausted",
   unknown: "reason.unknown",
 }
 

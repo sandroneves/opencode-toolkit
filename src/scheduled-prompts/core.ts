@@ -54,6 +54,15 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
     throw new TypeError("status")
   }
   const status = (raw.status ?? "active") as ScheduledTask["status"]
+  const isQuotaPaused = status === "paused" && raw.pauseReason === "quota-exhausted"
+  const pauseProviderID = isQuotaPaused && typeof raw.pauseProviderID === "string"
+    ? raw.pauseProviderID.trim().toLowerCase()
+    : ""
+  const validPauseProviderID = pauseProviderID && pauseProviderID.length <= 128 ? pauseProviderID : undefined
+  const validPausedAt = isQuotaPaused && typeof raw.pausedAt === "number" &&
+      Number.isFinite(raw.pausedAt) && raw.pausedAt >= 0
+    ? raw.pausedAt
+    : undefined
   const createdAt = typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : now
   const id = typeof raw.id === "string" && raw.id ? raw.id : crypto.randomUUID()
   return {
@@ -64,6 +73,9 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
       : schedule.type === "once" ? schedule.at : createdAt + schedule.minutes * 60_000,
     ...(typeof raw.createdAt === "number" ? { createdAt: raw.createdAt } : {}),
     ...(typeof raw.taskSessionID === "string" ? { taskSessionID: raw.taskSessionID } : {}),
+    ...(isQuotaPaused ? { pauseReason: "quota-exhausted" as const } : {}),
+    ...(validPauseProviderID ? { pauseProviderID: validPauseProviderID } : {}),
+    ...(validPausedAt !== undefined ? { pausedAt: validPausedAt } : {}),
     history: Array.isArray(raw.history)
       ? raw.history.slice(-MAX_HISTORY_PER_TASK).map(sanitizeRun).filter((run): run is RunRecord => Boolean(run))
       : [],
@@ -76,6 +88,42 @@ export function intervalDueAt(previousDueAt: number, intervalMs: number, now: nu
   }
   if (previousDueAt > now) return previousDueAt
   return previousDueAt + (Math.floor((now - previousDueAt) / intervalMs) + 1) * intervalMs
+}
+
+export function applyQuotaPause(
+  task: ScheduledTask,
+  options: { providerID: string; now: number; reason?: string },
+): boolean {
+  if (!task || task.status !== "active") return false
+  const providerID = typeof options?.providerID === "string"
+    ? options.providerID.trim().toLowerCase()
+    : ""
+  if (!providerID || providerID.length > 128) return false
+  if (typeof options?.now !== "number" || !Number.isFinite(options.now) || options.now < 0) return false
+  const reason = typeof options.reason === "string" && options.reason.trim()
+    ? options.reason.trim()
+    : "quota-exhausted"
+  task.status = "paused"
+  task.pauseReason = reason
+  task.pauseProviderID = providerID
+  task.pausedAt = options.now
+  return true
+}
+
+export function resumeQuotaPause(task: ScheduledTask, now: number): boolean {
+  if (!task || task.status !== "paused" || task.pauseReason !== "quota-exhausted") return false
+  task.status = "active"
+  delete task.pauseReason
+  delete task.pauseProviderID
+  delete task.pausedAt
+  if (task.schedule?.type === "interval" &&
+      Number.isInteger(task.schedule.minutes) && task.schedule.minutes > 0 &&
+      typeof now === "number" && Number.isFinite(now) && Number.isFinite(task.nextDueAt)) {
+    task.nextDueAt = intervalDueAt(task.nextDueAt, task.schedule.minutes * 60_000, now)
+  } else if (task.schedule?.type === "once" && typeof now === "number" && Number.isFinite(now)) {
+    task.nextDueAt = now
+  }
+  return true
 }
 
 export async function collectSessionIDs(

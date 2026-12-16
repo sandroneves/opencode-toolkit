@@ -187,4 +187,27 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(picker).toContain('<select name="session"')
     expect(picker).not.toContain("<label>")
   })
+
+  it("exposes the opt-in scheduled-prompt pause policy in provider settings", () => {
+    const settings = source("../src/provider-usage/ui/settings.tsx")
+
+    expect(settings).toMatch(/checked=\{policy\(\)\.pauseScheduledPrompts\}[\s\S]*?onChange=\{\(selected\) => setPauseScheduledPrompts\(provider\.id, selected\)\}/)
+    expect(settings).toMatch(/writePolicy\(\{ \.\.\.policy, version: 1, providerID, pauseScheduledPrompts \}\)/)
+    expect(settings).toMatch(/prompts vencidos são verificados antes do envio/)
+    expect(settings).toMatch(/pausada com o motivo e pode ser retomada manualmente/)
+    expect(settings).toMatch(/Sem prova de atribuição à cota, nada é pausado/)
+    expect(settings).not.toMatch(/Indisponível até que a atribuição/)
+  })
+
+  it("shows the localized quota pause reason without changing resume behavior", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(panel).toMatch(/task\.pauseReason === "quota-exhausted"/)
+    expect(panel).toMatch(/props\.t\("reason\.quota-exhausted"\)/)
+    expect(panel).toMatch(/"quota-exhausted": "reason\.quota-exhausted"/)
+    expect(register).toContain('"reason.quota-exhausted"')
+    expect(register).toMatch(/"quota-exhausted": "reason\.quota-exhausted"/)
+    expect(panel).toMatch(/task\.status === "paused" \? props\.t\("task\.resume"\) : props\.t\("task\.pause"\)/)
+  })
 })

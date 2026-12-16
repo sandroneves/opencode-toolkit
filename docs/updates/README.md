@@ -13,7 +13,7 @@ an update and is not listed here.
 - Update this registry whenever an update is created or its status, situation,
   or next action changes.
 
-**Next ID:** `012`
+**Next ID:** `013`
 
 ## Status values
 
@@ -82,8 +82,9 @@ authorized, must not modify the product, and does not waive the gate.
 | `009` | Complete Toolkit Design System Adoption | `completed` | Full Toolkit-owned UI adoption and native-control exceptions are documented; 217 tests passed, typecheck/build/source review passed. Desktop visual, contrast, and assistive-technology checks remain unverified. | User may run the Desktop validation matrix; no host installation, publish, or deployment was performed. | [Plan](009-toolkit-design-system-adoption/plan.md) · [Execution](009-toolkit-design-system-adoption/execution.md) · [History](009-toolkit-design-system-adoption/history.md) |
 | `010` | Prompt Surfaces and Project Picker Polish | `completed` | Implementation, automated checks, and bundle verification passed; the owner reports all Desktop validation complete. Desktop results are user-reported, not independently observed by the agent. | None within Update 010. Commit, installation, and host reload were not performed by the agent. | [Plan](010-prompt-surfaces-project-picker/plan.md) · [Execution](010-prompt-surfaces-project-picker/execution.md) · [History](010-prompt-surfaces-project-picker/history.md) |
 | `011` | Provider Usage Modal and Composer Pill Corrections | `in_progress` | Corrective tab-alignment CSS is implemented and local checks pass; fresh Desktop visual confirmation remains open. | Owner checks both tabs in the popover and side panel, then reports results so Update 011 can close. | [Plan](011-provider-usage-modal-pill/plan.md) · [Execution](011-provider-usage-modal-pill/execution.md) · [History](011-provider-usage-modal-pill/history.md) |
+| `012` | Automatic Account Failover on Provider Quota Exhaustion | `in_progress` | Phase B implemented locally and automatically verified; Desktop visual validation remains open. | Owner runs the Desktop validation cases in the delivery, then Update 012 can close. | [Plan](012-provider-account-failover/plan.md) · [Execution](012-provider-account-failover/execution.md) · [History](012-provider-account-failover/history.md) |
 
-Next available update ID: `012`.
+Next available update ID: `013`.
 
 ## Creating or closing an update
 

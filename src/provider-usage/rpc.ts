@@ -144,6 +144,106 @@ const accountSchema = {
   additionalProperties: false,
 } as const
 
+const failoverDestinationSchema = {
+  type: "object",
+  properties: {
+    providerID: { type: "string" },
+    modelID: { type: "string" },
+    variant: { type: "string" },
+  },
+  required: ["providerID", "modelID"],
+  additionalProperties: false,
+} as const
+
+const failoverPolicySchema = {
+  type: "object",
+  properties: {
+    version: { type: "number" },
+    providerID: { type: "string" },
+    accountSwitchEnabled: { type: "boolean" },
+    accountOrder: { type: "array", items: { type: "string" } },
+    pauseScheduledPrompts: { type: "boolean" },
+    fallbackMode: { type: "string", enum: ["stop", "ask", "preset"] },
+    destination: failoverDestinationSchema,
+  },
+  required: [
+    "version",
+    "providerID",
+    "accountSwitchEnabled",
+    "accountOrder",
+    "pauseScheduledPrompts",
+    "fallbackMode",
+  ],
+  additionalProperties: false,
+} as const
+
+const failoverCapabilitiesSchema = {
+  type: "object",
+  properties: {
+    sameProviderAccountBinding: { type: "boolean" },
+    automaticCrossProvider: { type: "boolean" },
+    manualSessionModelRecovery: { type: "boolean" },
+    scheduledPauseAttribution: { type: "boolean" },
+  },
+  required: [
+    "sameProviderAccountBinding",
+    "automaticCrossProvider",
+    "manualSessionModelRecovery",
+    "scheduledPauseAttribution",
+  ],
+  additionalProperties: false,
+} as const
+
+export interface ProviderUsageFailoverPrepareInput {
+  providerID: string
+  accountID?: string
+}
+
+export interface ProviderUsageFailoverPrepareResult {
+  pause: boolean
+  action: "none" | "activate" | "pause"
+  providerID: string
+  accountID?: string
+  reason: string
+  resetAt?: number
+}
+
+const failoverPrepareInputSchema = {
+  type: "object",
+  properties: {
+    providerID: { type: "string" },
+    accountID: { type: "string" },
+  },
+  required: ["providerID"],
+  additionalProperties: false,
+} as const
+
+const failoverPrepareOutputSchema = {
+  type: "object",
+  properties: {
+    pause: { type: "boolean" },
+    action: { type: "string", enum: ["none", "activate", "pause"] },
+    providerID: { type: "string" },
+    accountID: { type: "string" },
+    reason: { type: "string" },
+    resetAt: { type: "number" },
+  },
+  required: ["pause", "action", "providerID", "reason"],
+  additionalProperties: false,
+} as const
+
+const failoverOutputSchema = {
+  type: "object",
+  properties: {
+    ok: { type: "boolean" },
+    policies: { type: "array", items: failoverPolicySchema },
+    capabilities: failoverCapabilitiesSchema,
+    error: { type: "string" },
+  },
+  required: ["ok", "policies", "capabilities"],
+  additionalProperties: false,
+} as const
+
 export const ProviderUsage = {
   id: "provider-usage.usage",
   methods: {
@@ -190,6 +290,27 @@ export const ProviderUsage = {
         additionalProperties: false,
       },
       output: analyticsOutputSchema,
+    },
+    failoverRead: {
+      input: {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      },
+      output: failoverOutputSchema,
+    },
+    failoverWrite: {
+      input: {
+        type: "object",
+        properties: { policy: failoverPolicySchema },
+        required: ["policy"],
+        additionalProperties: false,
+      },
+      output: failoverOutputSchema,
+    },
+    failoverPrepareScheduled: {
+      input: failoverPrepareInputSchema,
+      output: failoverPrepareOutputSchema,
     },
   },
   events: {},

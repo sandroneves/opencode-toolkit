@@ -259,6 +259,44 @@ export function bestAccountID(accounts: readonly AccountUsage[]): string | undef
   return eligible[0]?.account.id
 }
 
+// Best-first order for automatic account switching: accounts with known quota
+// remaining first (smallest remaining window, descending), then accounts with
+// unknown quota, then exhausted accounts. Ties break by label, then by ID.
+export function bestFirstAccountOrder(
+  accounts: readonly AccountUsage[],
+  providerID: string,
+): string[] {
+  const normalized = providerID.trim().toLowerCase()
+  type Ranked = { account: AccountUsage; rank: 0 | 1 | 2; minimumRemaining?: number }
+  const ranked: Ranked[] = []
+  for (const account of accounts) {
+    if ((account.providerID?.trim().toLowerCase() ?? "") !== normalized) continue
+    const windows = [
+      ...(account.windows ?? []),
+      ...(account.primary ? [account.primary] : []),
+      ...(account.secondary ? [account.secondary] : []),
+    ]
+    const remainings = windows.flatMap((window) => {
+      const remaining = knownPercent(window)
+      return remaining === undefined ? [] : [remaining]
+    })
+    const exhausted = account.limitReached || remainings.some((remaining) => remaining <= 0)
+    const available = !exhausted && remainings.some((remaining) => remaining > 0)
+    ranked.push({
+      account,
+      rank: exhausted ? 2 : available ? 0 : 1,
+      minimumRemaining: remainings.length ? Math.min(...remainings) : undefined,
+    })
+  }
+  ranked.sort((a, b) =>
+    a.rank - b.rank
+    || (b.minimumRemaining ?? 0) - (a.minimumRemaining ?? 0)
+    || a.account.label.localeCompare(b.account.label)
+    || a.account.id.localeCompare(b.account.id),
+  )
+  return ranked.map((entry) => entry.account.id)
+}
+
 export function formatPercent(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return "—"
   if (value > 0 && value < 1) return "<1%"

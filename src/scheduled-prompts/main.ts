@@ -1,7 +1,8 @@
 import type { MainContext } from "@opencode/plugin/gui/main"
 import {
-  appendRun, collectPages, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, runTask,
+  appendRun, applyQuotaPause, collectPages, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, resumeQuotaPause, runTask,
 } from "./core"
+import { ProviderUsage } from "../provider-usage/rpc"
 import type { ScheduledTask, TaskForExecution, TaskInput } from "./types"
 
 const STORAGE_KEY = "scheduled-tasks.v1"
@@ -19,6 +20,62 @@ type Client = {
     message: { list(input: { sessionID: string }): Promise<unknown[]> }
   }
   experimental?: { session: { wait(input: { sessionID: string }, options?: { signal?: AbortSignal }): Promise<void> } }
+  rpc?: unknown
+}
+
+export interface ScheduledQuotaGuardResult {
+  pause?: boolean
+  action?: string
+  reason?: string
+  providerID?: string
+}
+
+export type ScheduledQuotaGuard = (
+  task: ScheduledTask,
+) => Promise<ScheduledQuotaGuardResult | undefined>
+
+export interface ScheduledQuotaGuardClient {
+  session: { get(input: { sessionID: string }): Promise<unknown> }
+  rpc?: unknown
+}
+
+export function createScheduledQuotaGuard(
+  clientFor: (serverID: string) => ScheduledQuotaGuardClient,
+): ScheduledQuotaGuard {
+  return async (task: ScheduledTask): Promise<ScheduledQuotaGuardResult | undefined> => {
+    try {
+      const client = clientFor(task.serverID)
+      const session = await client.session.get({ sessionID: task.taskSessionID ?? task.targetSessionID })
+      if (!session || typeof session !== "object" || Array.isArray(session)) return undefined
+      const record = session as Record<string, unknown>
+      const data = record.data && typeof record.data === "object" && !Array.isArray(record.data)
+        ? record.data as Record<string, unknown>
+        : undefined
+      const model = record.model ?? data?.model
+      if (!model || typeof model !== "object" || Array.isArray(model)) return undefined
+      const rawProviderID = (model as Record<string, unknown>).providerID
+      if (typeof rawProviderID !== "string" || !rawProviderID.trim()) return undefined
+      const providerID = rawProviderID.trim()
+      if (typeof client.rpc !== "function") return undefined
+      const rpcClient = (client.rpc as (contract: unknown) => { failoverPrepareScheduled?: unknown })(ProviderUsage)
+      if (!rpcClient || typeof rpcClient !== "object" || typeof rpcClient.failoverPrepareScheduled !== "function") {
+        return undefined
+      }
+      const prepare = rpcClient.failoverPrepareScheduled as (input: { providerID: string }) => Promise<unknown>
+      const result = await prepare({ providerID })
+      const resultRecord = result && typeof result === "object" && !Array.isArray(result)
+        ? result as Record<string, unknown>
+        : undefined
+      return {
+        pause: resultRecord?.pause === true,
+        action: typeof resultRecord?.action === "string" ? resultRecord.action : undefined,
+        reason: typeof resultRecord?.reason === "string" ? resultRecord.reason : undefined,
+        providerID: typeof resultRecord?.providerID === "string" ? resultRecord.providerID : providerID,
+      }
+    } catch {
+      return undefined
+    }
+  }
 }
 
 async function inspectEndpointSession(client: Client, targetSessionID: string, idleOnly: boolean) {
@@ -80,6 +137,7 @@ type MainDependencies = {
   timers?: { setInterval(callback: () => void, milliseconds: number): unknown; clearInterval(handle: unknown): void }
   now?: () => number
   onRun?: (event: ScheduledRunEvent) => void
+  quotaGuard?: (task: ScheduledTask) => Promise<ScheduledQuotaGuardResult | undefined>
 }
 
 type EndpointReference = { url: string; headers: Readonly<Record<string, string>> }
@@ -202,7 +260,63 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
     execute: executeTask,
     notify: () => {},
   })
-  const tick = (time = now()) => disposed ? Promise.resolve() : runner.tick(time)
+  const evaluateQuotaGuard = async (task: ScheduledTask): Promise<ScheduledQuotaGuardResult | undefined> => {
+    if (!deps.quotaGuard) return undefined
+    try {
+      return await deps.quotaGuard(structuredClone(task))
+    } catch {
+      return undefined
+    }
+  }
+  const pauseTaskForQuota = (
+    task: ScheduledTask,
+    result: ScheduledQuotaGuardResult,
+    at: number,
+  ): boolean => {
+    const providerID = result.providerID ?? task.pauseProviderID ?? "unknown"
+    if (typeof providerID !== "string" || !providerID.trim() || providerID.trim().length > 128) return false
+    const updated: ScheduledTask = { ...task }
+    if (!applyQuotaPause(updated, { providerID, now: at, reason: "quota-exhausted" })) return false
+    const next = tasks.map((item) => item === task ? updated : item)
+    deps.storage.set(next)
+    tasks = next
+    deps.onRun?.({
+      taskID: updated.id, title: updated.title, status: "paused",
+      reason: "quota-exhausted", sessionID: updated.targetSessionID,
+    })
+    return true
+  }
+  let tickInFlight: Promise<void> | undefined
+  const tick = (time = now()) => {
+    if (disposed) return Promise.resolve()
+    if (tickInFlight) return tickInFlight
+    let currentTick!: Promise<void>
+    currentTick = (async () => {
+      try {
+        if (deps.quotaGuard && !disposed) {
+          const dueTasks = tasks.filter((task) =>
+            task.status === "active" && task.nextDueAt <= time && !inFlight.has(task.id))
+          for (const dueTask of dueTasks) {
+            if (disposed) break
+            const current = tasks.find((task) => task.id === dueTask.id)
+            if (!current || current.status !== "active" || current.nextDueAt > time || inFlight.has(current.id)) {
+              continue
+            }
+            const result = await evaluateQuotaGuard(current)
+            if (result?.pause !== true || disposed) continue
+            const fresh = tasks.find((task) => task.id === current.id)
+            if (!fresh || fresh.status !== "active" || inFlight.has(fresh.id)) continue
+            pauseTaskForQuota(fresh, result, time)
+          }
+        }
+        if (!disposed) await runner.tick(time)
+      } finally {
+        if (tickInFlight === currentTick) tickInFlight = undefined
+      }
+    })()
+    tickInFlight = currentTick
+    return currentTick
+  }
   const timer = timers.setInterval(() => { void tick() }, TICK_MS)
 
   async function saveTask(input: unknown, existing?: ScheduledTask): Promise<ScheduledTask> {
@@ -270,17 +384,46 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       const task = tasks.find((item) => item.id === id)
       if (!task) throw new Error("task not found")
       if (task.status === "done") throw new Error("cannot change a completed task")
-      const updated = { ...task, status: paused ? "paused" as const : "active" as const }
+      let updated: ScheduledTask
+      if (paused) {
+        updated = { ...task, status: "paused" }
+        delete updated.pauseReason
+        delete updated.pauseProviderID
+        delete updated.pausedAt
+      } else if (task.status === "paused" && task.pauseReason === "quota-exhausted") {
+        updated = { ...task }
+        if (!resumeQuotaPause(updated, now())) updated = { ...task, status: "active" }
+      } else {
+        updated = { ...task, status: "active" }
+      }
       const next = tasks.map((item) => item === task ? updated : item)
       deps.storage.set(next)
       tasks = next
     },
     runNow: async ({ id }: { id: string }) => {
       if (disposed) throw new Error("scheduler is disposed")
-      const task = tasks.find((item) => item.id === id)
+      let task = tasks.find((item) => item.id === id)
       if (!task) throw new Error("task not found")
       assertAvailable(task.id)
       if (task.status !== "active") throw new Error("only active tasks can run now")
+      const guardResult = await evaluateQuotaGuard(task)
+      if (guardResult?.pause === true) {
+        const current = tasks.find((item) => item.id === task!.id)
+        if (!current) throw new Error("task not found")
+        assertAvailable(current.id)
+        if (current.status !== "active") {
+          if (current.pauseReason === "quota-exhausted") return { status: "paused", reason: "quota-exhausted" }
+          throw new Error("only active tasks can run now")
+        }
+        if (pauseTaskForQuota(current, guardResult, now())) return { status: "paused", reason: "quota-exhausted" }
+        task = current
+      } else {
+        const current = tasks.find((item) => item.id === task!.id)
+        if (!current) throw new Error("task not found")
+        assertAvailable(current.id)
+        if (current.status !== "active") throw new Error("only active tasks can run now")
+        task = current
+      }
       const updated = { ...task }
       const startedAt = now()
       if (updated.schedule.type === "interval") {
@@ -350,7 +493,11 @@ export async function scheduledPromptsMain(ctx: MainContext) {
       return typeof value === "function" ? value.bind(target) : value
     },
   })
-  const service = createScheduledPromptsMain({ ...deps, endpoints: endpointResolver })
+  const service = createScheduledPromptsMain({
+    ...deps,
+    endpoints: endpointResolver,
+    quotaGuard: createScheduledQuotaGuard(clientFor),
+  })
   const ipc = ctx.provide(ScheduledPrompts, {
     list: () => service.list(),
     sessions: (input: { serverID: string }) => service.sessions(input),

@@ -136,3 +136,13 @@ test("provider tab labels are left-aligned with a leading icon", () => {
   assert.match(css, /\.codex-panel \.codex-panel-tablist\[role="tablist"\]\s*\{[^}]*justify-content:\s*flex-start/)
   assert.match(css, /\.codex-panel \.codex-panel-tab\[role="tab"\]\s*\{[^}]*justify-content:\s*flex-start[^}]*text-align:\s*left/)
 })
+
+test("dashboard shows failover recovery only for the active exhausted account", () => {
+  assert.match(dashboard, /failoverAction\?: \(account: AccountUsage\) => \{ label: string \} \| undefined/)
+  assert.match(dashboard, /onFailoverRecovery\?: \(account: AccountUsage\) => void/)
+  assert.match(dashboard, /props\.account\.active && props\.account\.limitReached/)
+  assert.match(dashboard, /translate\(props\.locale, "Limite atingido nesta conta\."\)/)
+  assert.doesNotMatch(dashboard, /Você pode continuar com outro modelo após confirmar/)
+  assert.match(dashboard, /<Show when=\{failover\(\)\}>[\s\S]*?codex-callout[\s\S]*?variant="neutral"[\s\S]*?action\(\)\.label/)
+  assert.match(dashboard, /onClick=\{\(\) => props\.onFailoverRecovery\?\.\(props\.account\)\}/)
+})

@@ -45,6 +45,7 @@ const reasonKeys: Record<string, string> = {
   "session-unavailable": "reason.session-unavailable",
   "execution-error": "reason.execution-error",
   "missed-while-offline": "reason.missed-while-offline",
+  "quota-exhausted": "reason.quota-exhausted",
   unknown: "reason.unknown",
 }
 
@@ -300,6 +301,9 @@ export function ScheduledPromptsPanel(props: {
                 <span>{props.t(`form.destination${task.destination === "target" ? "Target" : task.destination === "task" ? "Task" : "New"}`)}</span>
                 <span>{task.busyPolicy === "queue" ? props.t("busy.queue") : props.t("busy.skip")}</span>
               </div>
+              <Show when={task.pauseReason === "quota-exhausted"}>
+                <p class="scheduled-prompts-destination" role="status">{props.t("reason.quota-exhausted")}</p>
+              </Show>
               <p class="scheduled-prompts-destination">
                 <strong>{props.t("form.chat")}:</strong> <span>{destinationDescription(task)}</span>
                 <span class="scheduled-prompts-server">{task.serverID}</span>

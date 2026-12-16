@@ -37,6 +37,8 @@ export interface DashboardProps {
   refresh: () => void
   openUsage: () => void
   openConnections: () => void
+  failoverAction?: (account: AccountUsage) => { label: string } | undefined
+  onFailoverRecovery?: (account: AccountUsage) => void
 }
 
 function countLabel(count: number, locale: AppLocaleSource): string {
@@ -206,6 +208,8 @@ export function Dashboard(props: DashboardProps) {
                       stale={props.stale(account)}
                       activate={props.activate}
                       openConnections={props.openConnections}
+                      failoverAction={props.failoverAction}
+                      onFailoverRecovery={props.onFailoverRecovery}
                     />
                   )}
                 </For>
@@ -274,6 +278,8 @@ function AccountCard(props: {
   stale: boolean
   activate: (account: AccountUsage) => void
   openConnections: () => void
+  failoverAction?: (account: AccountUsage) => { label: string } | undefined
+  onFailoverRecovery?: (account: AccountUsage) => void
 }) {
   const availability = createMemo(() => availabilityFor(props.account, props.locale))
   const identity = createMemo(() => accountDisplayIdentity(props.account, props.locale))
@@ -285,6 +291,11 @@ function AccountCard(props: {
   const hasWindows = createMemo(() => windows().length > 0)
   const authRequired = createMemo(() => needsAuth(props.account))
   const showError = createMemo(() => !props.account.ok && !authRequired())
+  const failover = createMemo(() =>
+    props.account.active && props.account.limitReached
+      ? props.failoverAction?.(props.account)
+      : undefined,
+  )
 
   const authHelp = createMemo(() =>
     props.account.authStatus === "expired"
@@ -359,6 +370,23 @@ function AccountCard(props: {
 
       <Show when={props.stale && props.account.fetchedAt}>
         <div class="codex-status-line">{formatAccountTimestamp(props.account.fetchedAt, props.now, props.locale)}</div>
+      </Show>
+
+      <Show when={failover()}>
+        {(action) => (
+          <div class="codex-callout">
+            <span>{translate(props.locale, "Limite atingido nesta conta.")}</span>
+            <Show when={props.onFailoverRecovery}>
+              <props.ui.Button
+                size="small"
+                variant="neutral"
+                onClick={() => props.onFailoverRecovery?.(props.account)}
+              >
+                {action().label}
+              </props.ui.Button>
+            </Show>
+          </div>
+        )}
       </Show>
 
       <Show when={authRequired()}>

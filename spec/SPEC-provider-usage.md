@@ -101,6 +101,15 @@ return accounts.map((account) => ({
   database contents.
 - Never: log or return raw secrets; upload local usage history; infer
   quota percentages or reset times when the provider does not report them.
+- Quota failover: per-provider policy is persisted server-side
+  (fail-closed defaults). When opt-in account switching is enabled and quota
+  exhaustion is confirmed, the next eligible account is activated for future
+  requests through the existing integration activation path (integration-wide,
+  never replaying in-flight work). Configured preset/ask fallbacks prepare the
+  routed session's model for subsequent prompts. Due scheduled prompts are
+  prepared or paused before dispatch only with proven provider attribution;
+  unknown attribution never pauses. Header credential injection and replay
+  remain prohibited.
 
 ## Success Criteria
 
