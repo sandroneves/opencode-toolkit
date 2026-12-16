@@ -103,3 +103,9 @@
 - **Completed since prior entry:** Account-switch ordering now prioritizes Plus accounts before other paid plans and long before Free accounts, inside the same quota-availability group; remaining quota breaks ties within the same plan rank. The priority applies both when the order is captured in Settings and dynamically during decision/scheduled-prepare selection, including orders saved earlier. Exhausted or unknown-quota accounts remain ineligible regardless of plan.
 - **Verification:** `npm test` exit 0 (33 files, 429 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. Desktop behavior was not agent-observed.
 - **Next action:** None for the local source scope. Optional: owner confirms with real Plus/Free accounts in Desktop.
+
+## 2026-12-16 — Documentation corrective: main README and AGENTS rule
+
+- **Status:** `completed` → `completed`.
+- **Completed since prior entry:** Added the provider-quota/account-failover feature to the main `README.md` (features list and dedicated section, including Plus-first ordering, future-only integration-wide activation, preset/ask/stop fallback, and scheduled-prompt pause/manual resume). Made explicit in `AGENTS.md` that any user-visible feature creation/expansion must update `README.md` in the same delivery.
+- **Verification:** Documentation only; `git diff --check` passed. No source behavior changed.

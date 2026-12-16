@@ -26,6 +26,9 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
   the composer pill, the selected `/prompt` menu item, and the right-side
   manager. Desktop runtime compatibility is pending validation; do not treat
   these GUI paths as verified yet.
+- Provider quotas with per-account usage, optional automatic account switching
+  when a quota is exhausted, and quota-aware scheduled-prompt handling. See
+  [Provider quotas and account failover](#provider-quotas-and-account-failover).
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
   fallback.
@@ -68,6 +71,29 @@ Desktop runtime and visual compatibility are explicitly unverified. In
 particular, select the Toolkit `/prompt` menu entry rather than treating raw
 Enter as a supported shortcut. Do not rely on this implementation until the
 deferred Desktop validation gate is completed.
+
+## Provider quotas and account failover
+
+The Toolkit summarizes provider quotas per account in the composer pill and
+side panel. In **Settings > Toolkit**, each provider can opt in to automatic
+account switching: when an account's quota is confirmed exhausted (fresh
+provider-reported limit or zero window — never a generic `429` or unknown
+reading), the next eligible account is activated for future requests. Accounts
+are prioritized by plan first (Plus, then other paid plans, then Free) and by
+remaining quota within the same plan; exhausted or unknown-quota accounts are
+never eligible. Activation is integration-wide for future requests and may
+therefore affect other sessions using the same integration; isolated
+per-session account binding is not available, and in-flight work is never
+replayed.
+
+If no account is eligible, the same per-provider policy applies: stop with a
+quota notice (default), ask which exact provider/model to use, or prepare a
+predefined exact provider/model pair for subsequent prompts in the session.
+For scheduled prompts, an enabled quota pause prepares an eligible account
+before dispatch or pauses only the affected task with its reason and manual
+resume without replay; tasks without proven provider attribution are never
+paused. See the [provider usage specification](spec/SPEC-provider-usage.md)
+for the detailed behavior and boundaries.
 
 ## Documentation
 

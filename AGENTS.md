@@ -139,7 +139,11 @@ For non-trivial work:
   state.
 - Update documentation when behavior, interfaces, setup, supported versions,
   data handling, or operating procedures change. Keep references and commands
-  aligned with the implementation.
+  aligned with the implementation. Whenever a user-visible feature or behavior
+  is created or expanded, update the main `README.md` in the same delivery —
+  the features list and the relevant feature section — not only internal specs
+  or update records; a delivery that changes visible behavior without the
+  README update is incomplete.
 - For OpenCode or dependency updates, inspect current authoritative
   compatibility information, update manifests and lockfiles consistently, and
   run the relevant checks.
