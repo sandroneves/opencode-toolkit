@@ -10,7 +10,9 @@ import {
 } from "../src/provider-usage/preferences"
 import { bestFirstAccountOrder, quotaPillSummary } from "../src/provider-usage/format"
 import {
+  decodeFailoverModelValue,
   dedupeFailoverModelOptions,
+  encodeFailoverModelValue,
   isPendingPresetProvider,
   withPendingPresetProvider,
 } from "../src/provider-usage/ui/settings"
@@ -326,4 +328,28 @@ test("failover model options are deduped by exact provider and model ID", () => 
 
   const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
   assert.match(settings, /dedupeFailoverModelOptions\(props\.failoverModels\?\.\(\) \?\? \[\]\)/)
+})
+
+test("failover model option values are selector-safe and round-trip exact IDs", () => {
+  // Regression: the host embeds option values in a data-key attribute and
+  // looks them up with querySelector; JSON values containing quotes and
+  // brackets threw "SyntaxError: ... is not a valid selector" on open.
+  const samples = [
+    { providerID: "google", modelID: "deep-research-max-preview-04-2026" },
+    { providerID: "openrouter", modelID: "openai/gpt-5:online" },
+    { providerID: "xai", modelID: "grok-4 'quoted'" },
+  ]
+  for (const sample of samples) {
+    const encoded = encodeFailoverModelValue(sample)
+    assert.match(encoded, /^[A-Za-z0-9\-._~%|]+$/)
+    assert.doesNotMatch(encoded, /["'[\]\\]/)
+    assert.deepEqual(decodeFailoverModelValue(encoded), sample)
+  }
+  // Legacy JSON-encoded values still decode for anything already on screen.
+  assert.deepEqual(
+    decodeFailoverModelValue('["google","deep-research-max-preview-04-2026"]'),
+    { providerID: "google", modelID: "deep-research-max-preview-04-2026" },
+  )
+  assert.equal(decodeFailoverModelValue("not-a-value"), undefined)
+  assert.equal(decodeFailoverModelValue(""), undefined)
 })

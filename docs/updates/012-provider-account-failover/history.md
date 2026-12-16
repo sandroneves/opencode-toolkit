@@ -87,3 +87,11 @@
 - **Completed since prior entry:** Root cause was component-local pending-preset state plus a render-time model-catalog load in Settings: opening/focusing the destination `Ui.Select` could remount the settings page, reset the pending preset, and hide the destination row. The pending state is now owned by the GUI setup across mounts, model loading moved out of render (setup/mount/preset choice) with per-client non-empty caching, and model options are deduped by exact provider/model pair.
 - **Verification:** Focused Settings/UI tests and `npm run typecheck` passed in the UI lane; orchestrator reran `npm test` exit 0 (33 files, 424 passed, 1 skipped), `npm run typecheck` exit 0, `npm run build:gui` exit 0, and `git diff --check` exit 0. Desktop click behavior was not agent-observed.
 - **Next action:** None for the local source scope. Optional: owner confirms in Desktop that the destination row stays visible while the Select is open.
+
+## 2026-12-16 — Corrective fix: selector-safe model option values
+
+- **Status:** `completed` → `completed`.
+- **Phase / situation:** Post-completion corrective fix within the completed local source scope; Desktop observation remains user-run.
+- **Completed since prior entry:** Owner screenshot showed the host throwing `SyntaxError: Failed to execute 'querySelector' ... '[data-key="['google",...]"]' is not a valid selector` when opening the destination model Select: option values were JSON arrays containing quotes/brackets. Option encoding is now percent-encoded `providerID|modelID` (selector-safe, legacy JSON still decodes), with a regression test using the reported google/deep-research model value.
+- **Verification:** `npm test -- tests/provider-usage-settings.test.ts tests/provider-usage-ui-adoption.test.ts` exit 0 (27 passed); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. Desktop click behavior was not agent-observed.
+- **Next action:** None for the local source scope. Optional: owner confirms in Desktop that opening “Escolha um modelo…” no longer throws.

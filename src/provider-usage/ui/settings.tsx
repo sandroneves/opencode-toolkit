@@ -13,18 +13,33 @@ export interface FailoverModelOption {
   label: string
 }
 
+// The host Select/dialogs embed option values in a `data-key` attribute and
+// look them up with querySelector, so values must stay selector-safe: no
+// quotes, brackets, or backslashes. Percent-encode each part and join with a
+// literal separator that can never appear unescaped inside an encoded part.
 export function encodeFailoverModelValue(model: { providerID: string; modelID: string }): string {
-  return JSON.stringify([model.providerID, model.modelID])
+  const encodePart = (part: string) => encodeURIComponent(part).replaceAll("'", "%27")
+  return `${encodePart(model.providerID)}|${encodePart(model.modelID)}`
 }
 
 export function decodeFailoverModelValue(value: string): FailoverDestination | undefined {
   try {
-    const parsed: unknown = JSON.parse(value)
-    if (!Array.isArray(parsed) || parsed.length !== 2) return undefined
-    const [providerID, modelID] = parsed
-    if (typeof providerID !== "string" || !providerID.trim()) return undefined
-    if (typeof modelID !== "string" || !modelID.trim()) return undefined
-    return { providerID: providerID.trim(), modelID: modelID.trim() }
+    // Legacy values were JSON arrays; accept them so nothing already on
+    // screen breaks, but never emit them again.
+    if (value.startsWith("[")) {
+      const parsed: unknown = JSON.parse(value)
+      if (!Array.isArray(parsed) || parsed.length !== 2) return undefined
+      const [providerID, modelID] = parsed
+      if (typeof providerID !== "string" || !providerID.trim()) return undefined
+      if (typeof modelID !== "string" || !modelID.trim()) return undefined
+      return { providerID: providerID.trim(), modelID: modelID.trim() }
+    }
+    const parts = value.split("|")
+    if (parts.length !== 2) return undefined
+    const providerID = decodeURIComponent(parts[0]!).trim()
+    const modelID = decodeURIComponent(parts[1]!).trim()
+    if (!providerID || !modelID) return undefined
+    return { providerID, modelID }
   } catch {
     return undefined
   }
