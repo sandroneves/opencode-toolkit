@@ -44,9 +44,10 @@ For each planned update:
    the registry, plan, and history when they change.
 
 For each planned update, finish the conceptual plan first, then complete the
-technical plan and its linked execution checklist. Apply the [implementation
-gate](docs/updates/README.md#planning-and-implementation-gate) even if the user
-asks to implement early. Name the dedicated chat on creation or resumption
+technical plan and its linked execution checklist. The [implementation
+gate](docs/updates/README.md#planning-and-implementation-gate) is the single
+source for authorization and continuation rules; do not restate or broaden it
+elsewhere. Name the dedicated chat on creation or resumption
 and on status changes using the [session title
 convention](docs/updates/README.md#dedicated-session-title).
 
@@ -61,13 +62,33 @@ Use only these plan states: `pending`, `in_progress`, `completed`, and
 review, and plan approval; move to `in_progress` only when authorized
 execution work actually starts. Record the current phase and blocker in
 `situation`, not as new ad-hoc states. Mark an update `completed` only when its
-stated completion criteria are met. If the user explicitly closes work with
+stated completion criteria are met. The local source scope may close as
+`completed` with user-run manual/Desktop validation explicitly recorded as
+unverified, following existing precedent; never describe that state as
+integral or fully verified. If the user explicitly closes work with
 technical criteria still open, record it as `cancelled` and document the
 remaining gaps; do not claim technical completion.
 
-Once the implementation gate is satisfied, an explicit user request to
-implement authorizes the requested local work and its covered subtasks; do
-not ask for repeated approval at every checklist item.
+Authorization and continuation: an owner request to implement, apply, finish,
+or continue to the end authorizes the requested local reversible work once;
+record it in `history.md` and do not ask again per checklist item or reopen
+decisions already settled by a plan default. Use the planning skills
+proportionately: `tlc-plan` only for new or ambiguous large initiatives; after
+approval and authorization, proceed to implementation without a new
+question round. Validator warnings do not block; only errors do.
+
+Stop only when at least one exhaustive condition holds: (a) the host/provider
+contract proves the capability impossible; (b) the work requires live
+accounts, installation, publishing, or external writes; (c) it risks
+irreversible data loss or secret exposure; or (d) user scope directly
+conflicts. Otherwise continue to completion, gate capabilities individually
+(unproven capability unavailable with reason, unrelated work proceeds), and
+record limitations in the final evidence. Feasibility evidence is
+proportional: source/declaration inspection plus mocked tests suffice for
+local capability claims; an isolated runtime experiment is required only
+when the user-visible claim depends on runtime behavior mocks cannot
+establish.
+
 Separate approval is still required for consequential operations outside that
 scope, such as writing user data, migrating a real database, changing installed
 plugin configuration, disabling another plugin, publishing, or deploying.
@@ -82,7 +103,8 @@ For non-trivial work:
    changed.
 3. Plan dependencies, acceptance criteria, and a credible verification path.
 4. Implement the smallest coherent change, preserving existing behavior unless
-   a change is required.
+   a change is required. Once authorized, continue through the covered scope
+   to completion; do not pause for decisions already settled by the plan.
 5. Run focused checks during work where useful; run relevant final checks after
    edits have been reconciled.
 6. Review the final diff and update the owning documentation and update records.

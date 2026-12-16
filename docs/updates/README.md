@@ -59,13 +59,27 @@ session, report the limitation and provide the exact title to apply manually.
    complete for the approved scope, no decision blocking implementation
    remains, and the owner explicitly authorizes implementation. Record the
    readiness and authorization in `history.md`. Approval of the plan alone
-   is not authorization to implement. If asked to implement before the gate
-   is met, identify what is missing and continue only with planning; do not
-   start implementation or mark the update `in_progress`.
+   is not authorization to implement; an owner request to implement, apply,
+   finish, or continue to the end is. If asked to implement before the gate
+   is met, complete the missing planning criteria promptly in the same task
+   when possible instead of parking the update; do not start product
+   implementation or mark it `in_progress` until the gate is met.
 
-Keep the update `pending` until authorized execution actually starts. An
-isolated feasibility experiment needed for planning must be separately
-authorized, must not modify the product, and does not waive the gate.
+Keep the update `pending` until authorized execution actually starts. Once
+authorized, continuation is the default: do not re-ask per checklist item,
+do not reopen plan defaults, and stop only when (a) the host/provider
+contract proves a capability impossible, (b) live accounts, installation,
+publishing, or external writes are required, (c) irreversible data loss or
+secret exposure is risked, or (d) user scope directly conflicts. Gate
+capabilities individually: an unproven capability stays unavailable with a
+visible reason while unrelated work proceeds. Feasibility evidence is
+proportional — source/declaration inspection plus mocked tests suffice for
+local claims; an isolated runtime experiment (separately authorized, without
+modifying the product) is required only when the user-visible claim depends
+on runtime behavior mocks cannot establish. Plan-validator warnings do not
+block; errors do. An update may close as `completed` for its local source
+scope with user-run manual/Desktop validation explicitly unverified, but
+must never be described as integral or fully verified in that state.
 
 ## Updates
 
