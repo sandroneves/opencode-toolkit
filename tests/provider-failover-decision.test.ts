@@ -164,6 +164,19 @@ describe("decideProviderFailover same-account candidates", () => {
     })
   })
 
+  it("prioritizes a Plus candidate over a Free candidate listed earlier", () => {
+    const decision = decideProviderFailover({
+      policy: policy({ accountSwitchEnabled: true, accountOrder: ["acct-free", "acct-plus"] }),
+      accounts: [
+        exhausted(),
+        available("acct-free", { planType: "free", windows: [{ remainingPercent: 95 }] }),
+        available("acct-plus", { planType: "plus", windows: [{ remainingPercent: 10 }] }),
+      ],
+      nowSec: NOW,
+    })
+    expect(decision).toMatchObject({ action: "same-account", accountID: "acct-plus", supported: false })
+  })
+
   it("reports supported only when binding capability is explicitly true", () => {
     const decision = decideProviderFailover({
       policy: policy({ accountSwitchEnabled: true, accountOrder: ["acct-b"] }),

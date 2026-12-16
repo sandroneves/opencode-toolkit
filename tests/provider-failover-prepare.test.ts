@@ -151,6 +151,40 @@ describe("failoverPrepareScheduled", () => {
     expect(activate).toHaveBeenCalledTimes(1)
   })
 
+  it("prioritizes a Plus candidate over a Free candidate listed earlier in the configured order", async () => {
+    const { handlers, activate } = createHandlers({
+      policies: [policy("openai", {
+        accountSwitchEnabled: true,
+        accountOrder: ["acct-free", "acct-plus"],
+      })],
+      accounts: [
+        exhaustedAccount("acct-a"),
+        availableAccount("acct-free", "openai", 95, { planType: "free" }),
+        availableAccount("acct-plus", "openai", 10, { planType: "plus" }),
+      ],
+    })
+    await expect(handlers.failoverPrepareScheduled({ providerID: "openai" })).resolves.toMatchObject({
+      pause: false, action: "activate", accountID: "acct-plus", reason: "eligible-account",
+    })
+    expect(activate).toHaveBeenCalledWith({ credentialID: "acct-plus" })
+  })
+
+  it("prioritizes a Plus account over a Free account with more remaining quota when no order is configured", async () => {
+    const { handlers, activate } = createHandlers({
+      policies: [policy("openai", { accountSwitchEnabled: true })],
+      accounts: [
+        exhaustedAccount("acct-a"),
+        availableAccount("acct-free", "openai", 95, { planType: "free" }),
+        availableAccount("acct-plus", "openai", 10, { planType: "plus" }),
+      ],
+    })
+    await expect(handlers.failoverPrepareScheduled({ providerID: "openai" })).resolves.toMatchObject({
+      pause: false, action: "activate", accountID: "acct-plus", reason: "eligible-account",
+    })
+    expect(activate).toHaveBeenCalledTimes(1)
+    expect(activate).toHaveBeenCalledWith({ credentialID: "acct-plus" })
+  })
+
   it("clears the usage cache after a successful automatic activation", async () => {
     const originalFetch = globalThis.fetch
     let fetchCount = 0

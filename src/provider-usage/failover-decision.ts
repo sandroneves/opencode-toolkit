@@ -1,5 +1,5 @@
 import type { ProviderUsageAccount, ProviderUsageWindow } from "./rpc"
-import type { FailoverDestination, ProviderFailoverPolicy } from "./failover-policy"
+import { failoverPlanRank, type FailoverDestination, type ProviderFailoverPolicy } from "./failover-policy"
 
 export type AccountQuotaState = "exhausted" | "available" | "unknown"
 
@@ -133,6 +133,7 @@ export function decideProviderFailover(input: ProviderFailoverDecisionInput): Fa
     for (const account of accounts) {
       if (account && typeof account.id === "string" && !byID.has(account.id)) byID.set(account.id, account)
     }
+    const candidates: ProviderUsageAccount[] = []
     for (const accountID of policy.accountOrder ?? []) {
       if (accountID === source.id) continue
       const candidate = byID.get(accountID)
@@ -140,10 +141,18 @@ export function decideProviderFailover(input: ProviderFailoverDecisionInput): Fa
       const candidateProviderID = normalizeProviderID(candidate.providerID)
       if (candidateProviderID && providerID && candidateProviderID !== providerID) continue
       if (accountQuotaState(candidate, nowSec) !== "available") continue
+      candidates.push(candidate)
+    }
+    // Plan priority applies dynamically (Plus before Free) even for orders
+    // saved before plan-aware ordering existed; configured order breaks
+    // ties within the same plan rank (stable sort).
+    candidates.sort((a, b) => failoverPlanRank(a.planType) - failoverPlanRank(b.planType))
+    const eligible = candidates[0]
+    if (eligible) {
       return {
         action: "same-account",
         providerID,
-        accountID: candidate.id,
+        accountID: eligible.id,
         supported: input?.sameProviderAccountBinding === true,
         reason: "eligible-account",
       }

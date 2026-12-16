@@ -144,6 +144,28 @@ test("best-first account order ranks available, unknown, then exhausted accounts
   ])
 })
 
+test("best-first account order prioritizes Plus accounts before Free within available accounts", () => {
+  const order = bestFirstAccountOrder([
+    account({ id: "free-high", label: "Free high", planType: "free", primary: { remainingPercent: 95 } }),
+    account({ id: "plus-low", label: "Plus low", planType: "plus", primary: { remainingPercent: 10 } }),
+    account({ id: "plus-high", label: "Plus high", planType: " Plus ", primary: { remainingPercent: 50 } }),
+    account({ id: "pro-high", label: "Pro high", planType: "pro", primary: { remainingPercent: 99 } }),
+    account({ id: "unknown-plus", label: "Unknown plus", planType: "plus" }),
+    account({ id: "exhausted-plus", label: "Exhausted plus", planType: "plus", limitReached: true, primary: { remainingPercent: 0 } }),
+  ], "openai")
+
+  // Availability still wins first: an unknown/exhausted Plus never jumps
+  // ahead of an available Free account.
+  assert.deepEqual(order, [
+    "plus-high",
+    "plus-low",
+    "pro-high",
+    "free-high",
+    "unknown-plus",
+    "exhausted-plus",
+  ])
+})
+
 test("settings exposes a truthful quota-failover section driven by the saved policy", () => {
   const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
 

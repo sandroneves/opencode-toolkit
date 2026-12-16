@@ -95,3 +95,11 @@
 - **Completed since prior entry:** Owner screenshot showed the host throwing `SyntaxError: Failed to execute 'querySelector' ... '[data-key="['google",...]"]' is not a valid selector` when opening the destination model Select: option values were JSON arrays containing quotes/brackets. Option encoding is now percent-encoded `providerID|modelID` (selector-safe, legacy JSON still decodes), with a regression test using the reported google/deep-research model value.
 - **Verification:** `npm test -- tests/provider-usage-settings.test.ts tests/provider-usage-ui-adoption.test.ts` exit 0 (27 passed); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. Desktop click behavior was not agent-observed.
 - **Next action:** None for the local source scope. Optional: owner confirms in Desktop that opening “Escolha um modelo…” no longer throws.
+
+## 2026-12-16 — Corrective enhancement: Plus plan priority
+
+- **Status:** `completed` → `completed`.
+- **Phase / situation:** Post-completion enhancement within the completed local source scope.
+- **Completed since prior entry:** Account-switch ordering now prioritizes Plus accounts before other paid plans and long before Free accounts, inside the same quota-availability group; remaining quota breaks ties within the same plan rank. The priority applies both when the order is captured in Settings and dynamically during decision/scheduled-prepare selection, including orders saved earlier. Exhausted or unknown-quota accounts remain ineligible regardless of plan.
+- **Verification:** `npm test` exit 0 (33 files, 429 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. Desktop behavior was not agent-observed.
+- **Next action:** None for the local source scope. Optional: owner confirms with real Plus/Free accounts in Desktop.

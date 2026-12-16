@@ -1,4 +1,5 @@
 import type { ProviderUsageAccount as AccountUsage, ProviderUsageWindow as UsageWindow } from "./rpc"
+import { failoverPlanRank } from "./failover-policy"
 import { translateText } from "../i18n"
 
 export type AppLocaleSource = string
@@ -260,14 +261,16 @@ export function bestAccountID(accounts: readonly AccountUsage[]): string | undef
 }
 
 // Best-first order for automatic account switching: accounts with known quota
-// remaining first (smallest remaining window, descending), then accounts with
-// unknown quota, then exhausted accounts. Ties break by label, then by ID.
+// remaining first, then accounts with unknown quota, then exhausted accounts.
+// Inside the same availability group, plan priority wins first (Plus before
+// Free; see failoverPlanRank), then the smallest remaining window descending.
+// Ties break by label, then by ID.
 export function bestFirstAccountOrder(
   accounts: readonly AccountUsage[],
   providerID: string,
 ): string[] {
   const normalized = providerID.trim().toLowerCase()
-  type Ranked = { account: AccountUsage; rank: 0 | 1 | 2; minimumRemaining?: number }
+  type Ranked = { account: AccountUsage; rank: 0 | 1 | 2; planRank: number; minimumRemaining?: number }
   const ranked: Ranked[] = []
   for (const account of accounts) {
     if ((account.providerID?.trim().toLowerCase() ?? "") !== normalized) continue
@@ -285,11 +288,13 @@ export function bestFirstAccountOrder(
     ranked.push({
       account,
       rank: exhausted ? 2 : available ? 0 : 1,
+      planRank: failoverPlanRank(account.planType),
       minimumRemaining: remainings.length ? Math.min(...remainings) : undefined,
     })
   }
   ranked.sort((a, b) =>
     a.rank - b.rank
+    || a.planRank - b.planRank
     || (b.minimumRemaining ?? 0) - (a.minimumRemaining ?? 0)
     || a.account.label.localeCompare(b.account.label)
     || a.account.id.localeCompare(b.account.id),

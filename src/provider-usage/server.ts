@@ -17,6 +17,7 @@ import {
 import {
   FAILOVER_CAPABILITIES,
   defaultProviderFailoverPolicy,
+  failoverPlanRank,
   normalizeProviderFailoverPolicies,
   normalizeProviderFailoverPolicy,
   upsertProviderFailoverPolicy,
@@ -427,13 +428,19 @@ export function createProviderUsageHandlers(options: ProviderUsageOptions) {
             const aAvailable = accountQuotaState(a, nowSec) === "available" ? 0 : 1
             const bAvailable = accountQuotaState(b, nowSec) === "available" ? 0 : 1
             if (aAvailable !== bAvailable) return aAvailable - bAvailable
+            const planDiff = failoverPlanRank(a.planType) - failoverPlanRank(b.planType)
+            if (planDiff !== 0) return planDiff
             const aRemaining = accountMinKnownRemainingPercent(a) ?? Number.NEGATIVE_INFINITY
             const bRemaining = accountMinKnownRemainingPercent(b) ?? Number.NEGATIVE_INFINITY
             if (aRemaining !== bRemaining) return bRemaining - aRemaining
             return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
           })
       }
-      eligible = ordered.find((account) => accountQuotaState(account, nowSec) === "available")
+      // Plan priority (Plus before Free) applies dynamically within the
+      // configured order; the stable sort keeps configured order on ties.
+      eligible = ordered
+        .filter((account) => accountQuotaState(account, nowSec) === "available")
+        .sort((a, b) => failoverPlanRank(a.planType) - failoverPlanRank(b.planType))[0]
     }
 
     const activationSupported = providerID === "openai" || providerID === "openrouter"

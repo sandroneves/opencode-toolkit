@@ -30,6 +30,25 @@ export const FAILOVER_CAPABILITIES: FailoverCapabilities = {
   scheduledPauseAttribution: true,
 }
 
+/**
+ * Account-switch plan priority (lower wins). Plus accounts are preferred
+ * before other paid plans and long before free accounts; unknown/other plan
+ * labels sit between paid and free. Plan rank only orders accounts inside
+ * the same quota-availability group — it never makes an exhausted or
+ * unknown-quota account eligible.
+ */
+export function failoverPlanRank(planType?: string): number {
+  switch (planType?.trim().toLowerCase()) {
+    case "plus": return 0
+    case "pro": return 1
+    case "team": return 2
+    case "business": return 3
+    case "enterprise": return 4
+    case "free": return 6
+    default: return 5
+  }
+}
+
 const MAX_PROVIDER_ID_LENGTH = 128
 const MAX_DESTINATION_ID_LENGTH = 256
 const MAX_ACCOUNT_ID_LENGTH = 256
