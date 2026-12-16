@@ -13,7 +13,7 @@ an update and is not listed here.
 - Update this registry whenever an update is created or its status, situation,
   or next action changes.
 
-**Next ID:** `013`
+**Next ID:** `014`
 
 ## Status values
 
@@ -97,8 +97,9 @@ must never be described as integral or fully verified in that state.
 | `010` | Prompt Surfaces and Project Picker Polish | `completed` | Implementation, automated checks, and bundle verification passed; the owner reports all Desktop validation complete. Desktop results are user-reported, not independently observed by the agent. | None within Update 010. Commit, installation, and host reload were not performed by the agent. | [Plan](010-prompt-surfaces-project-picker/plan.md) · [Execution](010-prompt-surfaces-project-picker/execution.md) · [History](010-prompt-surfaces-project-picker/history.md) |
 | `011` | Provider Usage Modal and Composer Pill Corrections | `in_progress` | Corrective tab-alignment CSS is implemented and local checks pass; fresh Desktop visual confirmation remains open. | Owner checks both tabs in the popover and side panel, then reports results so Update 011 can close. | [Plan](011-provider-usage-modal-pill/plan.md) · [Execution](011-provider-usage-modal-pill/execution.md) · [History](011-provider-usage-modal-pill/history.md) |
 | `012` | Automatic Account Failover on Provider Quota Exhaustion | `completed` | Local Phase B implementation complete and automatically verified; Desktop manual validation remains user-run and was not agent-observed. | None for the local source scope. Optional: owner runs the Desktop validation cases from the delivery. | [Plan](012-provider-account-failover/plan.md) · [Execution](012-provider-account-failover/execution.md) · [History](012-provider-account-failover/history.md) |
+| `013` | OpenCode Storage Monitor and Cleanup | `completed` | All four phases complete in local source (inventory, assisted cleanup, scheduled cleanup, manual complete/selective backup) with automated evidence (460 tests, typecheck, GUI build pass); Desktop validation remains owner-run and unverified. | None for the local source scope. Owner runs the Desktop validation cases from the delivery and commits when satisfied. | [Plan](013-opencode-storage-monitor-cleanup/plan.md) · [Execution](013-opencode-storage-monitor-cleanup/execution.md) · [History](013-opencode-storage-monitor-cleanup/history.md) |
 
-Next available update ID: `013`.
+Next available update ID: `014`.
 
 ## Creating or closing an update
 

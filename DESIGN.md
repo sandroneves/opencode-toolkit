@@ -198,6 +198,7 @@ equivalent or because native semantics are required:
 | Reusable prompt variable `<textarea>` | `src/reusable-prompts/ui/invocation.tsx` | Native multiline editing is appropriate for variable values supplied to prompts. |
 | Prompt picker `<input type="search">` | `src/reusable-prompts/ui/invocation.tsx` | A native search field shares one borderless row with the host magnifier. Match the pinned compact project selector's spacing, autofocus, caret and focus-independent full-width hairline without adopting internal search slots. Forced-colors mode retains an explicit outline. |
 | Prompt picker filter `<button>` elements | `src/reusable-prompts/ui/invocation.tsx` | Chips expose `aria-pressed`; the host button contract does not expose that toggle state. Cards themselves are not buttons. |
+| Storage backup destination `<input type="text">` | `src/storage-usage/ui/storage-settings.tsx` | The pinned host GUI API exposes no folder-picker contract usable from this Settings section; a labeled native text field plus server-side destination validation (existing absolute folder, outside source roots) preserves the required semantics. |
 | Native `<details>` and dialog header suppression | `src/ui/prompt-surfaces.tsx`, `src/reusable-prompts/ui/invocation.css` | Native disclosure preserves keyboard semantics. The pinned host has no hide-heading prop; a picker-only header hook retains the accessible title and must be checked when the host version changes. |
 
 ### Required component states

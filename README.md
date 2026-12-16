@@ -32,6 +32,56 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
   fallback.
+- A read-only storage inventory in **Settings > Toolkit** shows where
+  OpenCode disk space goes: plugin npm cache per plugin (generations and
+  abandoned staging installs), the sessions database, tool output, logs, and
+  other cache entries, review and delete regenerable leftovers (abandoned
+  staging installs, surplus plugin generations, unreferenced caches, aged
+  tool output and logs), optionally run that cleanup weekly, and create
+  manual backups (complete or per-category). See
+  [Storage, cleanup, scheduling, and backup](#storage-cleanup-scheduling-and-backup).
+
+## Storage, cleanup, scheduling, and backup
+
+Open the Toolkit page in **Settings** and use **Refresh** under **Storage**
+to inventory host storage on demand. The panel lists each plugin's cache key
+with its total size, generation count, leftover staging installs, and
+whether a loaded plugin instance is currently running from it, followed by
+the sessions database, tool output, logs, snapshots, and remaining cache
+entries. The first scan walks every file (about 18 s on a machine with
+~148k cached files) and is then cached by the plugin server until the next
+manual refresh.
+
+**Cleanup.** Choose **Review cleanup** to preview only regenerable items:
+staging installs older than 1 hour, plugin generations beyond the number
+you keep (default 2), cache keys no configuration references anymore, tool
+output older than the retention (default 30 days), and logs older than the
+retention or beyond the size cap. Select categories and confirm with the
+host destructive dialog; OpenCode re-downloads anything deleted that it
+still needs. Loaded plugins, configured plugins, sessions, settings, and
+credentials are never proposed. Locked files are reported as skipped.
+
+**Scheduled cleanup** is off by default and report-only unless you switch
+it to automatic and opt in per category (a category unlocks only after you
+run a manual preview for it). Runs are weekly (or on startup when due),
+capped per run, and recorded in the run history in the same section.
+
+**Backup.** Choose a destination folder that already exists outside your
+OpenCode folders, pick the **Complete** preset or customize categories
+(global configuration, sessions/projects data, Toolkit state, plugin
+installation manifest; tool output, logs, full plugin caches, and
+`auth.json` credentials are opt-in extras), then **Estimate** and **Start
+backup**. Each run creates a timestamped folder with SHA-256 checksums in
+`manifest.json` (written last, `complete` or `partial`). Treat backup
+folders that include `auth.json` as sensitive.
+
+**Manual restore.** Stop the OpenCode service (`opencode service stop` or
+quit Desktop), replace `~/.config/opencode` and/or
+`~/.local/share/opencode` contents from the backup's `config/` and `data/`
+folders, reinstall plugins listed in `plugin-manifest.json` with
+`opencode plugin add <spec>`, then restart OpenCode. If the manifest says
+`dbCopy: "live-triple"`, the database copy was taken live — prefer a backup
+made with the service stopped for a guaranteed-consistent database.
 
 ## Requirements
 
