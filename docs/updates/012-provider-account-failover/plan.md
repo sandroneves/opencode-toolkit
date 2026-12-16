@@ -3,12 +3,12 @@
 ## Update status
 
 - **ID:** `012`
-- **Status:** `in_progress`
+- **Status:** `completed`
 - **Created:** `2026-12-15`
 - **Last updated:** `2026-12-16`
-- **Situation:** Phase B implemented locally and automatically verified; Desktop visual validation remains open.
-- **Next action:** Owner runs the Desktop validation cases in the delivery, then Update 012 can close.
-- **Dedicated session title:** `Atualização 012 - Troca automática de conta por cota - Em andamento`
+- **Situation:** Local Phase B implementation complete and automatically verified; Desktop manual validation remains user-run and was not agent-observed.
+- **Next action:** None for the local source scope. Optional: owner runs the Desktop validation cases from the delivery.
+- **Dedicated session title:** `Atualização 012 - Troca automática de conta por cota - Concluída`
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
 - **Related updates:** [006 — Phase-Aware Agent and Model Routing](../006-phase-aware-agent/plan.md) covers a different trigger and must not be treated as an account-routing mechanism.

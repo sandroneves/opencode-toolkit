@@ -70,3 +70,12 @@
 - **Decisions / blockers:** The owner instructed finishing all remaining local work in one delivery. Header injection and replay remain rejected. Desktop visual/manual validation is the only remaining execution evidence.
 - **Verification:** `npm test` exit 0 (33 files, 421 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0. No Desktop visual or live provider/account validation was run by the agent.
 - **Next action:** Owner runs the Desktop validation cases in the delivery, then Update 012 can close.
+
+## 2026-12-16 — Local closeout
+
+- **Status:** `in_progress` → `completed`.
+- **Phase / situation:** Local Phase B implementation complete and automatically verified; Desktop manual validation remains user-run and was not agent-observed.
+- **Completed since prior entry:** Reconciled the execution checklist against the final mocked automated evidence (implementation bullets ticked; the original per-session isolation bullet marked superseded/N/A). The native-composer two-session runtime item and manual Desktop cases remain unchecked as user-run validation, following the repository precedent for completed source scope with explicitly unverified Desktop rendering.
+- **Decisions / blockers:** No remaining local source work. No commit, installation, publication, live-account, or Desktop visual validation was performed by the agent.
+- **Verification:** `npm test` exit 0 (33 files, 421 passed, 1 skipped); `npm run typecheck` exit 0; `npm run build:gui` exit 0; `git diff --check` exit 0.
+- **Next action:** None for the local source scope. Optional: owner runs the Desktop validation cases from the delivery.
