@@ -209,3 +209,20 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   Desktop validation cases (inventory, cleanup preview on real cache with
   approval, report-only scheduled run, Complete backup to a chosen
   folder) and commits when satisfied.
+
+## 2026-12-17 — Phase 5, completed → in_progress
+
+Owner approved the revised three-block/two-dialog design and requested updating
+this plan and applying it locally. Reviewed the existing inline UI, GUI signals,
+cleanup outcomes and host patterns. Plan and checklist ready; begin 013-18–21.
+No real data operations, installation or commit authorized.
+
+## 2026-12-17 — Phase 5, in_progress → completed (local source)
+
+Delivered the compact Settings blocks, independent dialogs and operation
+state. A failing fixture showed a cache could become loaded between preview
+and confirmation. Manual cleanup now rechecks all selected candidates before
+deletion and rejects failed plugin lookups. Backup requires a matching estimate.
+Source, bundle and documentation reviewed; see `execution.md` for the passing
+checks. Next: owner validates both dialogs and the Settings layout in Desktop.
+No live operations or installation performed.

@@ -49,46 +49,55 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
   (Feito / Em andamento / Pontos de atenção / À Fazer) in the **Reuniões**
   panel. Live capture helpers are capability-gated pending on-machine
   feasibility spikes; see [Meeting capture and daily project panel](docs/meeting-capture.md).
-- A read-only storage inventory in **Settings > Toolkit** shows where
-  OpenCode disk space goes: plugin npm cache per plugin (generations and
-  abandoned staging installs), the sessions database, tool output, logs, and
-  other cache entries, review and delete regenerable leftovers (abandoned
-  staging installs, surplus plugin generations, unreferenced caches, aged
-  tool output and logs), optionally run that cleanup weekly, and create
-  manual backups (complete or per-category). See
+- **Settings > Toolkit** groups storage usage, cleanup policies and backup.
+  Expand the inventory or retention rules, review eligible files in a cleanup
+  dialog, schedule weekly maintenance, or open a separate backup dialog.
+  See
   [Storage, cleanup, scheduling, and backup](#storage-cleanup-scheduling-and-backup).
 
 ## Storage, cleanup, scheduling, and backup
 
 Open the Toolkit page in **Settings** and use **Refresh** under **Storage**
-to inventory host storage on demand. The panel lists each plugin's cache key
+to inventory host storage on demand. The summary shows occupied space, not
+the amount eligible for deletion. Expand the inventory for each plugin's cache key
 with its total size, generation count, leftover staging installs, and
 whether a loaded plugin instance is currently running from it, followed by
 the sessions database, tool output, logs, snapshots, and remaining cache
 entries. The first scan walks every file (about 18 s on a machine with
 ~148k cached files) and is then cached by the plugin server until the next
-manual refresh.
+manual refresh or maintenance scan.
 
-**Cleanup.** Choose **Review cleanup** to preview only regenerable items:
+**Cleanup.** Choose **Review cleanup** to scan for eligible items:
 staging installs older than 1 hour, plugin generations beyond the number
 you keep (default 2), cache keys no configuration references anymore, tool
 output older than the retention (default 30 days), and logs older than the
-retention or beyond the size cap. Select categories and confirm with the
-host destructive dialog; OpenCode re-downloads anything deleted that it
-still needs. Loaded plugins, configured plugins, sessions, settings, and
-credentials are never proposed. Locked files are reported as skipped.
+retention or beyond the size cap. Nothing is preselected. Expand categories
+to see reasons and paths. The bar and subtotal reflect the selected share
+of estimated bytes. Deletion is permanent; old logs and outputs cannot
+be recovered by reinstalling a plugin. After confirmation, Toolkit checks
+the selected paths again. If eligibility, reason or size changed, review
+again before deleting. Sessions, settings, credentials and loaded plugin
+caches are not cleanup targets.
 
-**Scheduled cleanup** is off by default and report-only unless you switch
+Closing the dialog does not cancel a confirmed cleanup. Reopen it from
+Settings during the same GUI session to see progress or the result until
+acknowledged. Results separate removed, skipped and failed items; removed
+size sums item sizes, not a measurement of free disk space.
+
+**Cleanup policies.** Expand retention rules to adjust age, size and version
+limits. Scheduled cleanup is off by default and report-only unless you switch
 it to automatic and opt in per category (a category unlocks only after you
 run a manual preview for it). Runs are weekly (or on startup when due),
-capped per run, and recorded in the run history in the same section.
+capped per run, and recorded in the expandable history even after disabling
+the schedule. Manual selection never enables automatic deletion.
 
-**Backup.** Choose a destination folder that already exists outside your
-OpenCode folders, pick the **Complete** preset or customize categories
+**Backup.** Open the separate backup dialog. Enter an existing folder outside
+your OpenCode folders and workspace, pick **Complete** or customize categories
 (global configuration, sessions/projects data, Toolkit state, plugin
 installation manifest; tool output, logs, full plugin caches, and
 `auth.json` credentials are opt-in extras), then **Estimate** and **Start
-backup**. Each run creates a timestamped folder with SHA-256 checksums in
+backup**. Changing the destination or categories requires a new estimate.
+Including credentials requires explicit acknowledgement. Each run creates a timestamped folder with SHA-256 checksums in
 `manifest.json` (written last, `complete` or `partial`). Treat backup
 folders that include `auth.json` as sensitive.
 

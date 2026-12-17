@@ -1,5 +1,22 @@
 # Execution Checklist — 013: OpenCode Storage Monitor and Cleanup
 
+## Phase 5 — UX revision
+
+- [x] 013-18 (after 013-17): three compact sections, localized nested controls and conditional scheduling; inspected `storage-settings.tsx` and tested wiring.
+- [x] 013-19 (after 013-17): review dialog, safe selection and outcome lifecycle; tested groups, totals, confirmation, changed eligibility and partial outcomes.
+- [x] 013-20 (after 013-17): independent backup dialog with existing safeguards; checked estimate, progress and cancellation wiring.
+- [x] 013-21 (after 18–20): README and DESIGN updated, diff reviewed, suite, typecheck and build passed; Desktop unverified.
+
+### 2026-12-17 — Phase 5 evidence
+
+- `npm test -- tests/storage-operations.test.ts`: exit 1 before module existed; exit 0, 4 passed after implementation.
+- `npm test -- tests/storage-usage-server.test.ts -t 'requires another review'`: exit 1, mocked deletion proceeded after a plugin became loaded. Added fresh preflight and single-use review. `npm test -- tests/storage-usage-server.test.ts tests/storage-operations.test.ts`: exit 0, 9 passed. Added a failed plugin lookup regression to the final run.
+- `npm test -- tests/storage-cleanup-dialog.test.ts`: exit 0, 5 passed. `npm test -- tests/storage-settings-backup.test.ts`: exit 0, 6 passed. These exercise logic and source wiring, not rendering.
+- Final `npm run typecheck`: exit 0. `npm run build:gui`: exit 0, 70 modules, `dist/gui-experimental.cjs` 484.83 kB. `npm test -- --maxWorkers=1`: exit 0, 54 files, 603 passed and 1 skipped. `git diff --check`: exit 0.
+- Owner Desktop checks outstanding: focus/keyboard, narrow and zoomed views, theme contrast, cancel/back, reopening progress/results, independent history and backup warnings. No live cleanup, backup, installation, commit or publication.
+
+## Original scope
+
 Plan: [plan.md](plan.md) · History: [history.md](history.md)
 
 Complete this checklist alongside the technical plan before implementation.

@@ -199,14 +199,14 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
   const referenced = async (): Promise<ReferencedPlugins> =>
     collectReferencedPlugins(deps.referencedFiles ?? [], readTextFile)
 
-  const scan = async (input?: { fresh?: unknown }): Promise<StorageSnapshotResult> => {
+  const scan = async (input?: { fresh?: unknown }, requireLoadedState = false): Promise<StorageSnapshotResult> => {
     if (cached && input?.fresh !== true) return cached
     const snapshot = await scanImpl(deps.roots)
     let loaded = new Set<string>()
     try {
       loaded = loadedCacheKeys((await deps.loadedDirectories?.()) ?? [])
     } catch {
-      loaded = new Set<string>()
+      if (requireLoadedState) throw new Error("cleanup-loaded-state-unavailable")
     }
     cached = {
       ...snapshot,
@@ -215,12 +215,17 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     return cached
   }
 
-  const buildPreview = async (): Promise<CleanupPreview> => {
-    const snapshot = await scan({})
-    const preview = await planCleanup(
+  const currentCandidates = async (): Promise<CleanupPreview> => {
+    const snapshot = await scan({ fresh: true }, true)
+    return planCleanup(
       { snapshot, settings: await settingsRead(), refs: await referenced(), now: now() },
       walkFs,
     )
+  }
+
+  const cleanupPreview = async (): Promise<CleanupPreview> => {
+    lastPreview = undefined
+    const preview = await currentCandidates()
     lastPreview = preview
     // Record which categories the owner has now previewed (Phase 3 gate).
     const categories = new Set(preview.items.map((item) => item.category))
@@ -236,16 +241,27 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     return preview
   }
 
-  const cleanupPreview = async (): Promise<CleanupPreview> => buildPreview()
-
   const cleanupExecute = async (input: { paths?: unknown }) => {
     const paths = Array.isArray(input?.paths) ? input.paths.filter((p): p is string => typeof p === "string") : []
     if (!lastPreview || paths.length === 0) throw new Error("cleanup-execute-not-previewed")
     const byPath = new Map(lastPreview.items.map((item) => [item.path, item]))
-    const selected = paths.map((p) => byPath.get(p))
-    if (selected.some((item) => !item)) throw new Error("cleanup-execute-not-previewed")
-    const result = await executeCleanup(selected as NonNullable<(typeof selected)[number]>[], { fs: cleanupFs, roots: deps.roots })
+    if (new Set(paths).size !== paths.length || paths.some(p => !byPath.has(p))) {
+      throw new Error("cleanup-execute-not-previewed")
+    }
+    // Consume consent before awaiting I/O. Recheck the entire selection before
+    // deleting anything; never extend it to newly eligible paths.
     lastPreview = undefined
+    const current = await currentCandidates()
+    const eligible = new Map(current.items.map(item => [item.path, item]))
+    const selected = paths.map(p => {
+      const before = byPath.get(p)!
+      const item = eligible.get(p)
+      if (!item || item.category !== before.category || item.reason !== before.reason || item.bytes !== before.bytes) {
+        throw new Error("cleanup-review-changed")
+      }
+      return item
+    })
+    const result = await executeCleanup(selected, { fs: cleanupFs, roots: deps.roots })
     cached = undefined
     return result
   }
@@ -508,7 +524,8 @@ export async function setupStorageUsage(ctx: Plugin.Context): Promise<() => Prom
     appVersion: typeof (ctx as unknown as { app?: { version?: unknown } }).app?.version === "string"
       ? ((ctx as unknown as { app: { version: string } }).app.version as string)
       : undefined,
-    loadedDirectories: async () => extractDirectories(await listPlugins()),
+    // A failed lookup is not evidence that no plugin is running.
+    loadedDirectories: async () => extractDirectories(await ctx.plugin.list()),
     pluginEntries: async () => extractPluginEntries(await listPlugins()),
   })
   const registration = await ctx.rpc.register(StorageUsage, {

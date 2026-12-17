@@ -15,11 +15,10 @@ import { PanelTabs } from "./provider-usage/ui/panel"
 import { ProviderUsageSettings, decodeFailoverModelValue, dedupeFailoverModelOptions, encodeFailoverModelValue, withPendingPresetProvider, type FailoverModelOption } from "./provider-usage/ui/settings"
 import type { FailoverDestination, ProviderFailoverPolicy } from "./provider-usage/failover-policy"
 import { StorageUsage, type StorageSnapshotResult } from "./storage-usage/rpc"
-import { StorageSettings, type BackupEstimate, type BackupLastResult } from "./storage-usage/ui/storage-settings"
+import { StorageSettings } from "./storage-usage/ui/storage-settings"
+import { createStorageOperations, type StorageOperationsRpc } from "./storage-usage/ui/operations"
 import type { StorageSettings as StorageSettingsValues } from "./storage-usage/settings"
-import type { CleanupPreview } from "./storage-usage/cleanup"
 import type { AuditRecord, StorageSchedule } from "./storage-usage/schedule"
-import type { BackupProgress, BackupSelection } from "./storage-usage/backup"
 import { storageText } from "./i18n"
 import { defaultProviderFailoverPolicy } from "./provider-usage/failover-policy"
 import { accountQuotaState, decideProviderFailover } from "./provider-usage/failover-decision"
@@ -162,8 +161,13 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     const [storageSnapshot, setStorageSnapshot] = createSignal<StorageSnapshotResult>()
     const [storageError, setStorageError] = createSignal(false)
     const [storageRefreshing, setStorageRefreshing] = createSignal(false)
+    let refreshStorageAgain = false
     const loadStorage = (fresh = false) => {
-      if (stopped || storageRefreshing()) return
+      if (stopped) return
+      if (storageRefreshing()) {
+        if (fresh) refreshStorageAgain = true
+        return
+      }
       setStorageRefreshing(true)
       void (async () => {
         try {
@@ -176,19 +180,16 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
           if (!stopped) setStorageError(true)
         } finally {
           if (!stopped) setStorageRefreshing(false)
+          if (refreshStorageAgain && !stopped) {
+            refreshStorageAgain = false
+            loadStorage(true)
+          }
         }
       })()
     }
     const [storageSettings, setStorageSettings] = createSignal<StorageSettingsValues>()
-    const [cleanupPreviewState, setCleanupPreviewState] = createSignal<CleanupPreview>()
-    const [cleanupBusy, setCleanupBusy] = createSignal(false)
-    const [cleanupResult, setCleanupResult] = createSignal<{ freedBytes: number; deleted: number; skipped: number }>()
     const [scheduleState, setScheduleState] = createSignal<StorageSchedule>()
     const [auditRuns, setAuditRuns] = createSignal<AuditRecord[]>([])
-    const [backupEstimateState, setBackupEstimateState] = createSignal<BackupEstimate>()
-    const [backupStatusState, setBackupStatusState] = createSignal<
-      { running: boolean; progress?: BackupProgress; lastResult?: BackupLastResult } | undefined
-    >()
     const loadStorageSettings = async () => {
       try {
         const result = await ctx.client.rpc(StorageUsage).settingsRead({}) as unknown as StorageSettingsValues
@@ -225,91 +226,11 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
         } catch {}
       })()
     }
-    const loadCleanupPreview = () => {
-      if (stopped || cleanupBusy()) return
-      setCleanupBusy(true)
-      setCleanupResult(undefined)
-      void (async () => {
-        try {
-          const result = await ctx.client.rpc(StorageUsage).cleanupPreview({}) as unknown as CleanupPreview
-          if (!stopped) setCleanupPreviewState(result)
-          void loadSchedule()
-        } catch {
-          if (!stopped) ctx.toast.show({ title: storageText(ctx.locale.locale(), "storage.cleanup.title"), variant: "error" })
-        } finally {
-          if (!stopped) setCleanupBusy(false)
-        }
-      })()
-    }
-    const executeCleanupPaths = (paths: string[]) => {
-      if (stopped || cleanupBusy()) return
-      setCleanupBusy(true)
-      void (async () => {
-        try {
-          const result = await ctx.client.rpc(StorageUsage).cleanupExecute({ paths }) as unknown as {
-            outcomes: { status: string }[]
-            totalFreedBytes: number
-          }
-          if (!stopped) {
-            setCleanupResult({
-              freedBytes: result.totalFreedBytes,
-              deleted: result.outcomes.filter((o) => o.status === "deleted").length,
-              skipped: result.outcomes.filter((o) => o.status !== "deleted").length,
-            })
-            setCleanupPreviewState(undefined)
-            loadStorage(true)
-          }
-        } catch {
-          if (!stopped) ctx.toast.show({ title: storageText(ctx.locale.locale(), "storage.cleanup.title"), variant: "error" })
-        } finally {
-          if (!stopped) setCleanupBusy(false)
-        }
-      })()
-    }
-    const pollBackupStatus = () => {
-      if (stopped) return
-      void (async () => {
-        try {
-          const status = await ctx.client.rpc(StorageUsage).backupStatus({}) as unknown as {
-            running: boolean
-            progress?: BackupProgress
-            lastResult?: BackupLastResult
-          }
-          if (stopped) return
-          setBackupStatusState(status)
-          if (status.running) setTimeout(pollBackupStatus, 1500)
-        } catch {}
-      })()
-    }
-    const loadBackupEstimate = (selection: BackupSelection, destination: string) => {
-      void (async () => {
-        try {
-          const result = await ctx.client.rpc(StorageUsage).backupEstimate({ selection, destination }) as unknown as BackupEstimate
-          if (!stopped) setBackupEstimateState(result)
-        } catch {}
-      })()
-    }
-    const startBackup = (selection: BackupSelection, destination: string) => {
-      void (async () => {
-        try {
-          const result = await ctx.client.rpc(StorageUsage).backupStart({ selection, destination }) as unknown as {
-            started: boolean
-            error?: string
-          }
-          if (stopped) return
-          if (result.started) pollBackupStatus()
-          else if (result.error) ctx.toast.show({ title: result.error, variant: "error" })
-        } catch {}
-      })()
-    }
-    const cancelBackup = () => {
-      void (async () => {
-        try {
-          await ctx.client.rpc(StorageUsage).backupCancel({})
-          pollBackupStatus()
-        } catch {}
-      })()
-    }
+    const storageOperations = createStorageOperations(
+      ctx.client.rpc(StorageUsage) as unknown as StorageOperationsRpc,
+      () => loadStorage(true),
+      loadSchedule,
+    )
     void loadStorageSettings()
     void loadSchedule()
 
@@ -958,6 +879,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
           />
           <StorageSettings
             ui={ctx.ui}
+            dialogs={ctx.dialogs}
             locale={ctx.locale.locale()}
             snapshot={storageSnapshot}
             error={storageError}
@@ -966,11 +888,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
             settings={storageSettings}
             onSettingsWrite={writeStorageSettings}
             cleanup={{
-              preview: cleanupPreviewState,
-              busy: cleanupBusy,
-              result: cleanupResult,
-              onPreview: loadCleanupPreview,
-              onExecute: executeCleanupPaths,
+              ...storageOperations.cleanup,
               confirm: (message) =>
                 ctx.dialogs.confirm({
                   title: message,
@@ -979,13 +897,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
                 }),
             }}
             schedule={{ value: scheduleState, runs: auditRuns, onWrite: writeSchedule }}
-            backup={{
-              status: backupStatusState,
-              estimate: backupEstimateState,
-              onEstimate: loadBackupEstimate,
-              onStart: startBackup,
-              onCancel: cancelBackup,
-            }}
+            backup={storageOperations.backup}
           />
           <MeetingCaptureSettings
             settings={mcSettingsView()}
@@ -1361,6 +1273,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
 
     return () => {
       stopped = true
+      storageOperations.dispose()
       try { mcUnsubscribe?.() } catch {}
       eventController.abort()
       clearInterval(usageTicker)

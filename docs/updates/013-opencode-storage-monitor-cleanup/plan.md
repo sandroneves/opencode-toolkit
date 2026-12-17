@@ -5,18 +5,38 @@
 - **ID:** `013`
 - **Status:** `completed`
 - **Created:** `2026-12-16`
-- **Last updated:** `2026-12-16`
-- **Situation:** All four phases implemented in source with automated
-  evidence (460 tests, typecheck, GUI build pass). Closed for the local
-  source scope; owner-run Desktop validation (`013-06/09/12/16`) remains
-  unverified and is recorded as such — not integral/fully verified.
-- **Next action:** None for the local source scope. Owner runs Desktop
-  validation cases and commits when satisfied.
-- **Dedicated session title:** `Atualização 013 - Armazenamento e Limpeza - Pendente`
+- **Last updated:** `2026-12-17`
+- **Situation:** Phase 5 complete in local source; automated checks passed. Desktop and real operations unverified.
+- **Next action:** Owner validates the three blocks and two dialogs in Desktop.
+- **Dedicated session title:** `Atualização 013 - Armazenamento e Limpeza - Concluída`
   (use the [label for the current status](../README.md#dedicated-session-title))
   — renamed and verified on authorization.
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
+
+### Phase 5 — approved revision (supersedes earlier inline layouts)
+
+Three Settings blocks: occupied storage with refresh/time and collapsed inventory,
+cleanup policies with collapsed retention, conditional schedule controls and
+independent collapsed history, and backup. Open two separate native dialogs.
+Manual review starts empty; show estimated eligible bytes/count, proportional
+selection bar, descending categories, all/none, expandable reasons, items and
+technical paths, fixed subtotal, destructive confirmation and in-place results
+(deleted/skipped/failed, removed size and details). Keep progress/results
+available after dismissal. Backup reveals custom options only when needed;
+preserve destination, estimate, warnings, acknowledgement, progress and cancel.
+
+Use host dialogs and localized controls in `src/storage-usage/ui`, operation
+state outside dialogs in `src/gui.tsx`, and the existing RPCs. Avoid stale
+estimates, repeated submissions and accidental scheduling. No policy, deletion
+eligibility, persistence or backup format changes, real operations or install.
+Verify model behavior, UI wiring, existing safety suites, typecheck and GUI
+bundle; owner checks Desktop focus, scroll, zoom, themes and reopening separately.
+`server.ts` refreshes the manual preview and rechecks selected targets before
+any deletion. A changed size, reason, category or eligibility requires another
+review. This costs another scan on confirmation but does not widen eligibility.
+Removed size is a sum of removed item sizes, not measured disk free space.
+
 - **Related specs or updates:** Motivated by the plugin-cache accumulation
   investigated 2026-12-16 (host cache `~/.cache/opencode/npm/`: 591 MB for
   this plugin alone — 2 completed generations + 3 abandoned `.staging-*` —

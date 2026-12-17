@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import type { CleanupFs } from "../src/storage-usage/cleanup"
 import { createStorageUsageHandlers, loadedCacheKeys } from "../src/storage-usage/server"
 import type { HostRoots } from "../src/storage-usage/paths"
 import type { StorageSnapshot } from "../src/storage-usage/scan"
@@ -57,6 +58,40 @@ describe("loadedCacheKeys", () => {
 })
 
 describe("createStorageUsageHandlers", () => {
+  it("does not treat a failed loaded-plugin lookup as an empty list for cleanup", async () => {
+    const handlers = createStorageUsageHandlers({
+      roots, scanImpl: async () => fakeSnapshot(),
+      loadedDirectories: async () => { throw new Error("unavailable") },
+    })
+    await expect(handlers.cleanupPreview()).rejects.toThrow("cleanup-loaded-state-unavailable")
+  })
+
+  it("requires another review when a selected cache becomes loaded before confirmation", async () => {
+    let loaded = false
+    const fs = {
+      readdir: async () => [],
+      lstat: async () => ({ isSymbolicLink: () => false, isDirectory: () => true }),
+      rm: vi.fn(), unlink: vi.fn(),
+    } as unknown as CleanupFs
+    const handlers = createStorageUsageHandlers({
+      roots, scanImpl: async () => fakeSnapshot(), walkFs: fs, cleanupFs: fs,
+      loadedDirectories: async () => loaded ? ["/cache/npm/key-a/2000/node_modules/pkg"] : [],
+    })
+    const review = await handlers.cleanupPreview()
+    const paths = review.items.map(item => item.path)
+    expect(paths).toHaveLength(2)
+    loaded = true
+    await expect(handlers.cleanupExecute({ paths })).rejects.toThrow("cleanup-review-changed")
+    expect(fs.rm).not.toHaveBeenCalled()
+    expect(fs.unlink).not.toHaveBeenCalled()
+    const next = await handlers.cleanupPreview()
+    expect(next.items).toHaveLength(1)
+    const confirmed = { paths: next.items.map(item => item.path) }
+    await expect(handlers.cleanupExecute(confirmed)).resolves.toMatchObject({ outcomes: [{ status: "deleted" }] })
+    await expect(handlers.cleanupExecute(confirmed)).rejects.toThrow("not-previewed")
+    expect(fs.rm).toHaveBeenCalledOnce()
+  })
+
   it("marks loaded keys, caches scans, and rescans only when fresh", async () => {
     let calls = 0
     const handlers = createStorageUsageHandlers({
