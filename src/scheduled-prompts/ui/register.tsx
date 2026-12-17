@@ -23,11 +23,12 @@ export type ScheduledPromptsTranslator = (
 /** Keys the host should add to its message catalog before registering this UI. */
 export const SCHEDULED_PROMPTS_UI_KEYS = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
-  "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save", "error.saveFailed",
+  "panel.count", "panel.loading", "panel.openChat", "panel.search", "panel.tagFilter", "panel.allTags", "panel.noMatches", "panel.filteredCount",
+  "error.refresh", "error.sessions", "error.save", "error.saveFailed",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
   "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
-  "form.prompt", "form.schedule", "form.scheduleType", "form.interval", "form.once",
+  "form.prompt", "form.tags", "form.tagHint", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
   "form.busyPolicy", "form.queue", "form.skip", "session.server", "destination.selected",
@@ -111,13 +112,35 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
       })}
     />
   )
+  const scheduledPromptsPanelTab = {
+    id: panelID,
+    get title() {
+      return t("panel.title")
+    },
+    label: () => (
+      <div
+        style={{
+          display: "flex",
+          "align-items": "center",
+          gap: "4px",
+          width: "100%",
+          "justify-content": "flex-start",
+          "text-align": "left",
+        }}
+      >
+        <ctx.ui.Icon name="clock" size="small" />
+        <span>{t("panel.title")}</span>
+      </div>
+    ),
+    fallback: false,
+  }
 
   ctx.add(Style, styles)
   ctx.add(Panel, {
     id: panelID,
     region: "side",
     wide: true,
-    list: () => [{ id: panelID, title: t("panel.title"), fallback: false }],
+    list: () => [scheduledPromptsPanelTab],
     render: panel,
   })
   const launcherForCount = (count: number | undefined) => promptPanelLauncher(ctx, {

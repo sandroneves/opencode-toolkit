@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { catalogs, promptCountLabel, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
+import { catalogs, connectedAccountCountLabel, promptCountLabel, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
 
 const canonicalScheduledPromptKeys = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
-  "panel.count", "panel.loading", "panel.openChat", "error.refresh", "error.sessions", "error.save", "error.saveFailed",
+  "panel.count", "panel.loading", "panel.openChat", "panel.search", "panel.tagFilter", "panel.allTags", "panel.noMatches", "panel.filteredCount",
+  "error.refresh", "error.sessions", "error.save", "error.saveFailed",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
   "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
-  "form.prompt", "form.schedule", "form.scheduleType", "form.interval", "form.once",
+  "form.prompt", "form.tags", "form.tagHint", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
   "form.busyPolicy", "form.queue", "form.skip", "session.server", "destination.selected",
@@ -24,6 +25,7 @@ const canonicalScheduledPromptKeys = [
 ] as const
 const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromptKeys[number], readonly string[]>> = {
   "panel.count": ["count"],
+  "panel.filteredCount": ["count"],
   "session.server": ["server"],
   "destination.selected": ["chat"],
   "destination.persistent": ["chat", "child"],
@@ -68,8 +70,10 @@ describe("translate", () => {
     expect(translate("pt-PT", "status.moving")).toBe("A mover a sessão…")
   })
 
-  it("translates the session actions menu label", () => {
-    expect(translate("pt-BR", "menu.sessionActions")).toBe("Ações")
+  it("uses the Toolkit label in every supported session-header locale", () => {
+    for (const locale of ["en", "pt-BR", "pt-PT", "es", "it", "fr", "de", "zh-Hans", "zh-Hant"]) {
+      expect(translate(locale, "menu.sessionActions")).toBe("Toolkit")
+    }
   })
 
   it("translates the scheduled-prompts Actions-menu entry", () => {
@@ -98,6 +102,13 @@ describe("translate", () => {
     expect(promptCountLabel("pt-BR", 0)).toBe("0 prompts")
     expect(promptCountLabel("pt-BR", 1)).toBe("1 prompt")
     expect(promptCountLabel("pt-BR", 2)).toBe("2 prompts")
+  })
+
+  it("formats connected-account launcher counts with account units", () => {
+    expect(connectedAccountCountLabel("en", 1)).toBe("1 account")
+    expect(connectedAccountCountLabel("en", 2)).toBe("2 accounts")
+    expect(connectedAccountCountLabel("pt-BR", 1)).toBe("1 conta")
+    expect(connectedAccountCountLabel("pt-BR", 2)).toBe("2 contas")
   })
 
   it("uses provider-neutral copy after activating an account", () => {

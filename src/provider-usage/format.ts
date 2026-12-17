@@ -245,6 +245,57 @@ export function sortAccounts(accounts: readonly AccountUsage[]): AccountUsage[] 
   return [...accounts].sort((a, b) => Number(b.active) - Number(a.active))
 }
 
+export interface ProviderUsageAccountGroup {
+  id: string
+  name: string
+  accounts: AccountUsage[]
+}
+
+export interface ProviderUsageAccountGroups {
+  inUse: AccountUsage[]
+  providers: ProviderUsageAccountGroup[]
+}
+
+function compareProviderText(left: string, right: string): number {
+  const normalizedLeft = left.toLowerCase()
+  const normalizedRight = right.toLowerCase()
+  if (normalizedLeft < normalizedRight) return -1
+  if (normalizedLeft > normalizedRight) return 1
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+function providerIdentity(account: AccountUsage): string {
+  return account.providerID?.trim().toLowerCase()
+    || account.providerName?.trim().toLowerCase()
+    || "openai"
+}
+
+export function groupAccounts(accounts: readonly AccountUsage[]): ProviderUsageAccountGroups {
+  const groups = new Map<string, { accounts: AccountUsage[]; names: Set<string> }>()
+
+  for (const account of accounts) {
+    const id = providerIdentity(account)
+    let group = groups.get(id)
+    if (!group) {
+      group = { accounts: [], names: new Set() }
+      groups.set(id, group)
+    }
+    group.accounts.push(account)
+    group.names.add(account.providerName?.trim() || account.providerID?.trim() || "OpenAI")
+  }
+
+  const providers = [...groups].map(([id, group]) => ({
+    id,
+    name: [...group.names].sort(compareProviderText)[0] ?? "OpenAI",
+    accounts: group.accounts,
+  })).sort((left, right) => compareProviderText(left.id, right.id))
+
+  return {
+    inUse: accounts.filter((account) => account.active),
+    providers,
+  }
+}
+
 export function bestAccountID(accounts: readonly AccountUsage[]): string | undefined {
   if (accounts.length < 2) return undefined
   const complete = accounts.filter((account) => account.ok && account.authStatus === "ok" &&

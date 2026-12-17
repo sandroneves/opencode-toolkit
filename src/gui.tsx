@@ -4,7 +4,7 @@ import type { MainContext } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
 import { For, Show, createSignal } from "solid-js"
 import { createStore } from "solid-js/store"
-import { catalogs, translate, translateText } from "./i18n"
+import { catalogs, connectedAccountCountLabel, translate, translateText } from "./i18n"
 import { buildProjectMenuTargets } from "./project-menu-targets"
 import { moveSession } from "./session-move"
 import { composeAsyncSetup, composeSetup, type AsyncSetup, type Setup } from "./setup"
@@ -842,6 +842,21 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
       get title() {
         return t("menu.providerUsage")
       },
+      label: () => (
+        <div
+          style={{
+            display: "flex",
+            "align-items": "center",
+            gap: "4px",
+            width: "100%",
+            "justify-content": "flex-start",
+            "text-align": "left",
+          }}
+        >
+          <ctx.ui.Icon name={ctx.icons.quota} size="small" />
+          <span>{t("menu.providerUsage")}</span>
+        </div>
+      ),
       fallback: false,
     }
     ctx.add(Panel, {
@@ -855,13 +870,19 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
         </div>
       ),
     })
-    ctx.add(MenuItem, () => promptPanelLauncher(ctx, {
-      id: "provider-usage-open-panel",
-      panelKey: providerUsagePanelKey(ctx.id),
-      icon: ctx.icons.quota,
-      keybind: `${ctx.id}.provider-usage-open`,
-      title: () => t("menu.providerUsage"),
-    }))
+    ctx.add(MenuItem, () => {
+      const accountCount = usage()?.accounts.length
+      return promptPanelLauncher(ctx, {
+        id: "provider-usage-open-panel",
+        panelKey: providerUsagePanelKey(ctx.id),
+        icon: ctx.icons.quota,
+        keybind: `${ctx.id}.provider-usage-open`,
+        title: () => t("menu.providerUsage"),
+        description: accountCount === undefined
+          ? undefined
+          : () => connectedAccountCountLabel(ctx.locale.locale(), accountCount),
+      })
+    })
     ctx.add(Slot, {
       at: "window.bottom",
       order: 20,

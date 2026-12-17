@@ -7,7 +7,9 @@ import {
   collectSessionIDs,
   createTaskRunner,
   dispatchTask,
+  filterScheduledTasks,
   intervalDueAt,
+  listScheduledTaskTags,
   normalizeTask,
   preservedTaskSession,
   recoverTasks,
@@ -135,6 +137,46 @@ describe("scheduled-prompt schedule rules", () => {
     await first
     expect(calls).toBe(1)
     expect(task.nextDueAt).toBe(300_100)
+  })
+})
+
+describe("scheduled-prompt tags and filters", () => {
+  const base = {
+    id: "task",
+    title: "Daily report",
+    prompt: "Summarize invoices for the finance team",
+    serverID: "local",
+    targetSessionID: "s",
+    schedule: { type: "interval" as const, minutes: 5 },
+    status: "active" as const,
+    nextDueAt: 10_000,
+    history: [],
+  }
+
+  it("defaults absent or malformed stored tags to an empty array without rejecting a task", () => {
+    expect(normalizeTask(base, 1_000, "restore")).toMatchObject({ tags: [], status: "active" })
+    expect(normalizeTask({ ...base, tags: "not-an-array" }, 1_000, "restore"))
+      .toMatchObject({ tags: [], status: "active" })
+    expect(normalizeTask({ ...base, tags: ["finance", 42] }, 1_000, "restore"))
+      .toMatchObject({ tags: [], status: "active" })
+  })
+
+  it("normalizes valid tags and filters by title or prompt plus one exact tag", () => {
+    const report = normalizeTask({ ...base, tags: [" Finance ", "finance", "Ops"] }, 1_000, "restore")
+    const followUp = normalizeTask({
+      ...base, id: "follow-up", title: "Follow up", prompt: "Email the project owner",
+      tags: ["Ops"],
+    }, 1_000, "restore")
+    const tasks = [report, followUp]
+
+    expect(report.tags).toEqual(["Finance", "Ops"])
+    expect(filterScheduledTasks(tasks, "DAILY")).toEqual([report])
+    expect(filterScheduledTasks(tasks, "PROJECT OWNER")).toEqual([followUp])
+    expect(filterScheduledTasks(tasks, "", "finance")).toEqual([report])
+    expect(filterScheduledTasks(tasks, "invoice", "ops")).toEqual([report])
+    expect(filterScheduledTasks(tasks, "", "fin")).toEqual([])
+    expect(filterScheduledTasks(tasks, "", "")).toEqual(tasks)
+    expect(listScheduledTaskTags(tasks)).toEqual(["Finance", "Ops"])
   })
 })
 

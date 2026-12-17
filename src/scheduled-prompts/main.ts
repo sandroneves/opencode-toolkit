@@ -330,6 +330,7 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
         status: existing.status,
         taskSessionID: preservedTaskSession(existing, inputRecord.serverID ?? "", inputRecord.targetSessionID ?? ""),
       } : {}),
+      ...(existing && !Object.hasOwn(input as object, "tags") ? { tags: existing.tags } : {}),
     }, now())
     if (existing && JSON.stringify(existing.schedule) === JSON.stringify(normalized.schedule) &&
         !Object.hasOwn(input as object, "nextDueAt")) {

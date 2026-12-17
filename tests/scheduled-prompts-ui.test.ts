@@ -69,6 +69,45 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(panel).toContain("props.onCountChange?.(undefined)")
   })
 
+  it("filters scheduled prompts by title, prompt text, and one tag while retaining the total count", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const contract = source("../src/scheduled-prompts/contract.ts")
+
+    for (const key of [
+      "panel.search", "panel.tagFilter", "panel.allTags", "panel.noMatches",
+      "panel.filteredCount", "form.tags", "form.tagHint",
+    ]) {
+      expect(`${panel}\n${editor}`).toContain(`"${key}"`)
+    }
+    expect(panel).toContain("filterScheduledTasks")
+    expect(panel).toContain("listScheduledTaskTags")
+    expect(panel).toContain('type="search"')
+    expect(panel).toContain('class="scheduled-prompts-filters"')
+    expect(panel).toContain('class="scheduled-prompts-filtered-count"')
+    expect(panel).toContain('class="scheduled-prompts-tags"')
+    expect(panel).toContain('count: tasks().length')
+    expect(panel).toContain("filteredTasks().length")
+    expect(editor).toContain("tags: nextTags")
+    expect(editor).toContain("setTags")
+    expect(contract).toMatch(/tags:\s*Schema\.optional\(Schema\.Array\(Schema\.String\)\)/)
+  })
+
+  it("matches scheduled/reusable root padding and compact panel spacing", () => {
+    const scheduled = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const reusable = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const scheduledRoot = scheduled.match(/\.scheduled-prompts-panel\s*\{([^}]+)\}/)?.[1] ?? ""
+    const reusableRoot = reusable.match(/\.reusable-prompts\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(scheduledRoot).toMatch(/padding:\s*12px/)
+    expect(reusableRoot).toMatch(/padding:\s*12px/)
+    expect(scheduledRoot).toMatch(/gap:\s*12px/)
+    expect(reusableRoot).toMatch(/gap:\s*12px/)
+    expect(scheduled).not.toContain("clamp(12px, 4%, 16px)")
+    expect(scheduled).toMatch(/\.scheduled-prompts-header,\s*\.scheduled-prompts-editor-head,[\s\S]*?\{[^}]*gap:\s*12px/)
+    expect(reusable).toMatch(/\.reusable-prompts-header\s*\{[^}]*padding-bottom:\s*12px/)
+  })
+
   it("features the scheduler command in the command palette without requiring a session", () => {
     const register = source("../src/scheduled-prompts/ui/register.tsx")
 
@@ -122,7 +161,7 @@ describe("scheduled prompt session picker and panel layout", () => {
     const card = styles.match(/\.toolkit-prompt-card\s*\{([^}]+)\}/)?.[1] ?? ""
     const actions = styles.match(/\.toolkit-prompt-actions\s*\{([^}]+)\}/)?.[1] ?? ""
 
-    expect(panel).toMatch(/<PromptToolbar count=\{props\.t\("panel\.count", \{ count: tasks\(\)\.length \}\)\}>[\s\S]*?<PromptCreateButton ui=\{UI\}[^>]*>/)
+    expect(panel).toMatch(/<PromptToolbar count=\{\([\s\S]*?props\.t\("panel\.count", \{ count: tasks\(\)\.length \}\)[\s\S]*?<PromptCreateButton ui=\{UI\}[^>]*>/)
     expect(shared).toMatch(/<props\.ui\.Button[^>]*variant="contrast"[^>]*size="normal"/)
     expect(panel).toMatch(/<li>\s*<PromptCard class=\{`scheduled-prompts-\$\{task\.status\}`\}>/)
     expect(panel).toMatch(/<PromptActions label=\{props\.t\("task\.actions"/)

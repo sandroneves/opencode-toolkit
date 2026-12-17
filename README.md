@@ -22,12 +22,16 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 
 - Move the current session from the project submenu, session header, or command
   palette. The default shortcut is `mod+shift+m`.
+- Scheduled prompts can be searched by title or prompt text and filtered by
+  their tags; tags are organizational and do not change scheduling behavior.
 - Reusable personal Markdown prompts are implemented in this source tree for
   the composer pill, the selected `/prompt` menu item, and the right-side
-  manager. Desktop runtime compatibility is pending validation; do not treat
-  these GUI paths as verified yet.
+  manager, with title search and tag filtering. Desktop runtime compatibility
+  is pending validation; do not treat these GUI paths as verified yet.
 - Provider quotas with per-account usage, optional automatic account switching
-  when a quota is exhausted, and quota-aware scheduled-prompt handling. See
+  when a quota is exhausted, and quota-aware scheduled-prompt handling. Its
+  launcher shows the connected-account total; the side panel groups active
+  accounts and collapsible provider groups. See
   [Provider quotas and account failover](#provider-quotas-and-account-failover).
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
@@ -95,7 +99,7 @@ The OpenCode GUI plugin API is experimental and may change between releases.
 ## Move a session
 
 With a session open, select **Move session to another project** from the current
-project's location menu, the session header's **Actions** menu (three-line
+project's location menu, the session header's **Toolkit** menu (three-line
 icon), or the command palette. The default `mod+shift+m` shortcut can be changed
 in **Settings > Shortcuts**.
 
@@ -110,22 +114,38 @@ move project files.
 The source implementation adds a personal prompt library shared across chats.
 Prompts are Markdown files under the Desktop `userData/opencode-toolkit/prompts`
 directory, with a YAML front matter title and tags. Manage them from the
-right-side panel or **Settings > Reusable prompts**; choose a saved prompt from
+right-side panel; choose a saved prompt from
 the composer pill, select the Toolkit entry in the `/prompt` slash menu, or use
-the manager's **Use** action. Variable fields use `{{name}}`; values are
-inserted into the current draft only, and the plugin never sends the prompt
-automatically. See the [reusable prompts guide](docs/reusable-prompts.md) for
-file format and data boundaries.
+the manager's **Use** action. Search by title and filter by tag; when the panel
+widens, the search expands while the tag filter stays at the right edge.
+Launcher counts continue to show the full library total, not the filtered
+results. Variable fields use `{{name}}`; values are inserted into the current
+draft only, and the plugin never sends the prompt automatically. See the
+[reusable prompts guide](docs/reusable-prompts.md) for file format and data
+boundaries.
 
 Desktop runtime and visual compatibility are explicitly unverified. In
 particular, select the Toolkit `/prompt` menu entry rather than treating raw
 Enter as a supported shortcut. Do not rely on this implementation until the
 deferred Desktop validation gate is completed.
 
+## Scheduled prompts
+
+Scheduled prompts can be managed from the right-side panel. Add or remove
+organizational tags in the editor; they appear on prompt cards. Search by title
+or prompt text and filter by one tag. Filtering changes only the visible
+results; toolbar and launcher counts continue to show the total scheduled
+prompts. Existing saved prompts without tags remain valid, and tags do not
+affect when or how a prompt runs.
+Desktop rendering and interaction for these new scheduled-prompt filters have
+not been verified.
+
 ## Provider quotas and account failover
 
 The Toolkit summarizes provider quotas per account in the composer pill and
-side panel. In **Settings > Toolkit**, each provider can opt in to automatic
+side panel. The side panel separates active accounts into an **In use** group
+and lists all connected accounts in collapsible provider groups. In
+**Settings > Toolkit**, each provider can opt in to automatic
 account switching: when an account's quota is confirmed exhausted (fresh
 provider-reported limit or zero window — never a generic `429` or unknown
 reading), the next eligible account is activated for future requests. Accounts
@@ -135,6 +155,9 @@ never eligible. Activation is integration-wide for future requests and may
 therefore affect other sessions using the same integration; isolated
 per-session account binding is not available, and in-flight work is never
 replayed.
+
+Provider panel group and tab appearance still requires Desktop validation,
+including both themes and narrow/zoomed layouts.
 
 If no account is eligible, the same per-provider policy applies: stop with a
 quota notice (default), ask which exact provider/model to use, or prepare a

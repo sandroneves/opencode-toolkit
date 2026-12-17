@@ -181,11 +181,34 @@ export function registerReusablePromptsUi(
   ctx.add(Style, styles)
   ctx.add(Style, invocationStyles)
 
+  const reusablePromptsPanelTab = {
+    id: REUSABLE_PROMPTS_PANEL_ID,
+    get title() {
+      return t("panel.title")
+    },
+    label: () => (
+      <div
+        style={{
+          display: "flex",
+          "align-items": "center",
+          gap: "4px",
+          width: "100%",
+          "justify-content": "flex-start",
+          "text-align": "left",
+        }}
+      >
+        <ctx.ui.Icon name="file-document" size="small" />
+        <span>{t("panel.title")}</span>
+      </div>
+    ),
+    fallback: false,
+  }
+
   ctx.add(Panel, {
     id: REUSABLE_PROMPTS_PANEL_ID,
     region: "side",
     wide: true,
-    list: () => [{ id: REUSABLE_PROMPTS_PANEL_ID, title: t("panel.title"), fallback: false }],
+    list: () => [reusablePromptsPanelTab],
     render: () => manager(),
   })
   const launcherForCount = (count: number | undefined) => promptPanelLauncher(ctx, {

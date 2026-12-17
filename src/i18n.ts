@@ -1,5 +1,5 @@
 const english = {
-  "menu.sessionActions": "Actions",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Move session to another project",
   "menu.providerUsage": "Provider quotas and usage",
   "menu.scheduledPrompts": "Scheduled prompts",
@@ -27,7 +27,7 @@ type MessageKey = keyof typeof english
 type Messages = Readonly<Record<MessageKey, string>>
 
 const portuguese = {
-  "menu.sessionActions": "Ações",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.providerUsage": "Cotas e uso do provedor",
   "menu.scheduledPrompts": "Prompts agendados",
@@ -52,7 +52,7 @@ const portuguese = {
 } satisfies Messages
 
 const portuguesePortugal = {
-  "menu.sessionActions": "Ações",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Mover sessão para outro projeto",
   "menu.providerUsage": "Quotas e utilização do fornecedor",
   "menu.scheduledPrompts": "Prompts agendados",
@@ -77,7 +77,7 @@ const portuguesePortugal = {
 } satisfies Messages
 
 const spanish = {
-  "menu.sessionActions": "Acciones",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Mover la sesión a otro proyecto",
   "menu.providerUsage": "Cuotas y uso del proveedor",
   "menu.scheduledPrompts": "Prompts programados",
@@ -102,7 +102,7 @@ const spanish = {
 } satisfies Messages
 
 const italian = {
-  "menu.sessionActions": "Azioni",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Sposta la sessione in un altro progetto",
   "menu.providerUsage": "Quote e utilizzo del provider",
   "menu.scheduledPrompts": "Prompt programmati",
@@ -127,7 +127,7 @@ const italian = {
 } satisfies Messages
 
 const french = {
-  "menu.sessionActions": "Actions",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Déplacer la session vers un autre projet",
   "menu.providerUsage": "Quotas et utilisation du fournisseur",
   "menu.scheduledPrompts": "Prompts planifiés",
@@ -152,7 +152,7 @@ const french = {
 } satisfies Messages
 
 const german = {
-  "menu.sessionActions": "Aktionen",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "Sitzung in ein anderes Projekt verschieben",
   "menu.providerUsage": "Anbieterkontingente und -nutzung",
   "menu.scheduledPrompts": "Geplante Prompts",
@@ -177,7 +177,7 @@ const german = {
 } satisfies Messages
 
 const chineseSimplified = {
-  "menu.sessionActions": "操作",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "将会话移动到另一个项目",
   "menu.providerUsage": "提供商配额和用量",
   "menu.scheduledPrompts": "计划提示",
@@ -202,7 +202,7 @@ const chineseSimplified = {
 } satisfies Messages
 
 const chineseTraditional = {
-  "menu.sessionActions": "操作",
+  "menu.sessionActions": "Toolkit",
   "menu.moveSession": "將工作階段移至另一個專案",
   "menu.providerUsage": "提供者配額與用量",
   "menu.scheduledPrompts": "排程提示",
@@ -411,6 +411,11 @@ const scheduledPromptTranslations = {
   "panel.count": ["{count} scheduled prompts", "{count} prompts agendados", "{count} prompts agendados", "{count} prompts programados", "{count} prompt programmati", "{count} tâches planifiées", "{count} geplante Prompts", "{count} 个计划提示", "{count} 個排程提示"],
   "panel.loading": ["Loading scheduled prompts…", "Carregando prompts agendados…", "A carregar prompts agendados…", "Cargando prompts programados…", "Caricamento dei prompt programmati…", "Chargement des prompts planifiés…", "Geplante Prompts werden geladen…", "正在加载计划提示…", "正在載入排程提示…"],
   "panel.openChat": ["Open a chat to manage scheduled prompts.", "Abra uma conversa para gerenciar prompts agendados.", "Abra uma conversa para gerir prompts agendados.", "Abre un chat para gestionar los prompts programados.", "Apri una chat per gestire i prompt programmati.", "Ouvrez une conversation pour gérer les prompts planifiés.", "Öffne einen Chat, um geplante Prompts zu verwalten.", "打开聊天以管理计划提示。", "開啟聊天以管理排程提示。"],
+  "panel.search": ["Search scheduled prompts…", "Buscar prompts agendados…", "Pesquisar prompts agendados…", "Buscar prompts programados…", "Cerca prompt programmati…", "Rechercher les prompts planifiés…", "Geplante Prompts suchen…", "搜索计划提示…", "搜尋排程提示…"],
+  "panel.tagFilter": ["Filter by tag", "Filtrar por tag", "Filtrar por etiqueta", "Filtrar por etiqueta", "Filtra per tag", "Filtrer par tag", "Nach Tag filtern", "按标签筛选", "依標籤篩選"],
+  "panel.allTags": ["All tags", "Todas as tags", "Todas as etiquetas", "Todas las etiquetas", "Tutti i tag", "Toutes les étiquettes", "Alle Tags", "所有标签", "所有標籤"],
+  "panel.noMatches": ["No scheduled prompts match your filters.", "Nenhum prompt agendado corresponde aos filtros.", "Nenhum prompt agendado corresponde aos filtros.", "Ningún prompt programado coincide con los filtros.", "Nessun prompt programmato corrisponde ai filtri.", "Aucun prompt planifié ne correspond aux filtres.", "Keine geplanten Prompts entsprechen den Filtern.", "没有符合筛选条件的计划提示。", "沒有符合篩選條件的排程提示。"],
+  "panel.filteredCount": ["{count} matching prompts", "{count} prompts encontrados", "{count} prompts encontrados", "{count} prompts coincidentes", "{count} prompt corrispondenti", "{count} prompts correspondants", "{count} passende Prompts", "{count} 个匹配提示", "{count} 個符合的提示"],
   "error.refresh": ["Could not load scheduled prompts.", "Não foi possível carregar os prompts agendados.", "Não foi possível carregar os prompts agendados.", "No se pudieron cargar los prompts programados.", "Impossibile caricare i prompt programmati.", "Impossible de charger les prompts planifiés.", "Geplante Prompts konnten nicht geladen werden.", "无法加载计划提示。", "無法載入排程提示。"],
   "error.sessions": ["Could not load chats.", "Não foi possível carregar as conversas.", "Não foi possível carregar as conversas.", "No se pudieron cargar los chats.", "Impossibile caricare le chat.", "Impossible de charger les conversations.", "Chats konnten nicht geladen werden.", "无法加载聊天。", "無法載入聊天。"],
   "error.save": ["Enter a title, prompt, and destination chat.", "Informe um título, prompt e conversa de destino.", "Indique um título, prompt e conversa de destino.", "Introduce un título, un prompt y un chat de destino.", "Inserisci un titolo, un prompt e una chat di destinazione.", "Saisissez un titre, un prompt et une conversation de destination.", "Gib einen Titel, Prompt und Ziel-Chat ein.", "请输入标题、提示和目标聊天。", "請輸入標題、提示和目標聊天。"],
@@ -432,6 +437,8 @@ const scheduledPromptTranslations = {
   "form.noMatchingChats": ["No chats match your search.", "Nenhuma conversa corresponde à busca.", "Nenhuma conversa corresponde à pesquisa.", "Ningún chat coincide con la búsqueda.", "Nessuna chat corrisponde alla ricerca.", "Aucune conversation ne correspond à votre recherche.", "Keine Chats entsprechen der Suche.", "没有符合搜索条件的聊天。", "沒有符合搜尋條件的聊天。"],
   "form.loadingChats": ["Loading chats…", "Carregando conversas…", "A carregar conversas…", "Cargando chats…", "Caricamento chat…", "Chargement des conversations…", "Chats werden geladen…", "正在加载聊天…", "正在載入聊天…"],
   "form.prompt": ["Prompt", "Prompt", "Prompt", "Prompt", "Prompt", "Prompt", "Prompt", "提示", "提示"],
+  "form.tags": ["Tags", "Tags", "Etiquetas", "Etiquetas", "Tag", "Étiquettes", "Tags", "标签", "標籤"],
+  "form.tagHint": ["Add a tag and press Enter", "Adicione uma tag e pressione Enter", "Adicione uma etiqueta e prima Enter", "Añade una etiqueta y pulsa Intro", "Aggiungi un tag e premi Invio", "Ajoutez une étiquette et appuyez sur Entrée", "Tag eingeben und die Eingabetaste drücken", "添加标签并按回车键", "新增標籤並按 Enter"],
   "form.schedule": ["Schedule", "Agendamento", "Agendamento", "Programación", "Pianificazione", "Planification", "Zeitplan", "计划", "排程"],
   "form.scheduleType": ["Schedule type", "Tipo de agendamento", "Tipo de agendamento", "Tipo de programación", "Tipo di pianificazione", "Type de planification", "Zeitplantyp", "计划类型", "排程類型"],
   "form.interval": ["Repeating interval", "Intervalo recorrente", "Intervalo recorrente", "Intervalo recurrente", "Intervallo ricorrente", "Intervalle récurrent", "Wiederholungsintervall", "重复间隔", "重複間隔"],
@@ -725,4 +732,9 @@ export function translateText(
 export function promptCountLabel(locale: string, count: number): string {
   const key = count === 1 ? "menu.promptCountOne" : "menu.promptCount"
   return translateText(locale, key, { count })
+}
+
+export function connectedAccountCountLabel(locale: string, count: number): string {
+  const unit = count === 1 ? "conta" : "contas"
+  return `${count} ${translateText(locale, unit)}`
 }

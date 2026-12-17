@@ -22,6 +22,7 @@ export interface ScheduledTask {
   schedule: Schedule
   status: TaskStatus
   nextDueAt: number
+  tags?: string[]
   pauseReason?: string
   pauseProviderID?: string
   pausedAt?: number
@@ -47,6 +48,7 @@ export type TaskInput = {
   history?: unknown
   id?: unknown
   taskSessionID?: unknown
+  tags?: unknown
 }
 
 export interface ActivitySnapshot {

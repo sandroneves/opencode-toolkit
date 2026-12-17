@@ -17,6 +17,7 @@ export const ScheduledTaskSchema = Schema.Struct({
   schedule: Schedule,
   status: Schema.Literals(["active", "paused", "done"]),
   nextDueAt: Schema.Number,
+  tags: Schema.optional(Schema.Array(Schema.String)),
   pauseReason: Schema.optional(Schema.String),
   pauseProviderID: Schema.optional(Schema.String),
   pausedAt: Schema.optional(Schema.Number),
@@ -27,7 +28,7 @@ const TaskInput = Schema.Struct({
   id: Schema.optional(Schema.String), title: Schema.String, prompt: Schema.String,
   serverID: Schema.String, targetSessionID: Schema.String,
   destination: Schema.optional(Schema.String), busyPolicy: Schema.optional(Schema.String),
-  schedule: Schema.Unknown,
+  schedule: Schema.Unknown, tags: Schema.optional(Schema.Unknown),
 })
 const Session = Schema.Struct({ id: Schema.String, title: Schema.String, serverID: Schema.String })
 const Event = Schema.Struct({

@@ -13,6 +13,22 @@ export const MAX_HISTORY_PER_TASK = 100
 
 type UnknownRecord = Record<string, unknown>
 
+function sanitizeTaskTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const candidates: unknown[] = Array.from(value)
+  if (!candidates.every((tag) => typeof tag === "string")) return []
+  const tags: string[] = []
+  const seen = new Set<string>()
+  for (const candidate of candidates as string[]) {
+    const tag = candidate.trim()
+    const key = tag.toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    tags.push(tag)
+  }
+  return tags
+}
+
 function sanitizeRun(run: unknown): RunRecord | null {
   if (!run || typeof run !== "object") return null
   const value = run as UnknownRecord
@@ -68,6 +84,7 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   return {
     id, title, prompt, serverID, targetSessionID: raw.targetSessionID,
     destination, busyPolicy: busyPolicy as ScheduledTask["busyPolicy"], schedule, status,
+    tags: sanitizeTaskTags(raw.tags),
     nextDueAt: typeof raw.nextDueAt === "number" && Number.isFinite(raw.nextDueAt)
       ? raw.nextDueAt
       : schedule.type === "once" ? schedule.at : createdAt + schedule.minutes * 60_000,
@@ -80,6 +97,31 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
       ? raw.history.slice(-MAX_HISTORY_PER_TASK).map(sanitizeRun).filter((run): run is RunRecord => Boolean(run))
       : [],
   }
+}
+
+export function filterScheduledTasks<T extends Pick<ScheduledTask, "title" | "prompt" | "tags">>(
+  tasks: readonly T[],
+  query: string,
+  activeTag?: string,
+): T[] {
+  const needle = query.trim().toLowerCase()
+  const tag = activeTag?.trim().toLowerCase() ?? ""
+  return tasks.filter((task) =>
+    (!needle || task.title.toLowerCase().includes(needle) || task.prompt.toLowerCase().includes(needle)) &&
+    (!tag || (task.tags ?? []).some((value) => value.trim().toLowerCase() === tag)))
+}
+
+export function listScheduledTaskTags(tasks: readonly Pick<ScheduledTask, "tags">[]): string[] {
+  const tags = new Map<string, string>()
+  for (const task of tasks) {
+    for (const value of task.tags ?? []) {
+      const tag = value.trim()
+      const key = tag.toLowerCase()
+      if (key && !tags.has(key)) tags.set(key, tag)
+    }
+  }
+  return [...tags.values()].sort((left, right) =>
+    left.localeCompare(right, undefined, { sensitivity: "base" }) || left.localeCompare(right))
 }
 
 export function intervalDueAt(previousDueAt: number, intervalMs: number, now: number): number {

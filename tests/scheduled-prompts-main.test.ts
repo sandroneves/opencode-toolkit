@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { Schema } from "effect"
-import { ScheduledTasksStorageSchema } from "../src/scheduled-prompts/contract"
+import { ScheduledTaskSchema, ScheduledTasksStorageSchema } from "../src/scheduled-prompts/contract"
 import type { ScheduledTask } from "../src/scheduled-prompts/types"
 import { normalizeTask } from "../src/scheduled-prompts/core"
 import { createScheduledPromptsMain, resolveServerClient, scheduledTaskStorage } from "../src/scheduled-prompts/main"
@@ -87,6 +87,55 @@ describe("scheduled prompt main lifecycle", () => {
     const reopened = createEditorService(scheduledTaskStorage(storage))
     expect(reopened.list()).toEqual([expect.objectContaining({ ...editorInput, id, prompt: "Edited", nextDueAt: 68_000 })])
     reopened.dispose()
+  })
+
+  it("keeps legacy and malformed-tag tasks schedulable and persists tags on add and update", async () => {
+    const legacy = {
+      id: "legacy", title: "Legacy", prompt: "hello", serverID: "server", targetSessionID: "target",
+      destination: "target", busyPolicy: "queue", schedule: { type: "interval", minutes: 5 },
+      status: "active", nextDueAt: 9_000, history: [],
+    }
+    const malformed = { ...legacy, id: "malformed", tags: "not-an-array" }
+    const storage = {
+      value: { tasks: [legacy, malformed] as unknown[] },
+      set(value: { tasks: unknown[] }) { this.value = value },
+    }
+    const sent: string[] = []
+    const client = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID }),
+        active: async () => ({}),
+        list: async () => ({ data: [], cursor: {} }),
+        inbox: { list: async () => [] },
+        prompt: async ({ sessionID }: { sessionID: string }) => { sent.push(sessionID); return {} },
+      },
+    }
+    const service = createScheduledPromptsMain({
+      storage: scheduledTaskStorage(storage),
+      endpoints: new Map([["server", client]]) as never,
+      timers: { setInterval: () => 1, clearInterval: () => {} },
+      now: () => 8_000,
+    })
+
+    expect(service.list()).toMatchObject([
+      { id: "legacy", tags: [], status: "active" },
+      { id: "malformed", tags: [], status: "active" },
+    ])
+    await service.tick(9_000)
+    expect(sent).toEqual(["target", "target"])
+    expect(service.list()).toHaveLength(2)
+
+    const added = await service.add({ ...editorInput, tags: [" Planning ", "review"] })
+    expect(added.tags).toEqual(["Planning", "review"])
+    await service.update({ ...editorInput, id: added.id, tags: ["Next"] })
+    expect(service.list().find((task) => task.id === added.id)?.tags).toEqual(["Next"])
+
+    const taskCodec = Schema.toCodecJson(ScheduledTaskSchema)
+    expect(Schema.decodeUnknownSync(taskCodec)(legacy)).toMatchObject(legacy)
+    expect(storage.value.tasks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: added.id, tags: ["Next"] }),
+    ]))
+    service.dispose()
   })
 
   it("does not schedule a failed creation or replace a saved task after a failed edit", async () => {

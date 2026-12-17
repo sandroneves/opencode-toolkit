@@ -158,7 +158,6 @@ export function UsageAnalytics(props: UsageAnalyticsProps) {
     <section class="codex-analytics" aria-labelledby={`${props.idPrefix}-title`}>
       <header class="codex-analytics-head">
         <div class="codex-header-main">
-          <div class="codex-header-icon"><props.ui.Icon name={props.icon} size="large" /></div>
           <div class="codex-header-copy">
             <h2 id={`${props.idPrefix}-title`} class="codex-title">{text(props.locale, "Uso detalhado")}</h2>
             <div class="codex-subtitle">{text(props.locale, "Histórico de sessões do OpenCode")}</div>

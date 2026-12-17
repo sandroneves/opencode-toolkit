@@ -17,6 +17,7 @@ export interface ScheduledPromptInput {
   destination: Destination
   busyPolicy: BusyPolicy
   schedule: Schedule
+  tags?: string[]
 }
 
 export type TranslateText = (key: string, variables?: Record<string, string | number>) => string
@@ -55,6 +56,8 @@ export function TaskEditor(props: {
   const [destination, setDestination] = createSignal<Destination>(props.task?.destination ?? "target")
   const [busyPolicy, setBusyPolicy] = createSignal<BusyPolicy>(props.task?.busyPolicy ?? "queue")
   const [sessionQuery, setSessionQuery] = createSignal("")
+  const [tags, setTags] = createSignal<string[]>([...(props.task?.tags ?? [])])
+  const [tagInput, setTagInput] = createSignal("")
   const [validationError, setValidationError] = createSignal("")
   const [selectedSessionKey, setSelectedSessionKey] = createSignal(props.task
     ? encodeScheduledPromptSessionKey(props.task.serverID, props.task.targetSessionID)
@@ -66,6 +69,13 @@ export function TaskEditor(props: {
     const session = props.sessions.find((session) => session.serverID === serverID && session.id === targetSessionID)
     return session?.title ? `${session.title} · ${targetSessionID}` : `${targetSessionID} · ${serverID}`
   })
+
+  const addTag = () => {
+    const value = tagInput().trim()
+    setTagInput("")
+    if (!value || tags().some((tag) => tag.trim().toLowerCase() === value.toLowerCase())) return
+    setTags((current) => [...current, value])
+  }
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
@@ -93,6 +103,11 @@ export function TaskEditor(props: {
       schedule = { type: "once", at }
     }
 
+    const pendingTag = tagInput().trim()
+    const nextTags = [...tags()]
+    if (pendingTag && !nextTags.some((tag) => tag.trim().toLowerCase() === pendingTag.toLowerCase())) {
+      nextTags.push(pendingTag)
+    }
     props.onSave({
       title: String(data.get("title") ?? "").trim(),
       prompt: String(data.get("prompt") ?? "").trim(),
@@ -101,6 +116,7 @@ export function TaskEditor(props: {
       destination: destination(),
       busyPolicy: busyPolicy(),
       schedule,
+      tags: nextTags,
     })
   }
 
@@ -119,6 +135,33 @@ export function TaskEditor(props: {
           <span>{props.t("form.title")}</span>
           <input name="title" required maxlength="120" value={props.task?.title ?? ""} />
         </label>
+        <div class="scheduled-prompts-tag-field">
+          <span aria-hidden="true">{props.t("form.tags")}</span>
+          <Show when={tags().length > 0}>
+            <ul class="scheduled-prompts-tag-list" aria-label={props.t("form.tags")}>
+              <For each={tags()}>{(tag, index) => (
+                <li>
+                  <span>{tag}</span>
+                  <UI.Button
+                    type="button"
+                    variant="ghost-muted"
+                    disabled={props.saving}
+                    onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
+                  >
+                    {props.t("task.delete")}: {tag}
+                  </UI.Button>
+                </li>
+              )}</For>
+            </ul>
+          </Show>
+          <UI.TextInput
+            label={props.t("form.tags")}
+            value={tagInput()}
+            onInput={setTagInput}
+            onSubmit={addTag}
+          />
+          <span class="scheduled-prompts-tag-hint">{props.t("form.tagHint")}</span>
+        </div>
         <div class="scheduled-prompts-session-picker">
           <UI.TextInput type="search" label={props.t("form.searchChats")} placeholder={props.t("form.searchChats")} value={sessionQuery()} onInput={setSessionQuery} />
           <Show when={props.sessionsLoading}>

@@ -206,6 +206,21 @@ describe("reusable prompt manager component contract", () => {
     expect(styles).not.toMatch(/\b(?:rgb|hsl)a?\s*\(/i)
   })
 
+  it("lets search grow while pinning the tag selector right and stacking filters narrowly", () => {
+    const styles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const filters = styles.match(/\.reusable-prompts-filters\s*\{([^}]+)\}/)?.[1] ?? ""
+    const firstControl = styles.match(/\.reusable-prompts-filters > :first-child\s*\{([^}]+)\}/)?.[1] ?? ""
+    const secondControl = styles.match(/\.reusable-prompts-filters > :last-child\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(filters).toMatch(/display:\s*flex/)
+    expect(firstControl).toMatch(/flex:\s*1 1 auto/)
+    expect(firstControl).toMatch(/min-width:\s*0/)
+    expect(secondControl).toMatch(/flex:\s*0 1 220px/)
+    expect(secondControl).toMatch(/min-width:\s*140px/)
+    expect(secondControl).toMatch(/margin-left:\s*auto/)
+    expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[^}]*\.reusable-prompts-filters\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+
   it("keeps saved prompt cards concise and aligned with scheduled prompt cards", () => {
     const reusable = source("../src/reusable-prompts/ui/prompt-card.tsx")
     const scheduled = source("../src/scheduled-prompts/ui/panel.tsx")

@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from "solid-js"
+import { For, Show, createMemo, createSignal } from "solid-js"
 import type { IconName, Ui } from "@opencode/plugin/gui"
 import type { ProviderUsageAccount as AccountUsage, ProviderUsageResult as UsageResult, ProviderUsageWindow as UsageWindow } from "../rpc"
 import type { AppLocaleSource } from "../format"
@@ -14,6 +14,7 @@ import {
   formatPercent,
   formatPlan,
   formatReset,
+  groupAccounts,
   knownPercent,
   sortAccounts,
   supportsCredentialActivation,
@@ -83,10 +84,33 @@ function accountWindows(
 
 export function Dashboard(props: DashboardProps) {
   const accounts = createMemo(() => sortAccounts(props.data()?.accounts ?? []))
+  const groups = createMemo(() => groupAccounts(accounts()))
+  const [inUseExpanded, setInUseExpanded] = createSignal(true)
+  const [expandedProviders, setExpandedProviders] = createSignal<Record<string, boolean>>({})
   const subtitle = createMemo(() => headerSubtitle(props.data(), props.error(), props.locale))
   const hasError = createMemo(() => Boolean(props.error()))
   const anyStale = createMemo(() => accounts().some((account) => props.stale(account)))
   const hasAccountIssue = createMemo(() => accounts().some((account) => !account.ok))
+  const providerExpanded = (id: string) => expandedProviders()[id] ?? false
+  const toggleProvider = (id: string) =>
+    setExpandedProviders((current) => ({ ...current, [id]: !providerExpanded(id) }))
+
+  const renderAccount = (account: AccountUsage) => (
+    <AccountCard
+      ui={props.ui}
+      locale={props.locale}
+      icon={props.providerIcon}
+      account={account}
+      best={props.bestID() === account.id}
+      switching={props.switching()}
+      now={props.now()}
+      stale={props.stale(account)}
+      activate={props.activate}
+      openConnections={props.openConnections}
+      failoverAction={props.failoverAction}
+      onFailoverRecovery={props.onFailoverRecovery}
+    />
+  )
 
   const footerState = createMemo<{ label: string; tone: "success" | "warning" | "muted"; icon?: "warning" }>(() => {
     if (props.refreshing()) return { label: translate(props.locale, "Consultando…"), tone: "muted" }
@@ -110,9 +134,6 @@ export function Dashboard(props: DashboardProps) {
     <div class="codex-usage">
       <div class="codex-header">
         <div class="codex-header-main">
-          <div class="codex-header-icon">
-            <props.ui.Icon name={props.icon} size="large" />
-          </div>
           <div class="codex-header-copy">
             <div class="codex-title">{translate(props.locale, "Cotas por provedor")}</div>
             <div class="codex-subtitle">{subtitle()}</div>
@@ -195,24 +216,60 @@ export function Dashboard(props: DashboardProps) {
                   </div>
                 }
               >
-                <For each={accounts()}>
-                  {(account) => (
-                    <AccountCard
-                      ui={props.ui}
-                      locale={props.locale}
-                      icon={props.providerIcon}
-                      account={account}
-                      best={props.bestID() === account.id}
-                      switching={props.switching()}
-                      now={props.now()}
-                      stale={props.stale(account)}
-                      activate={props.activate}
-                      openConnections={props.openConnections}
-                      failoverAction={props.failoverAction}
-                      onFailoverRecovery={props.onFailoverRecovery}
-                    />
-                  )}
-                </For>
+                <div class="codex-account-groups">
+                  <Show when={groups().inUse.length > 0}>
+                    <div class="codex-account-group">
+                      <button
+                        type="button"
+                        class="codex-account-group-toggle"
+                        aria-expanded={inUseExpanded()}
+                        onClick={() => setInUseExpanded(!inUseExpanded())}
+                      >
+                        <span class="codex-account-group-chevron" aria-hidden="true">
+                          <props.ui.Icon name="chevron-down" size="small" />
+                        </span>
+                        <span class="codex-account-group-name">{translate(props.locale, "Em uso")}</span>
+                        <span class="codex-account-group-count">
+                          {countLabel(groups().inUse.length, props.locale)}
+                        </span>
+                      </button>
+                      <Show when={inUseExpanded()}>
+                        <div class="codex-account-group-content">
+                          <For each={groups().inUse}>
+                            {(account) => renderAccount(account)}
+                          </For>
+                        </div>
+                      </Show>
+                    </div>
+                  </Show>
+                  <For each={groups().providers}>
+                    {(provider) => (
+                      <div class="codex-account-group">
+                        <button
+                          type="button"
+                          class="codex-account-group-toggle"
+                          aria-expanded={providerExpanded(provider.id)}
+                          onClick={() => toggleProvider(provider.id)}
+                        >
+                          <span class="codex-account-group-chevron" aria-hidden="true">
+                            <props.ui.Icon name="chevron-down" size="small" />
+                          </span>
+                          <span class="codex-account-group-name">{provider.name}</span>
+                          <span class="codex-account-group-count">
+                            {countLabel(provider.accounts.length, props.locale)}
+                          </span>
+                        </button>
+                        <Show when={providerExpanded(provider.id)}>
+                          <div class="codex-account-group-content">
+                            <For each={provider.accounts}>
+                              {(account) => renderAccount(account)}
+                            </For>
+                          </div>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                </div>
               </Show>
 
               <Show when={data().accounts.length === 0 && !data().ok}>

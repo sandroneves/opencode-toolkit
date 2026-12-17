@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-j
 import type { Ui } from "@opencode/plugin/gui"
 import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptToolbar, promptCardActionSize } from "../../ui/prompt-surfaces"
 import type { ScheduledTask } from "../types"
+import { filterScheduledTasks, listScheduledTaskTags } from "../core"
 import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
 
 export interface ScheduledPromptsApi {
@@ -61,6 +62,8 @@ export function ScheduledPromptsPanel(props: {
 }) {
   const UI = props.ui
   const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
+  const [searchQuery, setSearchQuery] = createSignal("")
+  const [activeTag, setActiveTag] = createSignal("")
   const [sessions, setSessions] = createSignal<ScheduledPromptSession[]>([])
   const [loading, setLoading] = createSignal(false)
   const [sessionsLoading, setSessionsLoading] = createSignal(false)
@@ -76,6 +79,14 @@ export function ScheduledPromptsPanel(props: {
     (a.status === "active" ? 0 : a.status === "paused" ? 1 : 2) -
     (b.status === "active" ? 0 : b.status === "paused" ? 1 : 2) ||
     a.nextDueAt - b.nextDueAt))
+  const filteredTasks = createMemo(() => filterScheduledTasks(orderedTasks(), searchQuery(), activeTag()))
+  const tagChoices = createMemo(() => {
+    const tags = listScheduledTaskTags(tasks())
+    const selected = activeTag()
+    return selected && !tags.some((tag) => tag.toLowerCase() === selected.toLowerCase())
+      ? [...tags, selected]
+      : tags
+  })
 
   const refreshSessions = async (items: readonly ScheduledTask[]) => {
     const serverIDs = [...new Set([
@@ -248,13 +259,42 @@ export function ScheduledPromptsPanel(props: {
         </UI.Tooltip>
       </header>
       <Show when={error()}><p class="scheduled-prompts-error" role="alert">{error()}</p></Show>
-      <PromptToolbar count={props.t("panel.count", { count: tasks().length })}>
+      <PromptToolbar count={(
+        <>
+          {props.t("panel.count", { count: tasks().length })}
+          <Show when={searchQuery().trim() || activeTag()}>
+            <span class="scheduled-prompts-filtered-count">
+              {props.t("panel.filteredCount", { count: filteredTasks().length })}
+            </span>
+          </Show>
+        </>
+      )}>
         <Show when={!editorOpen()}>
           <PromptCreateButton ui={UI} onClick={() => void openCreate()}>
             {props.t("panel.create")}
           </PromptCreateButton>
         </Show>
       </PromptToolbar>
+      <Show when={!editorOpen() && tasks().length > 0}>
+        <div class="scheduled-prompts-filters">
+          <UI.TextInput
+            type="search"
+            label={props.t("panel.search")}
+            placeholder={props.t("panel.search")}
+            value={searchQuery()}
+            onInput={setSearchQuery}
+          />
+          <UI.Select
+            label={props.t("panel.tagFilter")}
+            value={activeTag()}
+            onChange={setActiveTag}
+            options={[
+              { value: "", label: props.t("panel.allTags") },
+              ...tagChoices().map((tag) => ({ value: tag, label: tag })),
+            ]}
+          />
+        </div>
+      </Show>
       <Show when={editorOpen() && (editing() ?? "new")} keyed>
         {(task) => (
           <TaskEditor
@@ -279,8 +319,13 @@ export function ScheduledPromptsPanel(props: {
           <p>{props.t("panel.empty")}</p>
         </div>
       </Show>
+      <Show when={!loading() && tasks().length > 0 && filteredTasks().length === 0 && !editorOpen()}>
+        <div class="scheduled-prompts-empty" role="note">
+          <p>{props.t("panel.noMatches")}</p>
+        </div>
+      </Show>
       <ol class="scheduled-prompts-list">
-        <For each={orderedTasks()}>{(task) => (
+        <For each={filteredTasks()}>{(task) => (
           <li>
             <PromptCard class={`scheduled-prompts-${task.status}`}>
               <div class="scheduled-prompts-card-head">
@@ -308,6 +353,11 @@ export function ScheduledPromptsPanel(props: {
                 <strong>{props.t("form.chat")}:</strong> <span>{destinationDescription(task)}</span>
                 <span class="scheduled-prompts-server">{task.serverID}</span>
               </p>
+              <Show when={task.tags?.length}>
+                <ul class="scheduled-prompts-tags" aria-label={props.t("form.tags")}>
+                  <For each={task.tags ?? []}>{(tag) => <li>{tag}</li>}</For>
+                </ul>
+              </Show>
               <PromptDisclosure showLabel={props.t("message.label")}>{task.prompt}</PromptDisclosure>
               <PromptActions label={props.t("task.actions", { title: task.title })}>
                 <UI.Button variant="neutral" size={promptCardActionSize} disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>

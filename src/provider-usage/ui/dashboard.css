@@ -37,18 +37,6 @@
   min-width: 0;
 }
 
-.codex-header-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--v2-background-bg-layer-03);
-  color: var(--v2-icon-icon-accent);
-}
-
 .codex-title {
   font-size: 14px;
   font-weight: 600;
@@ -93,6 +81,78 @@
   border-radius: 999px;
   background: var(--v2-border-border-muted);
   background-clip: content-box;
+}
+
+.codex-account-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.codex-account-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.codex-account-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.codex-account-group-toggle:hover {
+  background: var(--v2-background-bg-layer-02);
+}
+
+.codex-account-group-toggle:focus-visible {
+  outline: 2px solid var(--v2-text-text-accent);
+  outline-offset: 2px;
+}
+
+.codex-account-group-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--v2-text-text-muted);
+  transform: rotate(0deg);
+  transition: transform 0.15s ease;
+}
+
+.codex-account-group-toggle[aria-expanded="false"] .codex-account-group-chevron {
+  transform: rotate(-90deg);
+}
+
+.codex-account-group-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.codex-account-group-count {
+  flex: none;
+  margin-left: auto;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.codex-account-group-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .codex-banner {
@@ -632,7 +692,8 @@
   outline-offset: -2px;
 }
 
-.codex-panel-tab-active {
+.codex-panel .codex-panel-tab[role="tab"].codex-panel-tab-active {
+  background: var(--v2-background-bg-layer-02);
   border-bottom-color: var(--v2-text-text-accent);
   color: var(--v2-text-text-accent);
 }
@@ -1020,6 +1081,10 @@
   .codex-analytics *::after {
     animation: none !important;
     scroll-behavior: auto !important;
+    transition: none !important;
+  }
+
+  .codex-usage .codex-account-group-chevron {
     transition: none !important;
   }
 }
