@@ -107,18 +107,39 @@ test("analytics table overflow is keyboard-focusable, named, and visibly focused
 })
 
 test("side-panel quota view fills the host panel without changing the composer popover frame", () => {
+  const quotaFrame = css.match(/\.codex-panel-content\.codex-panel-content-quota\s*\{([^}]+)\}/)?.[1] ?? ""
+
   assert.match(
     css,
-    /\.codex-provider-usage-side-panel \.codex-panel-content-quota\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/,
+    /\.codex-provider-usage-side-panel \.codex-panel\s*\{[^}]*height:\s*100%/,
   )
+  assert.match(quotaFrame, /display:\s*flex/)
+  assert.match(quotaFrame, /flex-direction:\s*column/)
   assert.match(
     css,
-    /\.codex-provider-usage-side-panel \.codex-usage\s*\{[^}]*flex:\s*1\s+1\s+auto[^}]*max-height:\s*none/,
+    /\.codex-provider-usage-side-panel \.codex-usage\s*\{[^}]*max-height:\s*none/,
   )
   assert.match(
     css,
     /\[data-composer-pill-panel\]\[aria-label\^="Cotas por provedor"\]\s*\{[^}]*max-height:\s*min\(820px,\s*calc\(100vh\s*-\s*128px\)\)/,
   )
+})
+
+test("quota dashboard stretches above its footer while the account body remains the scroll owner", () => {
+  const quotaFrame = css.match(/\.codex-panel-content\.codex-panel-content-quota\s*\{([^}]+)\}/)?.[1] ?? ""
+  const quotaDashboard = css.match(/\.codex-panel-content-quota\s*>\s*\.codex-usage\s*\{([^}]+)\}/)?.[1] ?? ""
+  const body = css.match(/\.codex-body\s*\{([^}]+)\}/)?.[1] ?? ""
+  const bodyStart = dashboard.indexOf('<div class="codex-body">')
+  const footerStart = dashboard.indexOf('<div class="codex-footer">')
+
+  assert.match(quotaFrame, /display:\s*flex/)
+  assert.match(quotaFrame, /flex-direction:\s*column/)
+  assert.match(quotaDashboard, /flex:\s*1\s+1\s+auto/)
+  assert.match(body, /min-height:\s*0/)
+  assert.match(body, /overflow-y:\s*auto/)
+  assert.match(css, /\.codex-footer\s*\{[^}]*flex:\s*none/)
+  assert.ok(footerStart > bodyStart, "footer remains after the scrollable account body")
+  assert.match(dashboard.slice(bodyStart, footerStart), /<\/div>\s*$/)
 })
 
 test("refresh control is vertically centered in the shared tab row", () => {

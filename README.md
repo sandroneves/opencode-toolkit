@@ -168,8 +168,9 @@ not been verified.
 
 The Toolkit summarizes provider quotas per account in the composer pill and
 side panel. The side panel separates active accounts into an **In use** group
-and lists all connected accounts in collapsible provider groups. In
-**Settings > Toolkit**, each provider can opt in to automatic
+and lists all connected accounts in collapsible provider groups. Its status and
+action footer stays at the panel bottom while the account area scrolls above it.
+In **Settings > Toolkit**, each provider can opt in to automatic
 account switching: when an account's quota is confirmed exhausted (fresh
 provider-reported limit or zero window — never a generic `429` or unknown
 reading), the next eligible account is activated for future requests. Accounts
@@ -180,8 +181,8 @@ therefore affect other sessions using the same integration; isolated
 per-session account binding is not available, and in-flight work is never
 replayed.
 
-Provider panel group and tab appearance still requires Desktop validation,
-including both themes and narrow/zoomed layouts.
+Provider footer anchoring, group and tab appearance still require Desktop
+validation, including both themes and narrow/zoomed layouts.
 
 If no account is eligible, the same per-provider policy applies: stop with a
 quota notice (default), ask which exact provider/model to use, or prepare a

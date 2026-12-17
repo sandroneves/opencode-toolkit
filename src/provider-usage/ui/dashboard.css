@@ -1,5 +1,11 @@
 .codex-panel-content.codex-panel-content-quota {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+
+.codex-panel-content-quota > .codex-usage {
+  flex: 1 1 auto;
 }
 
 .codex-usage {
@@ -18,6 +24,7 @@
 
 .codex-header {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -497,6 +504,7 @@
 
 .codex-footer {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 10px;
   padding: 12px;
@@ -626,13 +634,7 @@
   height: 100%;
 }
 
-.codex-provider-usage-side-panel .codex-panel-content-quota {
-  display: flex;
-  flex-direction: column;
-}
-
 .codex-provider-usage-side-panel .codex-usage {
-  flex: 1 1 auto;
   max-height: none;
 }
 

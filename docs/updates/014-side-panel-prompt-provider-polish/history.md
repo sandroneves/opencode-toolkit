@@ -319,3 +319,23 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   should share presentation and behavior, while each continues to list tags
   from its own collection.
 - **Next action:** Owner performs the Desktop validation cases recorded above.
+
+## 2026-12-17 — Post-closeout provider quota footer anchoring
+
+- **Situation:** The owner reported that collapsing the **Em uso** group made
+  the quota status/action footer move upward instead of staying at the panel
+  bottom.
+- **Root cause and fix:** The quota tab content frame only used a flex-column
+  layout in the side-panel-specific rule. The ComposerPill quota frame could
+  therefore remain content-sized, despite `.codex-footer` already being a
+  sibling of the scrollable `.codex-body`. Applied the flex-column frame and
+  flexible dashboard child to both surfaces; the account body alone scrolls,
+  and header/footer are non-shrinking.
+- **Verification:** The new focused regression test failed before the fix
+  because the quota frame had no flex layout. Afterwards,
+  `npm test -- tests/provider-usage-ui-adoption.test.ts tests/update-014-provider-groups.test.ts tests/provider-usage-layout.test.ts`
+  passed 25 tests. Final suite/build evidence is in `execution.md`.
+  Desktop rendering remains unverified.
+- **Next action:** Owner checks the quota footer in Desktop while expanding
+  and collapsing groups, including a short panel where the account body must
+  scroll.

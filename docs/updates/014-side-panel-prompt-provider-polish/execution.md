@@ -532,3 +532,22 @@ registry/plan/history; record remaining limitations.
 - Desktop verification remains unperformed. Owner validation: open both prompt
   panels, confirm “All tags” is visible while each selector is closed, the
   selectors align at the right edge, and the controls stack in a narrow panel.
+
+## Post-closeout follow-up — provider quota footer anchoring (2026-12-17)
+
+- The quota tab content frame now fills its host-provided height in both the
+  side panel and ComposerPill panel. The account body remains the scroll owner;
+  the header and status/action footer do not shrink with collapsed groups.
+- Regression reproduction: `npm test -- tests/provider-usage-ui-adoption.test.ts -t "quota dashboard stretches"`
+  — exit 1 before the fix; the quota frame lacked the flex-column layout.
+- `npm test -- tests/provider-usage-ui-adoption.test.ts tests/update-014-provider-groups.test.ts tests/provider-usage-layout.test.ts`
+  — exit 0, 3 files / 25 tests passed.
+- `npm test -- --maxWorkers=1` — exit 0, 54 files passed; 604 tests passed,
+  1 skipped (605 total).
+- `npm run typecheck` — exit 0.
+- `npm run build:gui` — exit 0; Vite built `dist/gui-experimental.cjs`
+  (484.83 kB, 135.09 kB gzip).
+- `git diff --check` — exit 0.
+- Desktop rendering remains unverified. Owner validation: open the quota
+  panel, expand/collapse **Em uso**, and confirm only the account scroller
+  changes height while the status/actions remain at the panel bottom.
