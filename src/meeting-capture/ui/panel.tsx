@@ -44,10 +44,18 @@ function daysOpenLabel(daysOpen: number): string {
 const rootStyle: JSX.CSSProperties = {
   display: "flex",
   "flex-direction": "column",
-  gap: "20px",
+  gap: "24px",
   padding: "16px",
   color: "var(--v2-text-text-base)",
   "min-width": "0",
+}
+
+const panelGroupStyle: JSX.CSSProperties = {
+  display: "flex",
+  "flex-direction": "column",
+  gap: "12px",
+  "border-top": "1px solid var(--v2-border-border-muted)",
+  padding: "12px 0 4px",
 }
 
 const mutedStyle: JSX.CSSProperties = { color: "var(--v2-text-text-muted)" }
@@ -70,7 +78,7 @@ const cardStyle: JSX.CSSProperties = {
   "min-width": "0",
 }
 
-const headingStyle: JSX.CSSProperties = { margin: "0 0 8px", "font-weight": "600" }
+const headingStyle: JSX.CSSProperties = { margin: "0", "font-weight": "600" }
 
 export function MeetingProjectPanel(props: PanelProps) {
   const busy = () => props.loading ?? false
@@ -88,7 +96,7 @@ export function MeetingProjectPanel(props: PanelProps) {
   const contextDirty = () => contextDraft() !== props.context
 
   const bucketBlock = (title: string, items: readonly string[]): JSX.Element => (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "4px" }}>
+    <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
       <h5 style={{ margin: "0", "font-weight": "600" }}>{title}</h5>
       <Show
         when={items.length > 0}
@@ -159,7 +167,7 @@ export function MeetingProjectPanel(props: PanelProps) {
       </Show>
 
       {/* Today's register, grouped per person */}
-      <section aria-label="Registro de hoje">
+      <section class="meeting-capture-panel-group" aria-label="Registro de hoje" style={panelGroupStyle}>
         <h3 style={headingStyle}>Hoje</h3>
         <Show
           when={props.today.length > 0}
@@ -179,8 +187,8 @@ export function MeetingProjectPanel(props: PanelProps) {
             <For each={props.today}>
               {(personDay) => (
                 <section aria-label={personDay.person} style={cardStyle}>
-                  <h4 style={{ margin: "0 0 8px", "font-weight": "600" }}>{personDay.person}</h4>
-                  <div style={{ display: "flex", "flex-direction": "column", gap: "12px" }}>
+                  <h4 style={{ margin: "0", "font-weight": "600" }}>{personDay.person}</h4>
+                  <div style={{ display: "flex", "flex-direction": "column", gap: "16px" }}>
                     {bucketBlock("Feito", personDay.done)}
                     {bucketBlock("Em andamento", personDay.inProgress)}
                     {bucketBlock("Pontos de atenção", personDay.attention)}
@@ -194,7 +202,7 @@ export function MeetingProjectPanel(props: PanelProps) {
       </section>
 
       {/* Open commitments */}
-      <section aria-label="Compromissos em aberto">
+      <section class="meeting-capture-panel-group" aria-label="Compromissos em aberto" style={panelGroupStyle}>
         <h3 style={headingStyle}>Compromissos em aberto</h3>
         <Show
           when={props.openCommitments.length > 0}
@@ -220,7 +228,7 @@ export function MeetingProjectPanel(props: PanelProps) {
       </section>
 
       {/* Editable client/project context */}
-      <section aria-label="Contexto do projeto">
+      <section class="meeting-capture-panel-group" aria-label="Contexto do projeto" style={panelGroupStyle}>
         <h3 style={headingStyle}>Contexto do projeto</h3>
         <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
           <label for="meeting-capture-project-context">Contexto do cliente e do projeto</label>
@@ -256,7 +264,7 @@ export function MeetingProjectPanel(props: PanelProps) {
       </section>
 
       {/* Meeting timeline */}
-      <section aria-label="Linha do tempo">
+      <section class="meeting-capture-panel-group" aria-label="Linha do tempo" style={panelGroupStyle}>
         <h3 style={headingStyle}>Linha do tempo</h3>
         <Show
           when={props.timeline.length > 0}

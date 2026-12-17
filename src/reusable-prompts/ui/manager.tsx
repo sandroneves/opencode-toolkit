@@ -236,49 +236,51 @@ export function PromptEditor(props: PromptEditorProps) {
         </div>
       </Show>
       <form class="reusable-prompts-form" onSubmit={submit}>
-        <div class="reusable-prompts-field">
-          <span aria-hidden="true">{props.t("reusable.form.title")}</span>
-          <props.ui.TextInput
-            label={props.t("reusable.form.title")}
-            value={title()}
-            onInput={(value) => {
-              setTitle(value)
-              if (isPromptTitleValid(value)) setTitleInvalid(false)
-            }}
-            invalid={titleInvalid() && !isPromptTitleValid(title())}
-          />
-          <Show when={titleInvalid() && !isPromptTitleValid(title())}>
-            <span class="reusable-prompts-error" role="alert">
-              {props.t("reusable.variables.invalid")}
-            </span>
-          </Show>
-        </div>
+        <div class="reusable-prompts-identity-fields">
+          <div class="reusable-prompts-field">
+            <span aria-hidden="true">{props.t("reusable.form.title")}</span>
+            <props.ui.TextInput
+              label={props.t("reusable.form.title")}
+              value={title()}
+              onInput={(value) => {
+                setTitle(value)
+                if (isPromptTitleValid(value)) setTitleInvalid(false)
+              }}
+              invalid={titleInvalid() && !isPromptTitleValid(title())}
+            />
+            <Show when={titleInvalid() && !isPromptTitleValid(title())}>
+              <span class="reusable-prompts-error" role="alert">
+                {props.t("reusable.variables.invalid")}
+              </span>
+            </Show>
+          </div>
 
-        <div class="reusable-prompts-field">
-          <span aria-hidden="true">{props.t("reusable.form.tags")}</span>
-          <Show when={tags().length > 0}>
-            <ul class="reusable-prompts-tag-list" aria-label={props.t("reusable.form.tags")}>
-              <For each={tags()}>{(tag, index) => (
-                <li>
-                  <span>{tag}</span>
-                  <props.ui.Button
-                    variant="ghost-muted"
-                    disabled={props.saving}
-                    onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
-                  >
-                    {props.t("reusable.panel.delete")}: {tag}
-                  </props.ui.Button>
-                </li>
-              )}</For>
-            </ul>
-          </Show>
-          <props.ui.TextInput
-            label={props.t("reusable.form.tags")}
-            value={tagInput()}
-            onInput={setTagInput}
-            onSubmit={addTag}
-          />
-          <span class="reusable-prompts-hint">{props.t("reusable.form.tagHint")}</span>
+          <div class="reusable-prompts-field">
+            <span aria-hidden="true">{props.t("reusable.form.tags")}</span>
+            <Show when={tags().length > 0}>
+              <ul class="reusable-prompts-tag-list" aria-label={props.t("reusable.form.tags")}>
+                <For each={tags()}>{(tag, index) => (
+                  <li>
+                    <span>{tag}</span>
+                    <props.ui.Button
+                      variant="ghost-muted"
+                      disabled={props.saving}
+                      onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
+                    >
+                      {props.t("reusable.panel.delete")}: {tag}
+                    </props.ui.Button>
+                  </li>
+                )}</For>
+              </ul>
+            </Show>
+            <props.ui.TextInput
+              label={props.t("reusable.form.tags")}
+              value={tagInput()}
+              onInput={setTagInput}
+              onSubmit={addTag}
+            />
+            <span class="reusable-prompts-hint">{props.t("reusable.form.tagHint")}</span>
+          </div>
         </div>
 
         <label class="reusable-prompts-field">

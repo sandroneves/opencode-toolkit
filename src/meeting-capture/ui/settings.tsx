@@ -33,10 +33,20 @@ const STATE_DOT_TOKENS: Record<CaptureSettingsView["state"], string> = {
 const sectionStyle: JSX.CSSProperties = {
   display: "flex",
   "flex-direction": "column",
-  gap: "16px",
+  gap: "24px",
   padding: "16px",
   color: "var(--v2-text-text-base)",
 }
+
+const settingsGroupStyle: JSX.CSSProperties = {
+  display: "flex",
+  "flex-direction": "column",
+  gap: "12px",
+  "border-top": "1px solid var(--v2-border-border-muted)",
+  padding: "12px 0 4px",
+}
+
+const settingsHeadingStyle: JSX.CSSProperties = { margin: "0", "font-weight": "600" }
 
 const fieldStyle: JSX.CSSProperties = {
   display: "flex",
@@ -198,8 +208,8 @@ export function MeetingCaptureSettings(props: SettingsProps) {
       </Show>
 
       {/* Current capture state + actions */}
-      <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
-        <h3 style={{ margin: "0", "font-weight": "600" }}>Estado da captura</h3>
+      <section class="meeting-capture-settings-group" aria-label="Estado da captura" style={settingsGroupStyle}>
+        <h3 style={settingsHeadingStyle}>Estado da captura</h3>
         <p role="status" style={{ margin: "0", display: "flex", "align-items": "center", gap: "8px" }}>
           <span
             aria-hidden="true"
@@ -255,11 +265,11 @@ export function MeetingCaptureSettings(props: SettingsProps) {
             Pausar, encerrar e descartar ficam disponíveis durante a gravação.
           </p>
         </Show>
-      </div>
+      </section>
 
       {/* Helper paths + health */}
-      <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
-        <h3 style={{ margin: "0", "font-weight": "600" }}>Helpers e transcrição</h3>
+      <section class="meeting-capture-settings-group" aria-label="Helpers e transcrição" style={settingsGroupStyle}>
+        <h3 style={settingsHeadingStyle}>Helpers e transcrição</h3>
         <div style={fieldStyle}>
           <label for="meeting-capture-audio-path">Caminho do helper de áudio</label>
           <input
@@ -311,11 +321,11 @@ export function MeetingCaptureSettings(props: SettingsProps) {
             </For>
           </ul>
         </Show>
-      </div>
+      </section>
 
       {/* Retention */}
-      <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
-        <h3 style={{ margin: "0", "font-weight": "600" }}>Retenção</h3>
+      <section class="meeting-capture-settings-group" aria-label="Retenção" style={settingsGroupStyle}>
+        <h3 style={settingsHeadingStyle}>Retenção</h3>
         <div style={fieldStyle}>
           <label for="meeting-capture-retention-days">Retenção do áudio (dias)</label>
           <input
@@ -333,11 +343,11 @@ export function MeetingCaptureSettings(props: SettingsProps) {
             Áudios são apagados após este prazo; transcrições e artefatos são mantidos.
           </span>
         </div>
-      </div>
+      </section>
 
       {/* Saved-prompt references (editing lives in the prompts library) */}
-      <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
-        <h3 style={{ margin: "0", "font-weight": "600" }}>Prompts salvos</h3>
+      <section class="meeting-capture-settings-group" aria-label="Prompts salvos" style={settingsGroupStyle}>
+        <h3 style={settingsHeadingStyle}>Prompts salvos</h3>
         {promptSelect(
           "meeting-capture-prompt-daily",
           "Prompt do acompanhamento diário",
@@ -362,19 +372,28 @@ export function MeetingCaptureSettings(props: SettingsProps) {
             selecioná-los aqui.
           </p>
         </Show>
-      </div>
+      </section>
 
       {/* Provider / egress notice — verbatim from props */}
       <Show when={props.settings.providerNotice.trim()}>
-        <div style={{ display: "flex", "flex-direction": "column", gap: "4px" }}>
-          <h3 style={{ margin: "0", "font-weight": "600" }}>Provedor e envio de dados</h3>
+        <section class="meeting-capture-settings-group" aria-label="Provedor e envio de dados" style={settingsGroupStyle}>
+          <h3 style={settingsHeadingStyle}>Provedor e envio de dados</h3>
           <p role="note" style={{ margin: "0", ...mutedStyle }}>
             {props.settings.providerNotice}
           </p>
-        </div>
+        </section>
       </Show>
 
-      <div style={{ display: "flex", gap: "8px", "align-items": "center", "flex-wrap": "wrap" }}>
+      <footer
+        style={{
+          display: "flex",
+          gap: "8px",
+          "align-items": "center",
+          "flex-wrap": "wrap",
+          padding: "8px 0 0",
+          "border-top": "1px solid var(--v2-border-border-muted)",
+        }}
+      >
         <button
           type="button"
           style={{ ...buttonStyle, "font-weight": "600" }}
@@ -383,7 +402,7 @@ export function MeetingCaptureSettings(props: SettingsProps) {
         >
           Salvar configurações
         </button>
-      </div>
+      </footer>
     </section>
   )
 }

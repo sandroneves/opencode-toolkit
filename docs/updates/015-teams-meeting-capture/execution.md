@@ -469,7 +469,7 @@ a visible dangling-reference state with repair in the task list.
 
 **Results / evidence:**
 
-- Done 2026-12-17 — scheduled UI suite passes (picker, variables, conversion, dangling repair); build:gui exit 0. Manual case not run.
+- Automated tests passed 2026-12-17 (picker, variables, conversion, dangling repair); `build:gui` exit 0. User-reported Desktop validation on 2026-12-17 found the saved-prompt dropdown empty with "Não foi possível carregar os prompts salvos."; full manual case failed and is tracked as `015-25`.
 
 ### Task 015-24: Rename library surfaces to Prompts salvos / Saved prompts
 
@@ -505,6 +505,257 @@ the rename.
 **Results / evidence:**
 
 - Done 2026-12-17 — i18n suite passes with saved-prompt wording in all locales. Manual case not run.
+
+### Task 015-25: Fix Scheduled Prompts saved-prompt picker load failure
+
+**Description:** Owner-reported Desktop validation finding (2026-12-17):
+when opening the saved-prompt dropdown in the Scheduled Prompts editor, the
+list is empty and the UI displays **"Não foi possível carregar os prompts
+salvos."** Record the reproduction, inspect the renderer↔main list contract
+and actual library store response, fix the load path/error state, and add a
+regression test. The owner authorized this corrective pass on 2026-12-17.
+Q7 gates only how a failed load is communicated; it does not block
+investigating or fixing the list-loading path.
+
+**Dependencies:** `015-21`–`015-23`; Q7 resolved 2026-12-17
+
+**Files or interfaces:** `src/scheduled-prompts/ui/{editor,panel}.tsx`, `src/scheduled-prompts/{contract,main}.ts`, reusable-prompt listing/store seam, focused tests
+
+**Acceptance criteria:**
+
+- [x] Opening the picker loads the saved prompts from the library and displays them as selectable options.
+- [x] A genuinely empty library is distinguishable from a failed library load; the rejected inline error text is absent, and the failure/recovery treatment follows the owner-approved Q7 disposition.
+- [x] A failed load shows a discrete toast and a retry action while the picker remains unavailable; retry can recover to the loaded or empty state.
+- [x] A selected saved prompt and its variable fields persist when the scheduled task is saved and reopened (editor initialization/submission and scheduled-reference contract covered by focused tests).
+- [x] Automated regression test covers the previously failing load/list contract.
+
+**Verification:**
+
+- [x] Automated: focused scheduled-prompt UI/main tests pass, including the regression test.
+- [x] Automated: `npm run typecheck` passes.
+- [x] Automated: `npm test` and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build and at least one saved prompt in Prompts salvos.
+  Steps: create/edit a scheduled prompt, open the saved-prompt dropdown, select a prompt, save, reopen the task.
+  Expected: the list loads without the error message, the chosen prompt is selectable, and the reference remains selected after reopening.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: reproduced in Desktop; dropdown shows no entries and displays "Não foi possível carregar os prompts salvos." Screenshot supplied in chat.
+- Source investigation: renderer/main RPC signatures agree. The main service's former “missing library → `[]`” ambiguity is corrected, but this does not establish the cause of the reported Desktop exception; that root cause remains unknown.
+- Automated TDD 2026-12-17: `npm test -- tests/meeting-capture-scheduled-ref.test.ts` — exit 0, 14 tests; `npm test -- tests/scheduled-prompts-ui.test.ts` — exit 0, 32 tests. Regression tests were first run RED by the implementation lane. Settled project checks are recorded in the final checkpoint below. Desktop reproduction/recovery remains owner-run and unverified.
+
+### Task 015-26: Correct Scheduled Prompts modal copy, scrolling, and field layout
+
+**Description:** Owner-reported Desktop findings (2026-12-17; screenshots
+supplied in chat) for the Scheduled Prompts create/edit modal. Change the
+launcher/create action button label from **"Criar prompt"** to
+**"Agendar prompt"**. In the form block, keep a heading and make it
+mode-specific: **"Agendar prompt"** when creating and
+**"Editar agendamento do prompt"** when editing. Remove only the subtitle
+"Escolha o que enviar, quando executar e qual conversa usar." Make the
+modal content vertically scrollable within the available viewport so lower
+fields and actions cannot be clipped; place title and tags on one row at
+approximately 70%/30%, with the tag-entry hint inside the field rather than
+as separate help text; repair the overlapping/double-looking search controls
+and excess whitespace; put conversation search left and its conversation
+picker right, and saved-prompt search left and its prompt picker right;
+remove the extra dropdown/filter below the saved-prompt search; remove the
+rejected inline saved-prompt load-error text per task `015-25` / Q7; place
+schedule type left and interval right; place response destination and
+busy-session policy side by side. Apply the same compact paired-field
+pattern to comparable controls in this modal where it improves use without
+clipping labels or controls. All rows must stack cleanly at narrow widths.
+Owner clarification (2026-12-17): the heading is **not** removed; in
+create mode it becomes "Agendar prompt", and in edit mode it uses an
+edit-specific title. Only the subtitle is removed.
+
+**Dependencies:** `015-25` for the picker/error-state behavior; Q7 resolved 2026-12-17
+
+**Files or interfaces:** `src/scheduled-prompts/ui/editor.tsx`, `src/scheduled-prompts/ui/panel.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/ui/prompt-surfaces.css`, `src/i18n.ts`, focused UI tests
+
+**Acceptance criteria:**
+
+- [x] Launcher/create action button reads "Agendar prompt" in the supported locales.
+- [x] Form heading reads "Agendar prompt" in create mode and "Editar agendamento do prompt" in edit mode.
+- [x] Modal is bounded to the viewport and vertically scrolls; lower fields and save/cancel actions remain reachable.
+- [x] The redundant subtitle is absent; the mode-specific form heading remains visible.
+- [x] Title and tags share a responsive row at roughly 70%/30%; tag hint appears inside the tag field and not as a separate line below.
+- [x] Conversation search/picker and saved-prompt search/picker each form a clear left-search/right-picker row with no overlap, accidental duplicate controls, or large unused gap.
+- [x] The extra dropdown/filter below saved-prompt search is removed.
+- [x] Schedule type/interval and response destination/busy policy each share a responsive row.
+- [x] The saved-prompt load-error inline text is absent; empty and failed states follow the owner-approved Q7 behavior without misrepresenting a failed load as an empty library.
+- [x] Narrow modal widths remain usable: paired fields stack, labels remain associated, and no horizontal overflow occurs (source assertions; Desktop rendering still unverified).
+- [x] Regression tests cover the corrected markup/state, and the existing scheduled-prompts UI tests remain passing.
+
+**Verification:**
+
+- [x] Automated: focused scheduled-prompts UI tests pass, including layout/source assertions for the modal changes.
+- [x] Automated: `npm run typecheck`, `npm test`, and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build; have at least one conversation and saved prompt available.
+  Steps: open the create modal; scroll from top to bottom; inspect title/tags, both search-picker rows, schedule row, response/busy row; resize the panel narrower; save and reopen.
+  Expected: all content and actions are reachable; create/edit headings and paired layout are correct; fields do not overlap; narrow layout stacks; no extra filter dropdown or inline saved-prompt error text appears.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: issues observed in supplied screenshots. Owner clarified that the heading stays and becomes mode-specific ("Agendar prompt" for create; "Editar agendamento do prompt" for edit); only the subtitle is removed.
+- Localization TDD 2026-12-17: `npm test -- tests/i18n.test.ts` first failed (exit 1; 2 assertions exposed the missing retry key and old create wording), then passed after the translation update (exit 0; 32 tests passed).
+- Completed 2026-12-17: tag hint now uses the input placeholder; no extra tag-filter control remains in the saved-prompt row. `npm test -- tests/scheduled-prompts-ui.test.ts` passed after this review correction (exit 0; 32 tests).
+
+### Task 015-27: Align tag filters to the right edge in both prompt surfaces
+
+**Description:** Owner-reported Desktop finding (2026-12-17; screenshot
+supplied in chat): the **"Todas as etiquetas"** dropdown/filter remains
+inset from the right edge, leaving visible unused space. Correct the filter
+alignment in both **Prompts salvos** and **Prompts agendados** surfaces so
+the control's right edge sits flush with the right edge of the content
+container (preserving the normal container inset), while the search field
+uses the remaining space on the left. Keep the layout responsive and avoid
+overflow at narrow widths.
+
+**Dependencies:** `015-26` (shared modal filter/layout styles)
+
+**Files or interfaces:** `src/reusable-prompts/ui/manager.tsx`, `src/reusable-prompts/ui/reusable-prompts.css`, `src/scheduled-prompts/ui/panel.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, shared prompt-filter layout/CSS, focused UI tests
+
+**Acceptance criteria:**
+
+- [x] In Prompts salvos, the right edge of the "Todas as etiquetas" filter aligns with the content container's right edge; no extra trailing gap remains (shared CSS/source test).
+- [x] In Prompts agendados, the same right-edge alignment is achieved (shared CSS/source test).
+- [x] The search control expands into the remaining left-side space; the filter does not overlap the search or drift when the surface widens.
+- [x] At narrow widths, the controls stack or adapt without clipping, horizontal overflow, or loss of filter access (source test; Desktop rendering unverified).
+- [x] Regression tests cover both surfaces and preserve existing search/filter behavior.
+
+**Verification:**
+
+- [x] Automated: focused reusable/scheduled prompt UI tests pass for both surfaces.
+- [x] Automated: `npm run typecheck`, `npm test`, and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build; open both Prompts salvos and Prompts agendados.
+  Steps: inspect the tag filter at wide panel width, then narrow the panel; compare the filter's right edge with the content container in both surfaces.
+  Expected: filter is flush to the content's right edge with no unexplained trailing gap; search uses the remaining space and remains usable at narrow widths.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: right-edge alignment still has excess trailing space in both prompt surfaces; screenshot supplied in chat.
+- Automated TDD 2026-12-17 for `015-27`, `015-28`, and `015-30`: `npm test -- tests/reusable-prompts-ui.test.ts` initially failed (exit 1; 3 new regression assertions), then passed after the layout/style changes (exit 0; 27 tests). Desktop appearance remains unverified.
+
+### Task 015-28: Match saved-prompt form layout and standardize tag terminology
+
+**Description:** Owner asks for the saved-prompt create/edit modal to use the
+same approximately 70%/30% row for **Título** and **Etiquetas**, with the
+title field on the left and tag field on the right. Standardize the
+Portuguese user-facing terminology to **"Etiquetas"** in both the Prompts
+salvos and Prompts agendados forms; do not change internal `tags` field
+names, persisted data, or APIs.
+
+**Dependencies:** `015-26` (scheduled form/tag terminology coordination)
+
+**Files or interfaces:** `src/reusable-prompts/ui/manager.tsx`, saved-prompt create/edit form components and styles, `src/scheduled-prompts/ui/editor.tsx`, `src/i18n.ts`, focused UI/i18n tests
+
+**Acceptance criteria:**
+
+- [x] Saved-prompt create form places title and Etiquetas side by side at approximately 70%/30%.
+- [x] Saved-prompt edit form uses the same 70%/30% layout.
+- [x] Both prompt forms use the same Portuguese label **"Etiquetas"**; internal data/API identifiers remain `tags`.
+- [x] Layout stacks at narrow widths without clipping, overlap, or horizontal overflow (source test; Desktop rendering unverified).
+- [x] Regression tests verify both create/edit surfaces and consistent labels.
+
+**Verification:**
+
+- [x] Automated: focused reusable/scheduled prompt UI and i18n tests pass.
+- [x] Automated: `npm run typecheck`, `npm test`, and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build.
+  Steps: open create and edit flows in Prompts salvos and Prompts agendados; inspect the title/tag row and field captions at wide and narrow widths.
+  Expected: title occupies roughly 70% on the left, Etiquetas roughly 30% on the right; both modals say "Etiquetas"; narrow views stack cleanly.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: requested during clarification.
+
+### Task 015-29: Reorganize Teams capture and daily-panel Settings sections
+
+**Description:** Owner-reported Desktop assessment (2026-12-17): the Teams
+capture Settings and daily project panel feel disorganized, with many
+controls outside clear groups and block headings without appropriate
+spacing above/below. Re-evaluate both presentational components and
+reorganize related fields into clear, visually consistent blocks with
+appropriate heading/content spacing. Preserve existing field meanings,
+values, and behavior; this task is presentation/layout only unless a
+separate requirement is recorded. Source inspection confirms the daily
+project panel is a separate Reuniões side panel, not a Settings block.
+
+**Dependencies:** Existing DESIGN.md rules and current capture-settings UI
+
+**Files or interfaces:** `src/meeting-capture/ui/settings.tsx`, `src/meeting-capture/ui/panel.tsx`, scoped styles if needed, focused UI tests, `DESIGN.md`
+
+**Acceptance criteria:**
+
+- [x] Related capture Settings and daily-panel content are grouped into clearly titled blocks; no field appears visually detached from its group (source test).
+- [x] Block headings have consistent, appropriate spacing above and below, following `DESIGN.md`.
+- [ ] The hierarchy is scannable and responsive at the Settings pane's available widths; no clipping or horizontal overflow.
+- [x] Existing controls, data, and behavior are unchanged by this visual reorganization (source checks).
+- [x] Focused UI/source checks pass.
+- [ ] Desktop visual validation confirms the grouping and spacing.
+
+**Verification:**
+
+- [x] Automated: focused meeting-capture Settings UI tests pass.
+- [x] Automated: `npm run typecheck`, `npm test`, and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build; inspect Settings → Toolkit → Captura de reunião and the daily Reuniões side panel.
+  Steps: review each block at normal and narrow surface widths; compare heading spacing and whether each field is grouped with its related controls.
+  Expected: clear titled groups, consistent top/bottom spacing, no detached controls, and no changes to saved values or control behavior.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: capture Settings/daily panel organization described as cluttered, with detached fields and inconsistent heading spacing. Source inspection mapped the daily panel to a separate Reuniões side panel, not a Settings section.
+- Automated TDD 2026-12-17: `npm test -- tests/meeting-capture-ui.test.ts` failed before the grouping/divider change (exit 1; 2 regressions) and passed afterward (exit 0; 2 tests). Desktop appearance remains unverified.
+
+### Task 015-30: Match saved-prompt Use button to Edit button design
+
+**Description:** Owner-reported Desktop finding (2026-12-17; screenshot
+supplied in chat): in the Prompts salvos modal, restyle/recompose the
+**Usar** action so its visual layout/design matches the adjacent **Editar**
+button. Preserve each button's existing action and accessible name; this is
+visual parity only.
+
+**Dependencies:** Existing reusable-prompt card implementation and current design tokens
+
+**Files or interfaces:** `src/reusable-prompts/ui/prompt-card.tsx`, relevant reusable-prompts styles, focused UI tests
+
+**Acceptance criteria:**
+
+- [x] **Usar** and **Editar** use the same button sizing, alignment, spacing, and visual treatment in the saved-prompt card/modal (matching host variant/size; Desktop appearance unverified).
+- [x] Button labels, accessible names, and actions remain distinct and unchanged.
+- [x] Layout remains usable at narrow widths and does not overflow (shared action layout; Desktop appearance unverified).
+- [x] Regression test verifies the shared visual/button pattern without coupling to host internals.
+
+**Verification:**
+
+- [x] Automated: focused reusable-prompts UI tests pass.
+- [x] Automated: `npm run typecheck`, `npm test`, and `npm run build:gui` pass at the settled corrective state.
+
+**User validation cases (manual):**
+
+- [ ] Setup: OpenCode Desktop with the corrective build and at least one saved prompt.
+  Steps: inspect the Usar and Editar actions on a prompt card at normal and narrow panel widths; activate each once.
+  Expected: buttons share the same visual layout while retaining their distinct labels and behavior.
+
+**Results / evidence:**
+
+- User-reported 2026-12-17: Usar button's design differs from Editar in the supplied screenshot.
 
 ## Phase 2: Capture supervisor
 
@@ -991,6 +1242,26 @@ not built; panel commitment aging is today-only; meeting-capture UI labels
 are pt-BR literals pending i18n wiring; Desktop runtime/manual validation
 unverified by agent.
 
+## Corrective pass checkpoint — 2026-12-17
+
+Settled automated evidence for tasks `015-25`–`015-30`:
+
+- `npm test -- tests/meeting-capture-scheduled-ref.test.ts` — exit 0,
+  14 tests passed.
+- `npm test -- tests/scheduled-prompts-ui.test.ts` — exit 0, 32 tests
+  passed.
+- `npm test -- tests/reusable-prompts-ui.test.ts` — exit 0, 27 tests
+  passed.
+- `npm test -- tests/meeting-capture-ui.test.ts` — exit 0, 2 tests passed.
+- `npm test -- tests/i18n.test.ts` — exit 0, 32 tests passed.
+- Settled after final test edits: `npm test` — exit 0, 55 files passed,
+  614 tests passed, 1 skipped; `npm run typecheck` — exit 0;
+  `npm run build:gui` — exit 0, `dist/gui-experimental.cjs` 487.15 kB;
+  `git diff --check` — exit 0. The generated `dist/gui-experimental.cjs`
+  was restored after the build and is not part of the changes.
+- Desktop manual validation for `015-25`–`015-30` was not performed by the
+  agent. The reported picker failure's root cause remains unestablished.
+
 ## Final checkpoint
 
 - [ ] All required acceptance criteria have evidence.
@@ -999,4 +1270,6 @@ unverified by agent.
 
 **Completion evidence:**
 
-- Not run.
+- Corrective tasks `015-25`–`015-30` have local source/test evidence above.
+  Update `015` remains `in_progress`; live-capture and other prior gates and
+  Desktop validation remain open. No install or commit was performed.

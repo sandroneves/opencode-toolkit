@@ -23,8 +23,7 @@
 }
 
 .toolkit-prompt-filters > :last-child {
-  justify-self: end;
-  max-width: 220px;
+  justify-self: stretch;
 }
 
 @container (max-width: 460px) {

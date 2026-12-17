@@ -179,6 +179,24 @@ describe("reusable prompt manager component contract", () => {
     expect(editor.indexOf("if (!isPromptTitleValid(title()))")).toBeLessThan(editor.indexOf("props.onSave({"))
   })
 
+  it("groups the title and tag fields in a responsive 70/30 row for create and edit", () => {
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const editor = manager.slice(manager.indexOf('<form class="reusable-prompts-form"'))
+    const identityStart = editor.indexOf('<div class="reusable-prompts-identity-fields">')
+    const bodyStart = editor.indexOf('<label class="reusable-prompts-field">')
+    const identity = editor.slice(identityStart, bodyStart)
+    const styles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const identityRule = styles.match(/\.reusable-prompts-identity-fields\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(identityStart).toBeGreaterThanOrEqual(0)
+    expect(bodyStart).toBeGreaterThan(identityStart)
+    expect(identity).toContain('props.t("reusable.form.title")')
+    expect(identity).toContain('props.t("reusable.form.tags")')
+    expect(identityRule).toMatch(/display:\s*grid/)
+    expect(identityRule).toMatch(/grid-template-columns:\s*minmax\(0,\s*7fr\)\s+minmax\(0,\s*3fr\)/)
+    expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[\s\S]*?\.reusable-prompts-identity-fields\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+
   it("links invalid whitespace-only variable fields from a focusable submit summary", () => {
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
     const variableForm = invocationUi.slice(invocationUi.indexOf("export function PromptVariableForm"))
@@ -209,15 +227,19 @@ describe("reusable prompt manager component contract", () => {
 
   it("lets search grow while pinning the tag selector right and stacking filters narrowly", () => {
     const styles = source("../src/ui/prompt-surfaces.css")
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const scheduled = source("../src/scheduled-prompts/ui/panel.tsx")
     const filters = styles.match(/\.toolkit-prompt-filters\s*\{([^}]+)\}/)?.[1] ?? ""
     const secondControl = styles.match(/\.toolkit-prompt-filters > :last-child\s*\{([^}]+)\}/)?.[1] ?? ""
 
     expect(filters).toMatch(/display:\s*grid/)
     expect(filters).toMatch(/width:\s*100%/)
     expect(filters).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(140px,\s*220px\)/)
-    expect(secondControl).toMatch(/justify-self:\s*end/)
-    expect(secondControl).toMatch(/max-width:\s*220px/)
+    expect(secondControl).toMatch(/justify-self:\s*stretch/)
+    expect(secondControl).not.toMatch(/max-width:\s*220px/)
     expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[^}]*\.toolkit-prompt-filters\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+    expect(manager).toContain('class="reusable-prompts-filters toolkit-prompt-filters"')
+    expect(scheduled).toContain('class="scheduled-prompts-filters toolkit-prompt-filters"')
   })
 
   it("keeps the All tags selection visible with a non-empty shared select value", () => {
@@ -295,6 +317,11 @@ describe("reusable prompt manager component contract", () => {
 
   it("renders picker cards with explicit actions, prompt disclosure, and usage history", () => {
     const options = source("../src/reusable-prompts/ui/prompt-card.tsx")
+    const useLabelPosition = options.indexOf('props.t("reusable.panel.use")')
+    const editLabelPosition = options.indexOf('props.t("reusable.panel.edit")')
+    const useButton = options.slice(options.lastIndexOf("<props.ui.Button", useLabelPosition), options.indexOf("</props.ui.Button>", useLabelPosition))
+    const editButton = options.slice(options.lastIndexOf("<props.ui.Button", editLabelPosition), options.indexOf("</props.ui.Button>", editLabelPosition))
+
     expect(options).toContain("<PromptCard")
     expect(options).toContain("prompt.title")
     expect(options).toContain("prompt.tags")
@@ -307,6 +334,10 @@ describe("reusable prompt manager component contract", () => {
     ])).toEqual([
       "2026-12-03T10:00:00.000Z", "2026-12-02T10:00:00.000Z", "2026-12-01T10:00:00.000Z",
     ])
+    expect(useButton).toMatch(/variant="neutral"/)
+    expect(editButton).toMatch(/variant="neutral"/)
+    expect(useButton).toContain("props.onUse?.(props.prompt)")
+    expect(editButton).toContain("props.library.openEdit")
     expect(options.indexOf('props.t("reusable.panel.use")')).toBeLessThan(options.indexOf('props.t("reusable.panel.edit")'))
     expect(options.indexOf('props.t("reusable.panel.edit")')).toBeLessThan(options.indexOf('props.t("reusable.panel.delete")'))
     expect(options).toContain("new Intl.DateTimeFormat")

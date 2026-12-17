@@ -318,10 +318,17 @@ describe("015-23 library listing and legacy conversion (main seam)", () => {
       { id: "prompt-1", title: "Greeting", tags: ["ops"], variables: ["name", "other"], revision: "sha256:r1" },
     ])
     service.dispose()
+  })
 
-    const bare = mainService()
-    await expect(bare.service.savedPrompts()).resolves.toEqual([])
-    bare.service.dispose()
+  it("distinguishes an empty saved-prompt library from an unavailable library", async () => {
+    const empty = mainService({ library: fakeLibrary() })
+    await expect(empty.service.savedPrompts()).resolves.toEqual([])
+    empty.service.dispose()
+
+    const unavailable = mainService()
+    await expect(unavailable.service.savedPrompts())
+      .rejects.toThrow(/saved prompt library unavailable/i)
+    unavailable.service.dispose()
   })
 
   it("convertLegacy saves the embedded text as a library prompt and switches the task preserving its settings", async () => {

@@ -20,6 +20,39 @@ export interface ScheduledPromptsApi {
   ) => void) => unknown
 }
 
+export function createSavedPromptsLoader(
+  api: Pick<ScheduledPromptsApi, "savedPrompts">,
+  handlers: {
+    onLoaded: (prompts: SavedPromptSummary[]) => void
+    onFailed: () => void
+    onLoading: (loading: boolean) => void
+  },
+): () => Promise<boolean> {
+  let inFlight: Promise<boolean> | undefined
+
+  return () => {
+    if (inFlight) return inFlight
+
+    let request!: Promise<boolean>
+    handlers.onLoading(true)
+    request = (async () => {
+      try {
+        if (!api.savedPrompts) throw new Error("saved prompt library unavailable")
+        handlers.onLoaded(await api.savedPrompts())
+        return true
+      } catch {
+        handlers.onFailed()
+        return false
+      } finally {
+        handlers.onLoading(false)
+        if (inFlight === request) inFlight = undefined
+      }
+    })()
+    inFlight = request
+    return request
+  }
+}
+
 export async function loadScheduledPromptSessions(
   api: Pick<ScheduledPromptsApi, "sessions">,
   serverIDs: readonly string[],
@@ -63,6 +96,7 @@ export function ScheduledPromptsPanel(props: {
   t: TranslateText
   confirm: (message: string) => Promise<boolean>
   onCountChange?: (count: number | undefined) => void
+  onSavedPromptsError?: () => void
 }) {
   const UI = props.ui
   const [tasks, setTasks] = createSignal<ScheduledTask[]>([])
@@ -83,6 +117,18 @@ export function ScheduledPromptsPanel(props: {
   const [editing, setEditing] = createSignal<ScheduledTask>()
   const [editorOpen, setEditorOpen] = createSignal(false)
   let refreshID = 0
+  const refreshSavedPrompts = createSavedPromptsLoader(props.api, {
+    onLoading: setSavedPromptsLoading,
+    onLoaded: (prompts) => {
+      setSavedPrompts(prompts)
+      setSavedPromptsFailed(false)
+      setSavedPromptsLoaded(true)
+    },
+    onFailed: () => {
+      setSavedPromptsFailed(true)
+      props.onSavedPromptsError?.()
+    },
+  })
 
   const orderedTasks = createMemo(() => tasks().slice().sort((a, b) =>
     (a.status === "active" ? 0 : a.status === "paused" ? 1 : 2) -
@@ -107,26 +153,6 @@ export function ScheduledPromptsPanel(props: {
     setSessions(result.sessions)
     if (result.failed) setError(props.t("error.sessions"))
     return !result.failed
-  }
-
-  const refreshSavedPrompts = async (): Promise<boolean> => {
-    if (!props.api.savedPrompts) {
-      setSavedPromptsFailed(true)
-      return false
-    }
-    setSavedPromptsLoading(true)
-    try {
-      const prompts = await props.api.savedPrompts()
-      setSavedPrompts(prompts)
-      setSavedPromptsFailed(false)
-      setSavedPromptsLoaded(true)
-      return true
-    } catch {
-      setSavedPromptsFailed(true)
-      return false
-    } finally {
-      setSavedPromptsLoading(false)
-    }
   }
 
   const savedPromptById = (promptId: string) =>
@@ -369,6 +395,7 @@ export function ScheduledPromptsPanel(props: {
             }}
             onSave={(input) => void save(input)}
             onConvertLegacy={() => void convertLegacy()}
+            onRetrySavedPrompts={() => void refreshSavedPrompts()}
           />
         )}
       </Show>

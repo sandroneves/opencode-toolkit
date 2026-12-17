@@ -5,17 +5,18 @@
 - **ID:** `015`
 - **Status:** `in_progress`
 - **Created:** `2026-12-16`
-- **Last updated:** `2026-12-16`
-- **Situation:** Owner authorized implementation on 2026-12-16 ("vc já pode
-  implementar essa atualização"). Live-capture spikes (`015-02`–`015-07`)
-  that need owner test calls remain pending as capability gates; work that
-  does not depend on them (scheduled-prompt references, store, pure
-  pipeline logic, UI) proceeds with configurable/gated helpers.
-- **Next action:** Implement delivered tasks in `execution.md` order of
-  dependency (Phase 1B `015-21`–`015-24`, Phase 1 `015-08`–`015-09`, pure
-  cores, supervisor/UI), run focused checks per lane, then settled final
-  checks (`015-20`). Spikes `015-02`–`015-07` run when the owner provides
-  test calls.
+- **Last updated:** `2026-12-17`
+- **Situation:** Owner declared the current Desktop feedback batch complete
+  and authorized the corrective pass. Conceptual scope and technical
+  sequencing for `015-25`–`015-30` are closed; Q7 is resolved (no inline
+  load-error text, use a discrete toast plus a retry action/state).
+  Corrective implementation `015-25`–`015-30` and settled automated checks
+  are complete. Source inspection mapped `015-29` to the capture Settings
+  component and the separate daily Reuniões side-panel component; there is
+  no daily-panel Settings block.
+- **Next action:** Owner runs the Desktop cases for `015-25`–`015-30`.
+  Live-capture spikes (`015-02`–`015-07`) and other previously recorded
+  capability gates remain separate from this corrective pass.
 - **Dedicated session title:** `Atualização 015 - Captura Teams e Painel Diário - Em andamento`
   (use the [label for the current status](../README.md#dedicated-session-title))
 - **Execution:** [execution.md](execution.md)
@@ -401,29 +402,32 @@ External feasibility recon (2026-12-16, official docs first) established:
 
 ### Open questions
 
-- **Q1 (blocks Phase 1 engine choices):** Spike outcomes `015-02`–`015-07`
+- **Q1 (live-capture capability gate; does not block UI corrective pass):** Spike outcomes `015-02`–`015-07`
   on the owner's machine — UIA markers present cold? attribution accuracy?
   loopback route? `desktopCapturer` exposure? STT engine/model and speed?
   keyframe recall/sizes? Owner provides test-call partners; participants in
   test calls must know capture is being tested.
-- **Q2 (blocks packaging scope):** Helper distribution — V1 assumes
-  owner-installed helpers found via configured paths (like `sqlite3`), or
-  should the plugin bundle/download them? Decided after spike footprints
-  are known; bundled binaries raise size/supply-chain review.
-- **Q3 (non-blocking, decide in `015-17` design pass):** Panel surface
-  order — Settings section first (capture/settings), project panel/modal
-  second (today/pending/timeline), or panel-first? Both are in scope; order
-  affects `015-17`/`015-18` sequencing only.
-- **Q4 (spike-supplied):** Owner machine GPU presence/size — sizes STT model
+- **Q2 (resolved by V1 implementation):** Helpers are owner-installed and
+  discovered by configured paths; the Toolkit does not bundle or download
+  them. Per-capability health reports missing/unavailable helpers.
+- **Q3 (resolved by V1 implementation):** Settings configuration is placed
+  in Settings → Toolkit; the project daily/history experience is a separate
+  Reuniões side panel. Both surfaces are implemented.
+- **Q4 (live-STT capability gate; does not block UI corrective pass):**
+  Owner machine GPU presence/size — sizes STT model
   defaults and whether any local vision add-on is ever realistic. Spike
   `015-06` records it; not asked separately.
-- **Q5 (approval):** Audio-retention default (proposal: delete 7 days after
-  artifacts confirmed) and D8's substitution of commitment tracking for
-  sincerity evaluation.
+- **Q5 (resolved by owner authorization on 2026-12-16):** Audio retention
+  defaults to 7 days after artifact confirmation (configurable), and
+  sincerity scoring is replaced by evidence-based commitment tracking.
 - **Q6 (resolved 2026-12-16 by owner decision):** D11's scheduled-side
   reference refactor is inside this update's scope (Phase 1B,
   `015-21`–`015-24`), sequenced after Update 014's scheduled-model changes
   settle in the tree. Retained here as the resolution record.
+- **Q7 (resolved 2026-12-17 by owner):** Remove the inline
+  “Não foi possível carregar os prompts salvos” message. On a genuine load
+  failure, show a discrete toast and leave a retryable unavailable picker
+  state; distinguish it from a successfully loaded empty library.
 
 ## 4. Phases and acceptance criteria
 
@@ -432,6 +436,7 @@ External feasibility recon (2026-12-16, official docs first) established:
 | 0. Records and feasibility spikes | `015-01`–`015-07` | `015-01` records done (this plan). Spikes `015-02`–`015-07` each produce recorded pass/fail evidence on the owner's machine; every unproven capability lands on a chosen primary + fallback before Phase 1. No product source changed by spikes. |
 | 1. Meeting store and contracts | `015-08`–`015-09` | Per-project store with confinement/retention and the meeting-folder layout; IPC contracts + settings model with per-capability health; unit tests for store paths/retention pass. |
 | 1B. Scheduled prompts reference the prompt library | `015-21`–`015-24` | Scheduled tasks store a saved-prompt reference (not text), resolve + snapshot at dispatch, pause-with-repair on dangling references, legacy tasks untouched; library user-facing name unified to Prompts salvos/Saved prompts. Starts only after Update 014's scheduled-model changes settle. |
+| 1C. Owner Desktop corrective pass | `015-25`–`015-30` | Implement the completed feedback batch: `015-25` saved-prompt picker load failure and retry feedback, `015-26` scheduled-modal heading/copy/scroll/layout, `015-27` right-edge tag-filter alignment, `015-28` saved-prompt form layout plus Etiquetas terminology, `015-29` capture Settings and daily Reuniões panel organization, and `015-30` Use/Edit button visual parity in Prompts salvos. Q7 is resolved; no task remains blocked on that choice. |
 | 2. Capture supervisor | `015-10`–`015-12` | Armed→recording→processing state machine detects Calls via spike-chosen UIA markers, commits the rolling buffer only on confirmed call state, records two audio tracks + settled keyframes, switches target on presenter mode with confirm, exposes indicator/pause/stop, and provably kills helper children on cleanup (mocked tests + manual Desktop case). |
 | 3. Transcription and attribution pipeline | `015-13`–`015-14` | Batch STT job (progress/cancel) yields timestamped segments; attribution fuses UIA (primary) + mic track + diarization fallback into a correctable speaker map; unconfirmed attributions stay marked provisional. |
 | 4. Artifacts and daily register | `015-15`–`015-16` | Per-meeting-type templates (owner-editable) generate minutes, process-with-prints, and daily-register entries with timestamp citations via idle/quota-guarded dispatch and map-reduce for long meetings; weekly synthesis composes daily registers. |
@@ -456,6 +461,10 @@ observable criteria and the evidence recorded in `execution.md`.
 | `src/gui.tsx`, `src/meeting-capture/ui/*` (new) | Settings section under the existing toolkit `SettingsPage` composition (`gui.tsx:740-802`): capture status/indicator actions, device + helper-path fields (native text inputs, DESIGN.md:201), retention, template editors, provider/egress notice. Project panel view: today-per-person, aging commitments, timeline, client context card, keyframe strip + speaker-map confirmation. Host `ctx.ui` controls/`SettingsLayout` first; device picker is the anticipated justified native-control exception, documented in DESIGN.md (tasks `015-17`–`015-18`) | Follows DESIGN.md:149,79-83,204-223,235-237 (tokens, states, localization). No host-chrome CSS hacks. |
 | `src/scheduled-prompts/{types,core,main,contract}.ts` + editor UI | Task model: `prompt: string` → prompt reference (`promptId` + per-task variable values), legacy embedded text still normalized/executable; dispatch resolves the saved prompt at run time, records `id`+`revision` snapshot in `RunRecord`, dangling reference pauses with reason (existing pause machinery); editor replaces the prompt textarea with a library picker (+ convert-legacy action) (tasks `015-21`–`015-23`) | Backward-compatible schema normalization mirroring `scheduledTaskStorage` restore; internal i18n keys unchanged. Depends on Update 014's scheduled changes (tags) being settled first. |
 | `src/i18n.ts` | New-label keys for capture/panel surfaces in all supported locales, English fallback; unify remaining "reusable" user-facing wording to Saved prompts/Prompts salvos (panel title, command description, empty states — menu label already renamed, `:6,34` vs `:505,510`) (task `015-24`) | Internal keys (`reusable.*`, `menu.reusablePrompts`) and storage untouched; aria labels included. |
+| `src/scheduled-prompts/ui/{editor,panel}.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/ui/prompt-surfaces.css`, `src/i18n.ts` | Corrective Scheduled Prompts modal pass (tasks `015-25`–`015-27`): repair saved-prompt listing; mode-specific headings and launcher wording; remove subtitle; bound modal height + vertical scroll; responsive paired 70/30 fields and search/picker rows; remove stray filter; align tag filter to content right edge; consistent Etiquetas label. | Keep legacy scheduled task behavior, picker references, accessibility, focus, narrow-width behavior. Q7 controls only non-inline feedback for a failed saved-prompt load; do not represent failure as empty. |
+| `src/reusable-prompts/ui/{manager,prompt-card}.tsx`, `src/reusable-prompts/ui/reusable-prompts.css`, `src/i18n.ts` | Prompts salvos corrections (tasks `015-27`, `015-28`, `015-30`): right-pin tag filter; title/Etiquetas row at 70/30 in create and edit; standardize Portuguese field label; make Usar visually match Editar without changing actions. | Preserve prompt storage/schema (`tags` internally), accessibility, and existing manager behavior. |
+| `src/meeting-capture/ui/{settings,panel}.tsx`, scoped styles, focused tests, `DESIGN.md` | Reorganize capture Settings and the separate daily Reuniões side panel into clearly grouped blocks with consistent heading/content spacing (task `015-29`), presentation only. | Keep existing values and control behavior. Follow `DESIGN.md`; no new tokens or host-chrome overrides. |
+| Focused tests under `tests/` | Regression coverage for saved-prompt list contract, modal states/labels/responsive layout, tag-filter alignment in both surfaces, settings grouping, and Use/Edit button parity (tasks `015-25`–`015-30`). | Mock IPC/store; no live provider or meeting capture required. Desktop appearance still needs owner validation. |
 | `tests/meeting-capture-*.test.ts` (new) | Unit tests: store confinement/retention, scene-diff persistence/alignment, attribution fusion precedence, template rendering, supervisor state transitions with mocked helpers (no live provider/OS calls in CI) | Mirrors `tests/reusable-prompts-storage.test.ts` and scheduled-main test styles. Live-device/Teams behavior is spike/manual evidence, never CI. |
 | `README.md`, `docs/meeting-capture.md`, `DESIGN.md` | Feature entry + section in README (mandatory for user-visible features); guide covering setup (helpers/devices), indicator/consent behavior, data layout/retention, limitations (Desktop-open-only, Teams-only, provisional-until-confirmed); DESIGN.md exception note if the device picker lands native | Documentation finalized in `015-19` against the shipped behavior, not aspirational text. |
 

@@ -6,6 +6,7 @@ const canonicalScheduledPromptKeys = [
   "panel.count", "panel.loading", "panel.openChat", "panel.search", "panel.tagFilter", "panel.allTags", "panel.noMatches", "panel.filteredCount",
   "error.refresh", "error.sessions", "error.save", "error.saveFailed",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
+  "form.retrySavedPrompts",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
   "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
   "form.prompt", "form.tags", "form.tagHint", "form.schedule", "form.scheduleType", "form.interval", "form.once",
@@ -226,6 +227,17 @@ describe("translate", () => {
     expect(translateText("en", "schedule.interval", { minutes: 15 })).toBe("Every 15 minutes")
     expect(translateText("pt-BR", "toast.completed", { title: "Review" })).toBe("Agendamento concluído: Review")
     expect(translateText("fr", "panel.count", { count: 2 })).toBe("2 tâches planifiées")
+  })
+
+  it("uses the requested scheduled-prompt headings, Etiquetas label, and retry action in Portuguese", () => {
+    for (const locale of ["pt-BR", "pt-PT"] as const) {
+      expect(translate(locale, "panel.create")).toBe("Agendar prompt")
+      expect(translate(locale, "form.new")).toBe("Agendar prompt")
+      expect(translate(locale, "form.edit")).toBe("Editar agendamento do prompt")
+      expect(translate(locale, "form.tags")).toBe("Etiquetas")
+      expect(translate(locale, "reusable.form.tags")).toBe("Etiquetas")
+      expect(translate(locale, "form.retrySavedPrompts")).toBe("Tentar novamente")
+    }
   })
 
   it("translates the fixed scheduled-prompt disclosure label in every supported locale", () => {

@@ -52,7 +52,7 @@ export function ReusablePromptCard(props: {
           describedBy={props.onUse && !canUse() ? reasonID : undefined}>
           <Show when={props.onUse}>
             <props.ui.Button
-              variant="contrast"
+              variant="neutral"
               size={promptCardActionSize}
               disabled={!canUse() || props.library.actionBlocked()}
               onClick={() => {

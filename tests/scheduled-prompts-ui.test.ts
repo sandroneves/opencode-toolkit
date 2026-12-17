@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import { createSavedPromptsLoader } from "../src/scheduled-prompts/ui/panel"
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
 
@@ -259,12 +260,15 @@ describe("scheduled prompt session picker and panel layout", () => {
       [editor, "form.searchSavedPrompts"], [editor, "form.noSavedPrompts"],
       [editor, "form.noMatchingSavedPrompts"], [editor, "form.chooseSavedPrompt"],
       [editor, "form.savedPrompt"], [editor, "form.promptVariables"],
-      [editor, "panel.tagFilter"], [editor, "panel.allTags"],
     ] as const) {
       expect(surface).toContain(`"${key}"`)
     }
     expect(editor).toContain("filterSavedPromptSummaries")
-    expect(editor).toMatch(/<select name="savedPrompt"[^>]*required=\{!isLegacyTask\(\)\}/)
+    expect(editor).toMatch(/<select[\s\S]*?name="savedPrompt"[\s\S]*?required=\{!isLegacyTask\(\)\}[\s\S]*?disabled=\{props\.savedPromptsLoading \|\| props\.savedPromptsFailed\}/)
+    expect(editor).toContain("props.task?.promptRef?.promptId ??")
+    expect(editor).toContain("props.task?.promptRef?.variables ?? {}")
+    expect(editor).toMatch(/promptRef = Object\.keys\(values\)\.length > 0 \? \{ promptId, variables: values \} : \{ promptId \}/)
+    expect(editor).toContain("...(promptRef ? { promptRef } : {})")
     expect(editor).toContain("label={`{{${name}}}`}")
     // The free-text textarea survives only for editing a legacy embedded task.
     expect(editor).toMatch(/<Show when=\{!selectedPromptId\(\) && props\.task\?\.prompt\}>[\s\S]*?<textarea name="prompt"/)
@@ -273,6 +277,80 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(contract).toMatch(/savedPrompts:\s*\{ output:/)
     expect(contract).toMatch(/promptRef: Schema\.optional\(PromptRef\)/)
     expect(contract).toMatch(/promptId: Schema\.optional\(Schema\.String\), revision: Schema\.optional\(Schema\.String\)/)
+  })
+
+  it("places the tag hint in the input placeholder and keeps only search plus picker in the saved-prompt row", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const tagField = editor.match(/<div class="scheduled-prompts-tag-field">([\s\S]*?)<\/div>/)?.[1] ?? ""
+    const savedPicker = editor.match(/<div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">([\s\S]*?)<\/div>\s*<Show when=\{selectedPromptId\(\)\}>/)?.[1] ?? ""
+
+    expect(tagField).toMatch(/<UI\.TextInput[\s\S]*?placeholder=\{props\.t\("form\.tagHint"\)\}/)
+    expect(tagField).not.toContain("scheduled-prompts-tag-hint")
+    expect(savedPicker).toContain('type="search"')
+    expect(savedPicker).toContain('name="savedPrompt"')
+    expect(savedPicker.match(/<select\b/g)).toHaveLength(1)
+    expect(savedPicker).not.toContain("PromptTagFilter")
+    expect(savedPicker).not.toContain("<UI.Select")
+    expect(styles).not.toContain(".scheduled-prompts-tag-hint")
+  })
+
+  it("coalesces saved-prompt loads and allows retry after a rejected request", async () => {
+    let rejectFirst!: (reason?: unknown) => void
+    const firstRequest = new Promise<never>((_resolve, reject) => { rejectFirst = reject })
+    const savedPrompts = vi.fn<() => Promise<never[]>>()
+      .mockImplementationOnce(() => firstRequest)
+      .mockResolvedValueOnce([])
+    const onLoaded = vi.fn()
+    const onFailed = vi.fn()
+    const onLoading = vi.fn()
+    const load = createSavedPromptsLoader(
+      { savedPrompts },
+      { onLoaded, onFailed, onLoading },
+    )
+
+    const initial = load()
+    const overlapping = load()
+    expect(overlapping).toBe(initial)
+    expect(savedPrompts).toHaveBeenCalledTimes(1)
+    rejectFirst(new Error("temporary failure"))
+    await expect(initial).resolves.toBe(false)
+    expect(onFailed).toHaveBeenCalledTimes(1)
+
+    await expect(load()).resolves.toBe(true)
+    expect(savedPrompts).toHaveBeenCalledTimes(2)
+    expect(onLoaded).toHaveBeenCalledWith([])
+    expect(onLoading).toHaveBeenNthCalledWith(1, true)
+    expect(onLoading).toHaveBeenLastCalledWith(false)
+  })
+
+  it("announces saved-prompt load failure by toast and exposes an unavailable retry state", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(editor).not.toContain('props.t("error.savedPrompts")')
+    expect(editor).toMatch(/onRetrySavedPrompts/)
+    expect(editor).toMatch(/disabled=\{props\.savedPromptsLoading \|\| props\.savedPromptsFailed\}/)
+    expect(editor).toMatch(/form\.retrySavedPrompts/)
+    expect(panel).toMatch(/onSavedPromptsError\?\.\(\)/)
+    expect(register).toMatch(/onSavedPromptsError=\{\(\) => ctx\.toast\.show\(\{[\s\S]*?title: t\("error\.savedPrompts"\)[\s\S]*?variant: "error"/)
+    expect(register).toContain('"form.retrySavedPrompts"')
+  })
+
+  it("keeps the editor heading while removing its subtitle and pairs responsive form controls", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+
+    expect(editor).toMatch(/<h2 id="scheduled-prompts-editor-title">\{props\.t\(props\.task \? "form\.edit" : "form\.new"\)\}<\/h2>/)
+    expect(editor).not.toMatch(/<p>\{props\.t\("form\.description"\)\}<\/p>/)
+    expect(editor).toContain("scheduled-prompts-form-title-tags")
+    expect(editor).toContain("scheduled-prompts-picker-controls")
+    expect(editor).toContain("scheduled-prompts-form-destination-row")
+    expect(styles).toMatch(/grid-template-columns:\s*minmax\(0,\s*7fr\)\s+minmax\(0,\s*3fr\)/)
+    expect(styles).toMatch(/\.scheduled-prompts-editor\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/)
+    expect(styles).toMatch(/\.scheduled-prompts-picker-controls[^}]*grid-template-columns/)
+    expect(styles).toMatch(/@container \(max-width:\s*420px\)[\s\S]*?scheduled-prompts-form-title-tags[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/)
   })
 
   it("converts a legacy task through the scheduled main contract", () => {

@@ -229,3 +229,224 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Next action:** Owner commits the 015 scope (separating concurrent 014
   WIP), runs the manual Desktop cases, and provides test calls for the
   spikes.
+
+## 2026-12-17 — Owner-reported validation finding: scheduled saved-prompt picker is empty
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner is validating the Desktop build and asked
+  that findings be recorded as pending items while they continue reporting
+  issues; corrective work starts only after the owner says the list is
+  complete.
+- **Completed since prior entry:** Added task `015-25` to
+  `execution.md`. Updated the manual validation result for `015-23` to
+  reflect this user-reported failure. Updated plan situation/next action
+  and added a collect-then-correct phase row.
+- **Decisions / blockers:** User-reported reproduction: in the Scheduled
+  Prompts editor, clicking/opening the saved-prompt dropdown yields no
+  options and shows **"Não foi possível carregar os prompts salvos."**
+  Screenshot supplied in chat. Root cause is unknown and deliberately not
+  investigated yet; no implementation change started, per owner's
+  instruction to collect the remaining findings first.
+- **Verification:** Documentation-only record update; no code, tests, or
+  build run.
+- **Next action:** Continue collecting owner-reported findings. After the
+  owner says the list is complete, investigate and implement `015-25` and
+  other collected corrections in one pass.
+
+## 2026-12-17 — Owner-reported validation findings: Scheduled Prompts modal UI
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner added more Desktop findings and explicitly
+  reiterated that this is still collection/analysis only; do not start
+  implementation until they finish reporting issues.
+- **Completed since prior entry:** Added task `015-26` to
+  `execution.md` and extended plan Phase 1C to include it. Recorded the
+  requested corrections: "Criar prompt" → "Agendar prompt"; modal viewport
+  height + vertical scrolling; remove redundant heading/subtitle; title and
+  tags in a 70/30 row with hint inside the tag field; fix overlapping
+  search controls/excess whitespace; conversation and saved-prompt search
+  left of their respective pickers; remove extra dropdown/filter below
+  saved-prompt search; schedule type/interval and destination/busy policy
+  paired; responsive stacking; apply same compact pattern to analogous
+  fields in the modal.
+- **Decisions / blockers:** Owner also explicitly requested removal of the
+  inline "Não foi possível carregar os prompts salvos" message. The
+  underlying picker-load failure remains `015-25`; plan Q7 records the
+  unresolved behavior choice so a failed load is not mislabeled as an empty
+  library while the rejected inline message stays absent. Screenshots are
+  user-provided evidence; no root cause investigation or code change has
+  started. All findings are gated on the owner saying the feedback list is
+  complete.
+- **Verification:** Documentation-only update; no code/tests/build run.
+- **Next action:** Continue collecting findings and wait for the owner's
+  explicit signal that the list is complete before beginning the corrective
+  pass for `015-25`–`015-26` and any later tasks.
+
+## 2026-12-17 — Owner clarification and additional tag-filter finding
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner refined the requested scheduled-modal
+  copy/layout change and reported a cross-surface tag-filter alignment
+  issue; collection-only phase continues.
+- **Completed since prior entry:** Clarified task `015-26`: remove the
+  "Novo prompt agendado" heading entirely; do not rename that heading to
+  "Agendar prompt" (that wording applies only to the create-action button).
+  Added task `015-27` for the "Todas as etiquetas" filter to align flush
+  with the content container's right edge in both Prompts salvos and
+  Prompts agendados, with the search taking remaining left space and
+  responsive behavior preserved. Plan Phase 1C range extended.
+- **Decisions / blockers:** User-reported that the tag-filter dropdown
+  still leaves visible trailing space at the right edge in both surfaces;
+  screenshot supplied in chat. No code investigation or implementation
+  started; owner asked to keep collecting findings.
+- **Verification:** Documentation-only update; no code/tests/build run.
+- **Next action:** Continue collecting findings; after the owner explicitly
+  says the list is complete, implement `015-25`–`015-27` together (plus
+  later recorded tasks).
+
+## 2026-12-17 — Owner clarification: retain and rename scheduled form heading; apply layout to saved prompts
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner corrected the prior interpretation of the
+  Scheduled Prompts form heading and added the corresponding requirement
+  for the Prompts salvos create/edit form.
+- **Completed since prior entry:** Corrected task `015-26`: the form
+  heading remains; create mode says **"Agendar prompt"**, edit mode says
+  **"Editar agendamento do prompt"**, and only the explanatory subtitle is
+  removed. The separate launcher/create action also changes from
+  **"Criar prompt"** to **"Agendar prompt"**. Added task `015-28` for the
+  saved-prompt create/edit title+Etiquetas 70/30 row and standardized
+  Portuguese labels to **"Etiquetas"** across both forms, preserving
+  internal `tags` identifiers. Phase 1C extended through `015-28`.
+- **Decisions / blockers:** Edit-heading wording recorded as
+  "Editar agendamento do prompt", matching the owner's suggested phrasing.
+  If the owner meant the alternate wording "Editar prompt agendado", it
+  can be corrected before implementation. Collection-only instruction
+  remains in force.
+- **Verification:** Documentation-only update; no code/tests/build run.
+- **Next action:** Continue collecting feedback; wait for the owner's
+  explicit signal that the list is complete before implementing
+  `015-25`–`015-28` and any later tasks.
+
+## 2026-12-17 — Owner-reported Settings organization finding
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner moved validation to the Settings areas for
+  Teams capture and the daily panel, described the current organization as
+  cluttered, and explicitly chose to record the issue only while continuing
+  to collect findings.
+- **Completed since prior entry:** Added task `015-29`: visually group
+  related capture/daily-panel settings into clear blocks; normalize
+  heading-to-content spacing and preserve existing fields/behavior. Phase
+  1C extended through `015-29`.
+- **Decisions / blockers:** No UI inspection or source modification
+  started. Implementation remains deferred until the owner says the
+  feedback list is complete.
+- **Verification:** Documentation-only update; no code/tests/build run.
+- **Next action:** Continue collecting owner findings; after the explicit
+  completion signal, implement `015-25`–`015-29` and any later recorded
+  tasks as a corrective pass.
+
+## 2026-12-17 — Owner-reported saved-prompt button visual parity
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner added a visual correction in the Prompts
+  salvos surface while continuing the validation-feedback collection.
+- **Completed since prior entry:** Added task `015-30`: make the **Usar**
+  button match the adjacent **Editar** button's design/layout, preserving
+  their distinct labels, actions, and accessibility. Phase 1C extended
+  through `015-30`.
+- **Decisions / blockers:** Screenshot supplied in chat shows the current
+  Usar/Edit design mismatch. No code inspection or implementation started;
+  owner has not yet said the feedback list is complete.
+- **Verification:** Documentation-only update; no code/tests/build run.
+- **Next action:** Continue collecting feedback; after the owner explicitly
+  says the list is complete, implement `015-25`–`015-30` and any later
+  recorded tasks.
+
+## 2026-12-17 — Feedback batch closed; corrective pass authorized
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner said the current feedback list is complete,
+  asked to close the conceptual/technical plan, and authorized beginning
+  implementation of the UI corrections.
+- **Completed since prior entry:** Tasks `015-25`–`015-30` consolidated
+  into the corrective phase; plan §3 decisions reconciled: Q2 helper
+  distribution and Q3 surface order are resolved by the implemented
+  configurable-helper/Settings+Reuniões design; Q5's 7-day audio retention
+  and commitment-tracking decision was already authorized on 2026-12-16;
+  Q6 remains resolved. Plan §5 now maps the corrections to source files,
+  tests, dependencies, and compatibility notes. Existing user-reported
+  evidence entries updated from "waiting for feedback list" to
+  "corrective batch authorized."
+- **Decisions / blockers:** Q1/Q4 remain separate machine-specific
+  feasibility gates for live capture/STT (`015-02`–`015-07`); they do not
+  block the UI corrective pass. Q7 is the one remaining decision that
+  affects this pass: how to communicate a saved-prompt list load failure
+  after removing the rejected inline message. Plan proposes a concise
+  toast + retryable unavailable state (recommended) versus silent failure.
+  Implementation is authorized, but waits for this narrow UX decision
+  before touching the picker error path.
+- **Verification:** Plan/execution/history/registry documentation updated;
+  no source code changed and no tests/build run in this checkpoint.
+- **Next action:** Owner answers Q7. Then implement tasks `015-25`–`015-30`
+  with focused checks; leave live capture spikes gated separately.
+
+## 2026-12-17 — Q7 resolved; corrective implementation started
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner selected the discrete toast plus retry
+  behavior for saved-prompt load failures. The authorized implementation
+  batch `015-25`–`015-30` has started.
+- **Completed since prior entry:** Q7 closed in the plan and execution
+  criteria. Source review confirmed the capture Settings UI
+  (`meeting-capture/ui/settings.tsx`) and the daily project view
+  (`meeting-capture/ui/panel.tsx`) are separate surfaces; task `015-29`
+  now names both rather than describing a nonexistent daily-panel Settings
+  block. UI work is split across the scheduled prompts, saved prompts, and
+  meeting-capture surface files.
+- **Decisions / blockers:** No product decision remains open for
+  `015-25`–`015-30`. Live capture spikes `015-02`–`015-07` remain gated on
+  owner-machine evidence and are outside this corrective pass.
+- **Verification:** Repository source/contracts and `DESIGN.md` inspected;
+  no final checks run yet. Focused tests are assigned per surface and will
+  be run after each lane; final project checks run after all writers are
+  reconciled.
+- **Next action:** Complete the three UI implementation lanes, reconcile
+  shared translations/styles, then run settled typecheck, full tests, GUI
+  build, and diff validation. Desktop visual validation remains owner-run.
+
+## 2026-12-17 — Corrective UI implementation and settled verification
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Tasks `015-25`–`015-30` are implemented and passed
+  settled automated checks. The overall update remains in progress because
+  Desktop validation and the previously recorded machine-specific/live
+  capability gates remain open.
+- **Completed since prior entry:** Scheduled prompt load failures now
+  distinguish an unavailable library from a valid empty one, trigger a
+  toast, disable the picker, and expose retry; create/edit copy, scrolling,
+  responsive fields, and the tag hint were corrected. Saved-prompt
+  title/tag fields use the responsive 70/30 row, filter alignment is shared
+  across both prompt panels, Portuguese labels read “Etiquetas”, and Usar
+  matches Editar's host button variant/size. Capture Settings and the
+  separate daily Reuniões panel now use grouped sections with subtle
+  host-token dividers. README and update records were synchronized.
+- **Decisions / blockers:** Source inspection found no reproducible IPC
+  signature mismatch. The main service's former “missing library → `[]`”
+  ambiguity is corrected, but this does not establish the cause of the
+  owner's Desktop exception; its root cause remains unknown. No Desktop
+  visual/runtime validation was performed. Live-capture spikes
+  `015-02`–`015-07` remain separate gates.
+- **Verification:** Focused runs: `npm test -- tests/meeting-capture-scheduled-ref.test.ts`
+  exit 0 (14 tests); `npm test -- tests/scheduled-prompts-ui.test.ts`
+  exit 0 (32 tests); `npm test -- tests/reusable-prompts-ui.test.ts`
+  exit 0 (27 tests); `npm test -- tests/meeting-capture-ui.test.ts`
+  exit 0 (2 tests); `npm test -- tests/i18n.test.ts` exit 0 (32 tests).
+  Settled checks: `npm test` exit 0 (55 files, 614 passed, 1 skipped);
+  `npm run typecheck` exit 0; `npm run build:gui` exit 0 (487.15 kB
+  bundle); `git diff --check` exit 0. Desktop manual cases remain
+  unverified.
+- **Next action:** Owner validates `015-25`–`015-30` in Desktop. Continue
+  only the separate gates recorded in the plan; no commit or installation
+  was performed.

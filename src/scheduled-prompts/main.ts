@@ -395,7 +395,7 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       })
     },
     savedPrompts: async () => {
-      if (!deps.promptLibrary) return []
+      if (!deps.promptLibrary) throw new Error("saved prompt library unavailable")
       const snapshot = await deps.promptLibrary.list()
       return snapshot.prompts.map((prompt) => summarizeSavedPrompt(prompt))
     },

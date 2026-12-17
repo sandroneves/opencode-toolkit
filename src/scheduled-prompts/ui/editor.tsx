@@ -56,6 +56,7 @@ export function TaskEditor(props: {
   t: TranslateText
   onCancel: () => void
   onSave: (input: ScheduledPromptInput) => void
+  onRetrySavedPrompts?: () => void
   onConvertLegacy?: () => void
 }) {
   const UI = props.ui
@@ -70,7 +71,6 @@ export function TaskEditor(props: {
     ? encodeScheduledPromptSessionKey(props.task.serverID, props.task.targetSessionID)
     : "")
   const [promptQuery, setPromptQuery] = createSignal("")
-  const [promptTag, setPromptTag] = createSignal("")
   const [selectedPromptId, setSelectedPromptId] = createSignal(props.task?.promptRef?.promptId ?? "")
   const [variables, setVariables] = createSignal<Record<string, string>>({ ...(props.task?.promptRef?.variables ?? {}) })
   const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
@@ -81,17 +81,7 @@ export function TaskEditor(props: {
     return session?.title ? `${session.title} · ${targetSessionID}` : `${targetSessionID} · ${serverID}`
   })
   const savedPrompts = () => props.savedPrompts ?? []
-  const filteredSavedPrompts = createMemo(() => filterSavedPromptSummaries(savedPrompts(), promptQuery(), promptTag()))
-  const savedPromptTags = createMemo(() => {
-    const tagsByKey = new Map<string, string>()
-    for (const prompt of savedPrompts()) {
-      for (const tag of prompt.tags) {
-        const key = tag.trim().toLowerCase()
-        if (key && !tagsByKey.has(key)) tagsByKey.set(key, tag.trim())
-      }
-    }
-    return [...tagsByKey.values()].sort((left, right) => left.localeCompare(right))
-  })
+  const filteredSavedPrompts = createMemo(() => filterSavedPromptSummaries(savedPrompts(), promptQuery(), ""))
   const selectedSavedPrompt = createMemo(() => savedPrompts().find((prompt) => prompt.id === selectedPromptId()))
   const savedPromptIsMissing = createMemo(() =>
     Boolean(selectedPromptId()) && !props.savedPromptsLoading && !props.savedPromptsFailed &&
@@ -185,45 +175,70 @@ export function TaskEditor(props: {
       <header class="scheduled-prompts-editor-head">
         <div>
           <h2 id="scheduled-prompts-editor-title">{props.t(props.task ? "form.edit" : "form.new")}</h2>
-          <p>{props.t("form.description")}</p>
         </div>
       </header>
       <Show when={props.error}><p class="scheduled-prompts-error" role="alert">{props.error}</p></Show>
       <Show when={validationError()}><p class="scheduled-prompts-error" role="alert">{validationError()}</p></Show>
       <form class="scheduled-prompts-form" onSubmit={submit}>
-        <label>
-          <span>{props.t("form.title")}</span>
-          <input name="title" required maxlength="120" value={props.task?.title ?? ""} />
-        </label>
-        <div class="scheduled-prompts-tag-field">
-          <span aria-hidden="true">{props.t("form.tags")}</span>
-          <Show when={tags().length > 0}>
-            <ul class="scheduled-prompts-tag-list" aria-label={props.t("form.tags")}>
-              <For each={tags()}>{(tag, index) => (
-                <li>
-                  <span>{tag}</span>
-                  <UI.Button
-                    type="button"
-                    variant="ghost-muted"
-                    disabled={props.saving}
-                    onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
-                  >
-                    {props.t("task.delete")}: {tag}
-                  </UI.Button>
-                </li>
-              )}</For>
-            </ul>
-          </Show>
-          <UI.TextInput
-            label={props.t("form.tags")}
-            value={tagInput()}
-            onInput={setTagInput}
-            onSubmit={addTag}
-          />
-          <span class="scheduled-prompts-tag-hint">{props.t("form.tagHint")}</span>
+        <div class="scheduled-prompts-form-title-tags">
+          <label>
+            <span>{props.t("form.title")}</span>
+            <input name="title" required maxlength="120" value={props.task?.title ?? ""} />
+          </label>
+          <div class="scheduled-prompts-tag-field">
+            <span aria-hidden="true">{props.t("form.tags")}</span>
+            <Show when={tags().length > 0}>
+              <ul class="scheduled-prompts-tag-list" aria-label={props.t("form.tags")}>
+                <For each={tags()}>{(tag, index) => (
+                  <li>
+                    <span>{tag}</span>
+                    <UI.Button
+                      type="button"
+                      variant="ghost-muted"
+                      disabled={props.saving}
+                      onClick={() => setTags((current) => current.filter((_, itemIndex) => itemIndex !== index()))}
+                    >
+                      {props.t("task.delete")}: {tag}
+                    </UI.Button>
+                  </li>
+                )}</For>
+              </ul>
+            </Show>
+            <UI.TextInput
+              label={props.t("form.tags")}
+              placeholder={props.t("form.tagHint")}
+              value={tagInput()}
+              onInput={setTagInput}
+              onSubmit={addTag}
+            />
+          </div>
         </div>
         <div class="scheduled-prompts-session-picker">
-          <UI.TextInput type="search" label={props.t("form.searchChats")} placeholder={props.t("form.searchChats")} value={sessionQuery()} onInput={setSessionQuery} />
+          <div class="scheduled-prompts-picker-controls">
+            <UI.TextInput type="search" label={props.t("form.searchChats")} placeholder={props.t("form.searchChats")} value={sessionQuery()} onInput={setSessionQuery} />
+            <select name="session" aria-label={props.t("form.chat")} required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
+              <option value="" disabled selected={!selectedSessionKey()}>{props.t("form.chooseChat")}</option>
+              <Show when={retainedSession()}>
+                <option value={selectedSessionKey()} selected>{retainedSession()}</option>
+              </Show>
+              <For each={[...new Set(filteredSessions().map((session) => session.serverID))].sort()}>
+                {(serverID) => (
+                  <optgroup label={props.t("session.server", { server: serverID })}>
+                    <For each={filteredSessions().filter((session) => session.serverID === serverID)}>
+                      {(session) => {
+                        const key = encodeScheduledPromptSessionKey(session.serverID, session.id)
+                        return (
+                          <option value={key} selected={selectedSessionKey() === key}>
+                            {session.title || session.id} · {session.id}
+                          </option>
+                        )
+                      }}
+                    </For>
+                  </optgroup>
+                )}
+              </For>
+            </select>
+          </div>
           <Show when={props.sessionsLoading}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.loadingChats")}</span>
           </Show>
@@ -233,45 +248,42 @@ export function TaskEditor(props: {
           <Show when={!props.sessionsLoading && props.sessions.length > 0 && filteredSessions().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingChats")}</span>
           </Show>
-          <select name="session" aria-label={props.t("form.chat")} required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
-            <option value="" disabled selected={!selectedSessionKey()}>{props.t("form.chooseChat")}</option>
-            <Show when={retainedSession()}>
-              <option value={selectedSessionKey()} selected>{retainedSession()}</option>
-            </Show>
-            <For each={[...new Set(filteredSessions().map((session) => session.serverID))].sort()}>
-              {(serverID) => (
-                <optgroup label={props.t("session.server", { server: serverID })}>
-                  <For each={filteredSessions().filter((session) => session.serverID === serverID)}>
-                    {(session) => {
-                      const key = encodeScheduledPromptSessionKey(session.serverID, session.id)
-                      return (
-                        <option value={key} selected={selectedSessionKey() === key}>
-                          {session.title || session.id} · {session.id}
-                        </option>
-                      )
-                    }}
-                  </For>
-                </optgroup>
-              )}
-            </For>
-          </select>
         </div>
         <div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">
-          <UI.TextInput type="search" label={props.t("form.searchSavedPrompts")} placeholder={props.t("form.searchSavedPrompts")} value={promptQuery()} onInput={setPromptQuery} />
-          <UI.Select
-            label={props.t("panel.tagFilter")}
-            value={promptTag()}
-            onChange={setPromptTag}
-            options={[
-              { value: "", label: props.t("panel.allTags") },
-              ...savedPromptTags().map((tag) => ({ value: tag, label: tag })),
-            ]}
-          />
+          <div class="scheduled-prompts-picker-controls">
+            <UI.TextInput type="search" label={props.t("form.searchSavedPrompts")} placeholder={props.t("form.searchSavedPrompts")} value={promptQuery()} onInput={setPromptQuery} />
+            <select
+              name="savedPrompt"
+              aria-label={props.t("form.savedPrompt")}
+              required={!isLegacyTask()}
+              disabled={props.savedPromptsLoading || props.savedPromptsFailed}
+              onChange={(event) => setSelectedPromptId(event.currentTarget.value)}
+            >
+              <option value="" disabled selected={!selectedPromptId()}>{props.t("form.chooseSavedPrompt")}</option>
+              <Show when={retainedSavedPrompt()}>
+                <option value={selectedPromptId()} selected>{retainedSavedPrompt()}</option>
+              </Show>
+              <For each={filteredSavedPrompts()}>
+                {(prompt) => (
+                  <option value={prompt.id} selected={selectedPromptId() === prompt.id}>
+                    {prompt.tags.length > 0 ? `${prompt.title} · ${prompt.tags.join(", ")}` : prompt.title}
+                  </option>
+                )}
+              </For>
+            </select>
+          </div>
           <Show when={props.savedPromptsLoading}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.loadingSavedPrompts")}</span>
           </Show>
           <Show when={props.savedPromptsFailed}>
-            <span class="scheduled-prompts-picker-status" role="alert">{props.t("error.savedPrompts")}</span>
+            <UI.Button
+              type="button"
+              variant="neutral"
+              disabled={props.savedPromptsLoading}
+              onClick={() => props.onRetrySavedPrompts?.()}
+            >
+              {props.t("form.retrySavedPrompts")}
+            </UI.Button>
           </Show>
           <Show when={!props.savedPromptsLoading && !props.savedPromptsFailed && savedPrompts().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noSavedPrompts")}</span>
@@ -279,19 +291,6 @@ export function TaskEditor(props: {
           <Show when={!props.savedPromptsLoading && savedPrompts().length > 0 && filteredSavedPrompts().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingSavedPrompts")}</span>
           </Show>
-          <select name="savedPrompt" aria-label={props.t("form.savedPrompt")} required={!isLegacyTask()} onChange={(event) => setSelectedPromptId(event.currentTarget.value)}>
-            <option value="" disabled selected={!selectedPromptId()}>{props.t("form.chooseSavedPrompt")}</option>
-            <Show when={retainedSavedPrompt()}>
-              <option value={selectedPromptId()} selected>{retainedSavedPrompt()}</option>
-            </Show>
-            <For each={filteredSavedPrompts()}>
-              {(prompt) => (
-                <option value={prompt.id} selected={selectedPromptId() === prompt.id}>
-                  {prompt.tags.length > 0 ? `${prompt.title} · ${prompt.tags.join(", ")}` : prompt.title}
-                </option>
-              )}
-            </For>
-          </select>
           <Show when={savedPromptIsMissing()}>
             <p class="scheduled-prompts-error" role="alert">{props.t("form.savedPromptMissing")}</p>
           </Show>
@@ -365,21 +364,23 @@ export function TaskEditor(props: {
             </label>
           </Show>
         </fieldset>
-        <label>
-          <span>{props.t("form.destination")}</span>
-          <UI.Select label={props.t("form.destination")} value={destination()} onChange={setDestination} options={[
-            { value: "target", label: props.t("form.destinationTarget") },
-            { value: "task", label: props.t("form.destinationTask") },
-            { value: "new", label: props.t("form.destinationNew") },
-          ]} />
-        </label>
-        <label>
-          <span>{props.t("form.busyPolicy")}</span>
-          <UI.Select label={props.t("form.busyPolicy")} value={busyPolicy()} onChange={setBusyPolicy} options={[
-            { value: "queue", label: props.t("form.queue") },
-            { value: "idle-only", label: props.t("form.skip") },
-          ]} />
-        </label>
+        <div class="scheduled-prompts-form-destination-row">
+          <label>
+            <span>{props.t("form.destination")}</span>
+            <UI.Select label={props.t("form.destination")} value={destination()} onChange={setDestination} options={[
+              { value: "target", label: props.t("form.destinationTarget") },
+              { value: "task", label: props.t("form.destinationTask") },
+              { value: "new", label: props.t("form.destinationNew") },
+            ]} />
+          </label>
+          <label>
+            <span>{props.t("form.busyPolicy")}</span>
+            <UI.Select label={props.t("form.busyPolicy")} value={busyPolicy()} onChange={setBusyPolicy} options={[
+              { value: "queue", label: props.t("form.queue") },
+              { value: "idle-only", label: props.t("form.skip") },
+            ]} />
+          </label>
+        </div>
         <div class="scheduled-prompts-form-actions">
           <UI.Button type="submit" variant="contrast" busy={props.saving}>
             {props.saving ? props.t("form.saving") : props.t("form.save")}

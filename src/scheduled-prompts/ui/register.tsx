@@ -31,6 +31,7 @@ export const SCHEDULED_PROMPTS_UI_KEYS = [
   "form.savedPrompt", "form.chooseSavedPrompt", "form.searchSavedPrompts", "form.noSavedPrompts",
   "form.noMatchingSavedPrompts", "form.loadingSavedPrompts", "form.promptVariables", "form.variablesInvalid",
   "form.savedPromptMissing", "form.convertLegacy", "form.convertLegacyHint",
+  "form.retrySavedPrompts",
   "form.prompt", "form.tags", "form.tagHint", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
@@ -112,6 +113,10 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
       locale={ctx.locale.locale()}
       t={t}
       onCountChange={setPromptCount}
+      onSavedPromptsError={() => ctx.toast.show({
+        title: t("error.savedPrompts"),
+        variant: "error",
+      })}
       confirm={(message) => ctx.dialogs.confirm({
         title: message,
         confirm: t("task.delete"),

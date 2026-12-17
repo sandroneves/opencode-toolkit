@@ -161,6 +161,12 @@ prompts. Existing saved prompts without tags remain valid, and tags do not
 affect when or how a prompt runs. Its tag selector uses the same shared control
 as saved prompts: “All tags” remains visible when selected, and the selector
 stays right-aligned while the filters stack in a narrow panel.
+Create and edit forms group the title and Etiquetas fields together; the
+Portuguese-facing label is **Etiquetas**, while the internal field remains
+`tags`.
+Scheduled tasks reference saved prompts from the library. If the library cannot
+be loaded, the editor reports the failure in a toast and offers a retry instead
+of presenting the failed load as an empty library.
 Desktop rendering and interaction for these new scheduled-prompt filters have
 not been verified.
 
