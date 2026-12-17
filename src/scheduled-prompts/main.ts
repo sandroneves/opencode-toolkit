@@ -538,29 +538,83 @@ export function scheduledTaskStorage(store: {
   }
 }
 
-async function loadScheduledPromptLibrary(): Promise<ScheduledPromptLibrary | undefined> {
-  try {
+type ScheduledPromptLibraryRuntime = {
+  app: { getPath(name: "userData"): string }
+  createPromptStore: (options: { root: string; boundary: string }) => ScheduledPromptLibrary
+  reusablePromptsDirectory: (userData: string) => string
+}
+
+type ScheduledPromptLibraryLog = Pick<MainContext["log"], "write">
+
+function safePromptLibraryError(error: unknown): Readonly<Record<string, string>> {
+  const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined
+  if (typeof code === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(code)) return { code }
+  return { kind: error instanceof Error ? "Error" : typeof error }
+}
+
+export function createLazyScheduledPromptLibrary(
+  load: () => Promise<ScheduledPromptLibrary>,
+): ScheduledPromptLibrary {
+  let library: ScheduledPromptLibrary | undefined
+  let pending: Promise<ScheduledPromptLibrary> | undefined
+  const getLibrary = () => {
+    if (library) return Promise.resolve(library)
+    if (!pending) {
+      pending = load().then((loaded) => {
+        library = loaded
+        return loaded
+      }).finally(() => {
+        pending = undefined
+      })
+    }
+    return pending
+  }
+  return {
+    list: async () => (await getLibrary()).list(),
+    create: async (draft) => (await getLibrary()).create(draft),
+  }
+}
+
+export async function loadScheduledPromptLibrary(
+  log?: ScheduledPromptLibraryLog,
+  loadRuntime: () => Promise<ScheduledPromptLibraryRuntime> = async () => {
     const [{ app }, { createPromptStore }, { reusablePromptsDirectory }] = await Promise.all([
       import("electron"),
       import("../reusable-prompts/store"),
       import("../reusable-prompts/main"),
     ])
+    return { app, createPromptStore, reusablePromptsDirectory }
+  },
+): Promise<ScheduledPromptLibrary> {
+  try {
+    const { app, createPromptStore, reusablePromptsDirectory } = await loadRuntime()
     const userData = app.getPath("userData")
-    return createPromptStore({
+    const store = createPromptStore({
       root: reusablePromptsDirectory(userData),
       boundary: userData,
     })
-  } catch {
-    // Without the library, referenced tasks pause as dangling when due and
-    // the editor picker shows its empty/unavailable state; legacy tasks run.
-    return undefined
+    return {
+      list: async () => {
+        try {
+          return await store.list()
+        } catch (error) {
+          log?.write("warn", "scheduled prompt library listing failed", safePromptLibraryError(error))
+          throw error
+        }
+      },
+      create: (draft) => store.create(draft),
+    }
+  } catch (error) {
+    log?.write("warn", "scheduled prompt library initialization failed", safePromptLibraryError(error))
+    throw error
   }
 }
 
 export async function scheduledPromptsMain(ctx: MainContext) {
-  const [{ makeServerClient }, { ScheduledPrompts, ScheduledTasksStorageSchema }, promptLibrary] = await Promise.all([
-    import("./client"), import("./contract"), loadScheduledPromptLibrary(),
+  const [{ makeServerClient }, { ScheduledPrompts, ScheduledTasksStorageSchema }] = await Promise.all([
+    import("./client"), import("./contract"),
   ])
+  const promptLibrary = createLazyScheduledPromptLibrary(() => loadScheduledPromptLibrary(ctx.log))
   const store = ctx.storage.store(STORAGE_KEY, { schema: ScheduledTasksStorageSchema, initial: { tasks: [] } })
   const clientFor = (id: string) => resolveServerClient(
     id,

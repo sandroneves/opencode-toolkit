@@ -234,7 +234,7 @@ describe("scheduled prompt session picker and panel layout", () => {
     const editor = source("../src/scheduled-prompts/ui/editor.tsx")
     expect(editor).toMatch(/UI\.TextInput[^>]*label=\{props\.t\("form\.searchChats"\)\}/)
     expect(editor).toMatch(/<select name="session"[^>]*aria-label=\{props\.t\("form\.chat"\)\}/)
-    const picker = editor.match(/<div class="scheduled-prompts-session-picker">([\s\S]*?)<\/div>\s*<div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">/)?.[1] ?? ""
+    const picker = editor.match(/<fieldset class="scheduled-prompts-session-picker">([\s\S]*?)<\/fieldset>\s*<fieldset class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">/)?.[1] ?? ""
     expect(picker).toContain('<UI.TextInput')
     expect(picker).toContain('<select name="session"')
     expect(picker).not.toContain("<label>")
@@ -283,7 +283,7 @@ describe("scheduled prompt session picker and panel layout", () => {
     const editor = source("../src/scheduled-prompts/ui/editor.tsx")
     const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
     const tagField = editor.match(/<div class="scheduled-prompts-tag-field">([\s\S]*?)<\/div>/)?.[1] ?? ""
-    const savedPicker = editor.match(/<div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">([\s\S]*?)<\/div>\s*<Show when=\{selectedPromptId\(\)\}>/)?.[1] ?? ""
+    const savedPicker = editor.match(/<fieldset class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">([\s\S]*?)<\/fieldset>\s*<Show when=\{selectedPromptId\(\)\}>/)?.[1] ?? ""
 
     expect(tagField).toMatch(/<UI\.TextInput[\s\S]*?placeholder=\{props\.t\("form\.tagHint"\)\}/)
     expect(tagField).not.toContain("scheduled-prompts-tag-hint")
@@ -351,6 +351,29 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(styles).toMatch(/\.scheduled-prompts-editor\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/)
     expect(styles).toMatch(/\.scheduled-prompts-picker-controls[^}]*grid-template-columns/)
     expect(styles).toMatch(/@container \(max-width:\s*420px\)[\s\S]*?scheduled-prompts-form-title-tags[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+
+  it("visibly groups the chat and saved-prompt pickers in bordered responsive sections", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const styles = source("../src/scheduled-prompts/ui/scheduled-prompts.css")
+    const pickerGroups = [...editor.matchAll(/<fieldset class="scheduled-prompts-session-picker(?: scheduled-prompts-saved-picker)?">([\s\S]*?)<\/fieldset>/g)]
+      .map((match) => match[1])
+    const pickerGroupRule = styles.match(/\.scheduled-prompts-form \.scheduled-prompts-session-picker\s*\{([^}]+)\}/)?.[1] ?? ""
+    const fieldsetRule = styles.match(/\.scheduled-prompts-form fieldset\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(pickerGroups).toHaveLength(2)
+    expect(pickerGroups[0]).toMatch(/<legend>\{props\.t\("form\.chat"\)\}<\/legend>/)
+    expect(pickerGroups[0]).toContain('type="search"')
+    expect(pickerGroups[0]).toContain('name="session"')
+    expect(pickerGroups[1]).toMatch(/<legend>\{props\.t\("form\.savedPrompt"\)\}<\/legend>/)
+    expect(pickerGroups[1]).toContain('type="search"')
+    expect(pickerGroups[1]).toContain('name="savedPrompt"')
+    expect(pickerGroupRule).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+    expect(fieldsetRule).toMatch(/border:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(fieldsetRule).toMatch(/padding:\s*12px/)
+    expect(fieldsetRule).toMatch(/border-radius:\s*8px/)
+    expect(fieldsetRule).not.toContain("background:")
+    expect(styles).toMatch(/@container \(max-width:\s*420px\)[\s\S]*?scheduled-prompts-picker-controls[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/)
   })
 
   it("converts a legacy task through the scheduled main contract", () => {

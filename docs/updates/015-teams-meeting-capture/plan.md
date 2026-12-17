@@ -10,13 +10,22 @@
   and authorized the corrective pass. Conceptual scope and technical
   sequencing for `015-25`–`015-30` are closed; Q7 is resolved (no inline
   load-error text, use a discrete toast plus a retry action/state).
-  Corrective implementation `015-25`–`015-30` and settled automated checks
-  are complete. Source inspection mapped `015-29` to the capture Settings
-  component and the separate daily Reuniões side-panel component; there is
-  no daily-panel Settings block.
-- **Next action:** Owner runs the Desktop cases for `015-25`–`015-30`.
-  Live-capture spikes (`015-02`–`015-07`) and other previously recorded
-  capability gates remain separate from this corrective pass.
+  Initial implementation and settled automated checks passed, but the owner
+  reported the resulting interface looked almost unchanged. A second visual
+  corrective pass has made the prompt and capture/panel groupings more
+  perceptible. A code-side follow-up makes saved-prompt library initialization
+  lazy and retryable, coalesces concurrent requests, and records sanitized
+  diagnostics for initialization and list failures; automated checks pass,
+  while Desktop validation remains open. This does not establish the root
+  cause of the originally reported Desktop picker failure.
+  Source inspection mapped `015-29` to the capture Settings component and the
+  separate daily Reuniões side-panel component; there is no daily-panel
+  Settings block.
+- **Next action:** Owner validates saved-prompt loading/retry and the updated
+  UI in Desktop, then reports any remaining gaps; keep the UI acceptance
+  criteria open until observed.
+  Continue only the separately gated live-capture work when its prerequisites
+  are available.
 - **Dedicated session title:** `Atualização 015 - Captura Teams e Painel Diário - Em andamento`
   (use the [label for the current status](../README.md#dedicated-session-title))
 - **Execution:** [execution.md](execution.md)
@@ -463,7 +472,7 @@ observable criteria and the evidence recorded in `execution.md`.
 | `src/i18n.ts` | New-label keys for capture/panel surfaces in all supported locales, English fallback; unify remaining "reusable" user-facing wording to Saved prompts/Prompts salvos (panel title, command description, empty states — menu label already renamed, `:6,34` vs `:505,510`) (task `015-24`) | Internal keys (`reusable.*`, `menu.reusablePrompts`) and storage untouched; aria labels included. |
 | `src/scheduled-prompts/ui/{editor,panel}.tsx`, `src/scheduled-prompts/ui/scheduled-prompts.css`, `src/ui/prompt-surfaces.css`, `src/i18n.ts` | Corrective Scheduled Prompts modal pass (tasks `015-25`–`015-27`): repair saved-prompt listing; mode-specific headings and launcher wording; remove subtitle; bound modal height + vertical scroll; responsive paired 70/30 fields and search/picker rows; remove stray filter; align tag filter to content right edge; consistent Etiquetas label. | Keep legacy scheduled task behavior, picker references, accessibility, focus, narrow-width behavior. Q7 controls only non-inline feedback for a failed saved-prompt load; do not represent failure as empty. |
 | `src/reusable-prompts/ui/{manager,prompt-card}.tsx`, `src/reusable-prompts/ui/reusable-prompts.css`, `src/i18n.ts` | Prompts salvos corrections (tasks `015-27`, `015-28`, `015-30`): right-pin tag filter; title/Etiquetas row at 70/30 in create and edit; standardize Portuguese field label; make Usar visually match Editar without changing actions. | Preserve prompt storage/schema (`tags` internally), accessibility, and existing manager behavior. |
-| `src/meeting-capture/ui/{settings,panel}.tsx`, scoped styles, focused tests, `DESIGN.md` | Reorganize capture Settings and the separate daily Reuniões side panel into clearly grouped blocks with consistent heading/content spacing (task `015-29`), presentation only. | Keep existing values and control behavior. Follow `DESIGN.md`; no new tokens or host-chrome overrides. |
+| `src/meeting-capture/ui/{settings,panel}.tsx`, scoped styles, focused tests, `DESIGN.md` | Reorganize capture Settings and the separate daily Reuniões side panel into visibly distinct, single-layer host-surface groups with consistent title/content spacing (task `015-29`), presentation only. Remove nested person cards inside the “today” group so card boundaries do not repeat. | Keep existing values and control behavior. Follow `DESIGN.md`; no new tokens, decorative effects, or host-chrome overrides. |
 | Focused tests under `tests/` | Regression coverage for saved-prompt list contract, modal states/labels/responsive layout, tag-filter alignment in both surfaces, settings grouping, and Use/Edit button parity (tasks `015-25`–`015-30`). | Mock IPC/store; no live provider or meeting capture required. Desktop appearance still needs owner validation. |
 | `tests/meeting-capture-*.test.ts` (new) | Unit tests: store confinement/retention, scene-diff persistence/alignment, attribution fusion precedence, template rendering, supervisor state transitions with mocked helpers (no live provider/OS calls in CI) | Mirrors `tests/reusable-prompts-storage.test.ts` and scheduled-main test styles. Live-device/Teams behavior is spike/manual evidence, never CI. |
 | `README.md`, `docs/meeting-capture.md`, `DESIGN.md` | Feature entry + section in README (mandatory for user-visible features); guide covering setup (helpers/devices), indicator/consent behavior, data layout/retention, limitations (Desktop-open-only, Teams-only, provisional-until-confirmed); DESIGN.md exception note if the device picker lands native | Documentation finalized in `015-19` against the shipped behavior, not aspirational text. |

@@ -283,7 +283,7 @@ export function PromptEditor(props: PromptEditorProps) {
           </div>
         </div>
 
-        <label class="reusable-prompts-field">
+        <label class="reusable-prompts-field reusable-prompts-body-field">
           <span>{props.t("reusable.form.body")}</span>
           <textarea
             name="body"

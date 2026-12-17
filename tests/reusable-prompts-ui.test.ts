@@ -183,7 +183,7 @@ describe("reusable prompt manager component contract", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
     const editor = manager.slice(manager.indexOf('<form class="reusable-prompts-form"'))
     const identityStart = editor.indexOf('<div class="reusable-prompts-identity-fields">')
-    const bodyStart = editor.indexOf('<label class="reusable-prompts-field">')
+    const bodyStart = editor.indexOf('<label class="reusable-prompts-field reusable-prompts-body-field">')
     const identity = editor.slice(identityStart, bodyStart)
     const styles = source("../src/reusable-prompts/ui/reusable-prompts.css")
     const identityRule = styles.match(/\.reusable-prompts-identity-fields\s*\{([^}]+)\}/)?.[1] ?? ""
@@ -195,6 +195,23 @@ describe("reusable prompt manager component contract", () => {
     expect(identityRule).toMatch(/display:\s*grid/)
     expect(identityRule).toMatch(/grid-template-columns:\s*minmax\(0,\s*7fr\)\s+minmax\(0,\s*3fr\)/)
     expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[\s\S]*?\.reusable-prompts-identity-fields\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+
+  it("makes the prompt body the main writing area and separates it without nested cards", () => {
+    const manager = source("../src/reusable-prompts/ui/manager.tsx")
+    const styles = source("../src/reusable-prompts/ui/reusable-prompts.css")
+    const bodyField = manager.match(/<label class="reusable-prompts-field reusable-prompts-body-field">([\s\S]*?)<\/label>/)?.[1] ?? ""
+    const bodyRule = styles.match(/\.reusable-prompts-body-field\s*\{([^}]+)\}/)?.[1] ?? ""
+    const bodyTextareaRule = styles.match(/\.reusable-prompts-field > textarea\s*\{([^}]+)\}/)?.[1] ?? ""
+    const variablesRule = styles.match(/\.reusable-prompts-variables\s*\{([^}]+)\}/)?.[1] ?? ""
+
+    expect(bodyField).toContain('props.t("reusable.form.body")')
+    expect(bodyField).toContain("<textarea")
+    expect(bodyRule).toMatch(/border-block-start:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(bodyRule).toMatch(/padding-block-start:\s*12px/)
+    expect(bodyTextareaRule).toMatch(/min-height:\s*220px/)
+    expect(variablesRule).toMatch(/border-block-start:\s*1px solid var\(--v2-border-border-muted\)/)
+    expect(variablesRule).not.toMatch(/background:|border-radius:|padding:\s*12px/)
   })
 
   it("links invalid whitespace-only variable fields from a focusable submit summary", () => {
@@ -336,6 +353,11 @@ describe("reusable prompt manager component contract", () => {
     ])
     expect(useButton).toMatch(/variant="neutral"/)
     expect(editButton).toMatch(/variant="neutral"/)
+    expect(useButton).toMatch(/size=\{promptCardActionSize\}/)
+    expect(editButton).toMatch(/size=\{promptCardActionSize\}/)
+    const useEditGroup = options.match(/<PromptActions[^>]*>([\s\S]*?)<\/PromptActions>/)?.[1] ?? ""
+    expect(useEditGroup.indexOf('props.t("reusable.panel.use")')).toBeGreaterThanOrEqual(0)
+    expect(useEditGroup.indexOf('props.t("reusable.panel.edit")')).toBeGreaterThan(useEditGroup.indexOf('props.t("reusable.panel.use")'))
     expect(useButton).toContain("props.onUse?.(props.prompt)")
     expect(editButton).toContain("props.library.openEdit")
     expect(options.indexOf('props.t("reusable.panel.use")')).toBeLessThan(options.indexOf('props.t("reusable.panel.edit")'))

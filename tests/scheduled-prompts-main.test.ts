@@ -1,9 +1,21 @@
+import { promises as nodeFs } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { Schema } from "effect"
 import { ScheduledTaskSchema, ScheduledTasksStorageSchema } from "../src/scheduled-prompts/contract"
 import type { ScheduledTask } from "../src/scheduled-prompts/types"
 import { normalizeTask } from "../src/scheduled-prompts/core"
-import { createScheduledPromptsMain, resolveServerClient, scheduledTaskStorage } from "../src/scheduled-prompts/main"
+import {
+  createLazyScheduledPromptLibrary,
+  createScheduledPromptsMain,
+  loadScheduledPromptLibrary,
+  resolveServerClient,
+  scheduledTaskStorage,
+  type ScheduledPromptLibrary,
+} from "../src/scheduled-prompts/main"
+import { createPromptStore } from "../src/reusable-prompts/store"
+import { reusablePromptsDirectory } from "../src/reusable-prompts/main"
 
 describe("scheduled prompt main lifecycle", () => {
   const editorInput = {
@@ -17,6 +29,122 @@ describe("scheduled prompt main lifecycle", () => {
       timers: { setInterval: () => 1, clearInterval: () => {} },
       now: () => 8_000,
     })
+
+  it("retries failed saved-prompt library initialization and coalesces concurrent reads", async () => {
+    let rejectFirst!: (reason?: unknown) => void
+    const firstLoad = new Promise<ScheduledPromptLibrary>((_resolve, reject) => {
+      rejectFirst = reject
+    })
+    const prompts: ScheduledPromptLibrary = {
+      list: async () => ({ prompts: [] }),
+      create: async (draft) => ({
+        id: "prompt-1",
+        ...draft,
+        tags: [...draft.tags],
+        useHistory: [],
+        revision: "sha256:r1",
+      }),
+    }
+    const loadLibrary = vi.fn<() => Promise<ScheduledPromptLibrary>>()
+      .mockImplementationOnce(() => firstLoad)
+      .mockResolvedValueOnce(prompts)
+    const library = createLazyScheduledPromptLibrary(loadLibrary)
+    const initializationError = Object.assign(new Error("temporary initialization failure"), { code: "EACCES" })
+
+    const firstRead = library.list()
+    const overlappingRead = library.list()
+    expect(loadLibrary).toHaveBeenCalledTimes(1)
+
+    rejectFirst(initializationError)
+    await expect(firstRead).rejects.toBe(initializationError)
+    await expect(overlappingRead).rejects.toBe(initializationError)
+    await expect(library.list()).resolves.toEqual({ prompts: [] })
+    expect(loadLibrary).toHaveBeenCalledTimes(2)
+  })
+
+  it("lists a real saved prompt from the shared userData store through the scheduled service", async () => {
+    const userData = await nodeFs.mkdtemp(path.join(tmpdir(), "scheduled-prompts-library-"))
+    try {
+      const reusableLibrary = createPromptStore({
+        root: reusablePromptsDirectory(userData),
+        boundary: userData,
+      })
+      const saved = await reusableLibrary.create({
+        title: "Desktop validation prompt",
+        tags: ["Ops"],
+        body: "Hello {{name}}",
+      })
+      const promptLibrary = createLazyScheduledPromptLibrary(() => loadScheduledPromptLibrary(undefined, async () => ({
+        app: { getPath: () => userData },
+        createPromptStore,
+        reusablePromptsDirectory,
+      })))
+      const service = createScheduledPromptsMain({
+        storage: { value: [], set: () => {} },
+        endpoints: new Map(),
+        timers: { setInterval: () => 1, clearInterval: () => {} },
+        now: () => 8_000,
+        promptLibrary,
+      })
+
+      await expect(service.savedPrompts()).resolves.toEqual([
+        {
+          id: saved.id,
+          title: saved.title,
+          tags: saved.tags,
+          variables: ["name"],
+          revision: saved.revision,
+        },
+      ])
+      service.dispose()
+    } finally {
+      await nodeFs.rm(userData, { recursive: true, force: true })
+    }
+  })
+
+  it("logs only a safe error code and preserves saved-prompt library initialization failures", async () => {
+    const log = { write: vi.fn() }
+    const error = Object.assign(new Error("failed at C:\\Users\\private\\prompts"), { code: "EACCES" })
+
+    await expect(loadScheduledPromptLibrary(log, async () => {
+      throw error
+    })).rejects.toBe(error)
+
+    expect(log.write).toHaveBeenCalledWith(
+      "warn",
+      "scheduled prompt library initialization failed",
+      { code: "EACCES" },
+    )
+    expect(JSON.stringify(log.write.mock.calls)).not.toContain("private")
+  })
+
+  it("logs a safe error code when the saved-prompt store cannot list files", async () => {
+    const log = { write: vi.fn() }
+    const error = Object.assign(new Error("failed reading C:\\Users\\private\\prompts"), { code: "read-failed" })
+    const library = await loadScheduledPromptLibrary(log, async () => ({
+      app: { getPath: () => "C:\\Users\\private\\userData" },
+      createPromptStore: () => ({
+        list: async () => { throw error },
+        create: async (draft) => ({
+          id: "prompt-1",
+          title: draft.title,
+          tags: [...draft.tags],
+          body: draft.body,
+          useHistory: [],
+          revision: "sha256:r1",
+        }),
+      }),
+      reusablePromptsDirectory: () => "C:\\Users\\private\\prompts",
+    }))
+
+    await expect(library.list()).rejects.toBe(error)
+    expect(log.write).toHaveBeenCalledWith(
+      "warn",
+      "scheduled prompt library listing failed",
+      { code: "read-failed" },
+    )
+    expect(JSON.stringify(log.write.mock.calls)).not.toContain("private")
+  })
 
   it("keeps completed, missed, paused and recurring records across plugin reloads without replay", async () => {
     const once = normalizeTask({ ...editorInput, id: "missed", schedule: { type: "once", at: 2_000 } }, 1_000)

@@ -213,7 +213,8 @@ export function TaskEditor(props: {
             />
           </div>
         </div>
-        <div class="scheduled-prompts-session-picker">
+        <fieldset class="scheduled-prompts-session-picker">
+          <legend>{props.t("form.chat")}</legend>
           <div class="scheduled-prompts-picker-controls">
             <UI.TextInput type="search" label={props.t("form.searchChats")} placeholder={props.t("form.searchChats")} value={sessionQuery()} onInput={setSessionQuery} />
             <select name="session" aria-label={props.t("form.chat")} required onChange={(event) => setSelectedSessionKey(event.currentTarget.value)}>
@@ -248,8 +249,9 @@ export function TaskEditor(props: {
           <Show when={!props.sessionsLoading && props.sessions.length > 0 && filteredSessions().length === 0}>
             <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingChats")}</span>
           </Show>
-        </div>
-        <div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">
+        </fieldset>
+        <fieldset class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">
+          <legend>{props.t("form.savedPrompt")}</legend>
           <div class="scheduled-prompts-picker-controls">
             <UI.TextInput type="search" label={props.t("form.searchSavedPrompts")} placeholder={props.t("form.searchSavedPrompts")} value={promptQuery()} onInput={setPromptQuery} />
             <select
@@ -294,7 +296,7 @@ export function TaskEditor(props: {
           <Show when={savedPromptIsMissing()}>
             <p class="scheduled-prompts-error" role="alert">{props.t("form.savedPromptMissing")}</p>
           </Show>
-        </div>
+        </fieldset>
         <Show when={selectedPromptId()}>
           <div class="scheduled-prompts-variables">
             <span>{props.t("form.promptVariables")}</span>

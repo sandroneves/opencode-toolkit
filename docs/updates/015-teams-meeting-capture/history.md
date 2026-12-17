@@ -450,3 +450,117 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Next action:** Owner validates `015-25`–`015-30` in Desktop. Continue
   only the separate gates recorded in the plan; no commit or installation
   was performed.
+
+## 2026-12-17 — Owner reports corrective UI looks almost unchanged
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** After reviewing the previous corrective result, the
+  owner said “quase tudo igual”. The existing acceptance decisions still
+  stand; the owner-observable visual result did not meet the request.
+- **Completed since prior entry:** Started a second, focused UI review on
+  scheduled/saved prompt surfaces and on capture Settings/daily-panel
+  grouping. Each lane is comparing the prior source changes with the original
+  implementation and will strengthen the actual visual hierarchy where the
+  previous changes were too subtle.
+- **Decisions / blockers:** No new product decision was introduced.
+  `DESIGN.md` remains normative; no install, commit, or external action is
+  authorized. Desktop screenshots/rendering are not available to the
+  implementation lanes, so the final rendered result still requires owner
+  validation.
+- **Verification:** Previous settled automated checks are recorded above;
+  this follow-up has not yet run its focused checks.
+- **Next action:** Reconcile both visual lanes, run focused and settled
+  project checks, record the exact results, then ask the owner to review the
+  updated Desktop UI.
+
+## 2026-12-17 — Visual rework direction confirmed
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** The visual rework is active in two non-overlapping
+  lanes.
+- **Completed since prior entry:** The capture/panel lane found that the
+  previous change mainly converted wrappers to sections and added only a
+  subtle top divider. Its revised direction is visibly distinct,
+  single-layer host-surface groups with consistent padding; the inner
+  per-person card treatment will be removed to prevent nested cards.
+  The prompt-surface lane found the shared filter track remained capped at
+  220 px, making the previous alignment adjustment nearly equivalent in
+  practice; it is adding focused regression assertions before revising the
+  visual treatment.
+- **Decisions / blockers:** Preserve the existing requests and behavior;
+  follow `DESIGN.md` and use host tokens, without palette or chrome
+  invention. No Desktop rendering is available in this environment.
+- **Verification:** The lanes are adding RED tests before implementation;
+  no follow-up focused run has completed yet.
+- **Next action:** Reconcile each lane's tests and source changes, then run
+  settled verification and request owner validation in Desktop.
+
+## 2026-12-17 — Visual corrective follow-up reconciled
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** The second visual pass is implemented and the
+  settled automated checks pass. The owner-observable Desktop result still
+  needs owner validation; the prior report that the interface looked almost
+  unchanged is not treated as resolved by source inspection alone.
+- **Completed since prior entry:** Scheduled chat and saved-prompt selection
+  are now semantic bordered fieldset groups with localized legends. The
+  saved-prompt editor gives its main text area more writing space and uses
+  simple dividers between content and variable guidance. Capture Settings
+  and daily-panel groups now use a clearer single-layer surface/border,
+  uniform padding, and heading/content spacing; per-person details no longer
+  add nested cards. `Use`/`Edit` already shared the same host variant and
+  compact size in the starting source; regression assertions now protect the
+  visual parity and distinct handlers. README and update records are
+  synchronized.
+- **Decisions / blockers:** No labels, stored data, callbacks, or interaction
+  behavior changed. `DESIGN.md` remains normative. Desktop rendering is not
+  available to this session; owner validation remains outstanding. The
+  reported picker-load exception still has no established root cause.
+- **Verification:** `npm test -- tests/scheduled-prompts-ui.test.ts
+  tests/reusable-prompts-ui.test.ts` — RED before UI edits (exit 1; 2 new
+  failures, 59 passed), GREEN after (exit 0; 61 passed).
+  `npm test -- tests/meeting-capture-ui.test.ts` — RED before UI edits
+  (exit 1; 2 expected failures), GREEN after (exit 0; 2 passed).
+  Settled: `npm test` (exit 0; 55 files, 616 passed, 1 skipped),
+  `npm run typecheck` (exit 0), `npm run build:gui` (exit 0; 487.79 kB),
+  `git diff --check` (exit 0). Generated `dist/gui-experimental.cjs`
+  restored after build.
+- **Next action:** Owner reviews the updated Desktop surfaces, including
+  narrow layouts and the distinct Use/Edit actions, and reports any
+  remaining visual gap. Keep separate live-capture gates open.
+
+## 2026-12-17 — Saved-prompt initialization retry follow-up
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Code-side gaps in initialization retry and failure
+  diagnostics are addressed. The reported Desktop failure's root cause is
+  still unknown, and Desktop validation remains open.
+- **Completed since prior entry:** Scheduled Prompts now creates a lazy
+  saved-prompt library proxy. Concurrent requests share initialization; a
+  failed initialization is not cached, so the next picker retry attempts
+  loading again. The failure is rethrown to the existing toast/retry path and
+  only a sanitized error code/type is written to the Desktop log for
+  initialization and list failures. Tests now cover retry/coalescing,
+  diagnostic sanitization, and listing a real prompt from the shared
+  temporary `userData` store through the scheduled service.
+- **Decisions / blockers:** This closes the code-side retry gap but does not
+  prove that initialization failure caused the owner's Desktop report. If the
+  issue persists during manual validation, use the sanitized warning and the
+  Desktop reproduction to continue diagnosis. No install, commit, or external
+  action was performed.
+- **Verification:** `npm test -- tests/scheduled-prompts-main.test.ts` —
+  initial RED (exit 1; 3 missing-seam failures, 36 passed), then a second RED
+  (exit 1; no list-diagnostic call, 39 passed), a third RED
+  (exit 1; `read-failed` was reduced to generic `Error`, 39 passed), and
+  final GREEN (exit 0; 40 passed). Earlier focused settled command covering
+  scheduled main/service/UI and prompt store — exit 0 (4 files; 97 passed,
+  1 skipped). `npm run typecheck` initially failed on a readonly-tag test
+  fixture (TS2322); after correcting the fixture, the final run passed
+  (exit 0). Final: `npm test` — exit 0 (55 files, 620 passed, 1 skipped);
+  `npm run build:gui` — exit 0 (488.55 kB); `git diff --check` — exit 0.
+  Generated bundle restored.
+- **Next action:** Owner validates in Desktop: open the scheduled editor,
+  confirm saved prompts load, select/save/reopen a prompt, and force/retry a
+  failed load if reproducible; then review the remaining visual criteria.
+  Report any failure and its sanitized warning code. Keep live-capture gates
+  separate.

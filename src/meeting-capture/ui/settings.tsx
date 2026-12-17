@@ -42,8 +42,10 @@ const settingsGroupStyle: JSX.CSSProperties = {
   display: "flex",
   "flex-direction": "column",
   gap: "12px",
-  "border-top": "1px solid var(--v2-border-border-muted)",
-  padding: "12px 0 4px",
+  border: "1px solid var(--v2-border-border-muted)",
+  "border-radius": "8px",
+  "background-color": "var(--v2-background-bg-layer-01)",
+  padding: "12px",
 }
 
 const settingsHeadingStyle: JSX.CSSProperties = { margin: "0", "font-weight": "600" }

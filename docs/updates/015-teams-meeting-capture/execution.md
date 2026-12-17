@@ -546,6 +546,7 @@ investigating or fixing the list-loading path.
 - User-reported 2026-12-17: reproduced in Desktop; dropdown shows no entries and displays "Não foi possível carregar os prompts salvos." Screenshot supplied in chat.
 - Source investigation: renderer/main RPC signatures agree. The main service's former “missing library → `[]`” ambiguity is corrected, but this does not establish the cause of the reported Desktop exception; that root cause remains unknown.
 - Automated TDD 2026-12-17: `npm test -- tests/meeting-capture-scheduled-ref.test.ts` — exit 0, 14 tests; `npm test -- tests/scheduled-prompts-ui.test.ts` — exit 0, 32 tests. Regression tests were first run RED by the implementation lane. Settled project checks are recorded in the final checkpoint below. Desktop reproduction/recovery remains owner-run and unverified.
+- Code-side follow-up 2026-12-17: the scheduled main process now initializes the reusable prompt store on first use, coalesces concurrent initialization, retries after a failed initialization, and logs only a sanitized error code/type for initialization and list failures before preserving the rejection for the approved toast/retry UI. Regression coverage exercises retry/coalescing, sanitized logging, and a real `PromptStore` in temporary `userData` through the scheduled service. This improves retry and diagnosis but does not prove the cause of the original Desktop failure.
 
 ### Task 015-26: Correct Scheduled Prompts modal copy, scrolling, and field layout
 
@@ -606,6 +607,7 @@ edit-specific title. Only the subtitle is removed.
 - User-reported 2026-12-17: issues observed in supplied screenshots. Owner clarified that the heading stays and becomes mode-specific ("Agendar prompt" for create; "Editar agendamento do prompt" for edit); only the subtitle is removed.
 - Localization TDD 2026-12-17: `npm test -- tests/i18n.test.ts` first failed (exit 1; 2 assertions exposed the missing retry key and old create wording), then passed after the translation update (exit 0; 32 tests passed).
 - Completed 2026-12-17: tag hint now uses the input placeholder; no extra tag-filter control remains in the saved-prompt row. `npm test -- tests/scheduled-prompts-ui.test.ts` passed after this review correction (exit 0; 32 tests).
+- Visual follow-up 2026-12-17: chat and saved-prompt selectors are now semantic, bordered fieldset groups with localized legends; focused responsive/layout regressions pass. See the visual corrective follow-up checkpoint below. Desktop render remains unverified.
 
 ### Task 015-27: Align tag filters to the right edge in both prompt surfaces
 
@@ -645,6 +647,7 @@ overflow at narrow widths.
 
 - User-reported 2026-12-17: right-edge alignment still has excess trailing space in both prompt surfaces; screenshot supplied in chat.
 - Automated TDD 2026-12-17 for `015-27`, `015-28`, and `015-30`: `npm test -- tests/reusable-prompts-ui.test.ts` initially failed (exit 1; 3 new regression assertions), then passed after the layout/style changes (exit 0; 27 tests). Desktop appearance remains unverified.
+- Visual follow-up 2026-12-17: prompt-body writing area increased to 220 px minimum and its section plus variable guidance now use restrained host-border dividers rather than a card-like treatment. `Use` and `Edit` already shared the same neutral variant, compact size, and action group in the starting source; tests now explicitly protect that parity and distinct handlers. Combined focused scheduled/reusable UI tests passed (61 tests); Desktop render remains unverified.
 
 ### Task 015-28: Match saved-prompt form layout and standardize tag terminology
 
@@ -722,6 +725,7 @@ project panel is a separate Reuniões side panel, not a Settings block.
 
 - User-reported 2026-12-17: capture Settings/daily panel organization described as cluttered, with detached fields and inconsistent heading spacing. Source inspection mapped the daily panel to a separate Reuniões side panel, not a Settings section.
 - Automated TDD 2026-12-17: `npm test -- tests/meeting-capture-ui.test.ts` failed before the grouping/divider change (exit 1; 2 regressions) and passed afterward (exit 0; 2 tests). Desktop appearance remains unverified.
+- Visual follow-up 2026-12-17: replaced the subtle top-only divider with single-layer bordered host-surface groups, 12 px padding, and consistent 12 px heading/content spacing. Removed the nested person card inside today's panel group. RED run: `npm test -- tests/meeting-capture-ui.test.ts` — exit 1, 2 expected failures; GREEN — same command, exit 0, 2 passed. Full suite and typecheck/build also passed at the settled state below. Desktop render remains unverified.
 
 ### Task 015-30: Match saved-prompt Use button to Edit button design
 
@@ -1262,14 +1266,59 @@ Settled automated evidence for tasks `015-25`–`015-30`:
 - Desktop manual validation for `015-25`–`015-30` was not performed by the
   agent. The reported picker failure's root cause remains unestablished.
 
+## Visual corrective follow-up checkpoint — 2026-12-17
+
+The owner reported that the preceding UI pass looked almost unchanged.
+Two focused implementation lanes re-audited the actual source diff and made
+the visible grouping more distinct while preserving labels, values,
+callbacks, and behavior.
+
+- RED evidence for prompt surfaces: `npm test -- tests/scheduled-prompts-ui.test.ts tests/reusable-prompts-ui.test.ts` — exit 1 before the UI edits (2 new visual-structure assertions failed; 59 passed).
+- GREEN evidence for prompt surfaces: the same command after edits — exit 0, 2 files and 61 tests passed.
+- Capture/panel RED: `npm test -- tests/meeting-capture-ui.test.ts` — exit 1 before edits, 2 expected failures.
+- Capture/panel GREEN: the same command after edits — exit 0, 1 file and 2 tests passed.
+- Settled verification after all source/test edits: `npm test` — exit 0, 55 files passed, 616 tests passed and 1 skipped; `npm run typecheck` — exit 0; `npm run build:gui` — exit 0, bundle output 487.79 kB; `git diff --check` — exit 0. The generated `dist/gui-experimental.cjs` was restored and is not part of the changes.
+- README and update records were synchronized after the source checks. No product source/test edits followed the settled verification.
+- Desktop rendering and owner-run visual validation are still pending; the cause of the reported saved-prompt load failure remains unestablished.
+
+## Saved-prompt initialization retry follow-up checkpoint — 2026-12-17
+
+- RED: `npm test -- tests/scheduled-prompts-main.test.ts` — exit 1,
+  36 tests passed and 3 failed because the new initialization/retry seams did
+  not yet exist.
+- A second RED run of the same command — exit 1, 39 tests passed and 1 failed:
+  listing failures were still propagated but not yet recorded in the Desktop
+  log. A third RED run — exit 1, 39 passed and 1 failed — showed the log
+  reduced the store's lowercase `read-failed` code to a generic error type.
+- Main GREEN: `npm test -- tests/scheduled-prompts-main.test.ts` — exit 0,
+  40 tests passed after allowing only safe code characters, including the
+  store's lowercase/hyphenated error codes.
+- Focused GREEN: `npm test -- tests/scheduled-prompts-main.test.ts
+  tests/meeting-capture-scheduled-ref.test.ts tests/scheduled-prompts-ui.test.ts
+  tests/reusable-prompts-storage.test.ts` — exit 0, 4 files passed, 97 tests
+  passed and 1 skipped.
+- `npm run typecheck` initially exited 1 on TS2322 in the new fixture's
+  readonly tags; the fixture now copies tags into the mutable stored record,
+  and the rerun exited 0.
+- Settled checks after the listing-diagnostic change: `npm test` — exit 0,
+  55 files passed, 620 tests passed and 1 skipped; `npm run typecheck` — exit
+  0; `npm run build:gui` — exit 0, `dist/gui-experimental.cjs` 488.55 kB;
+  `git diff --check` — exit 0. The generated bundle was restored
+  and is not part of the changes.
+- Desktop validation was not run. The retry path now covers library
+  initialization failures, but whether this was the reported Desktop failure
+  remains unverified.
+
 ## Final checkpoint
 
-- [ ] All required acceptance criteria have evidence.
+- [ ] All required acceptance criteria have evidence; Desktop rendering and
+  picker recovery remain owner-run and unverified.
 - [x] Relevant documentation and update records are synchronized.
 - [x] Remaining risks, limitations, migration, and cutover state are recorded.
 
 **Completion evidence:**
 
-- Corrective tasks `015-25`–`015-30` have local source/test evidence above.
-  Update `015` remains `in_progress`; live-capture and other prior gates and
-  Desktop validation remain open. No install or commit was performed.
+- Corrective tasks `015-25`–`015-30` have local source/test evidence above,
+  including the visual follow-up. Update `015` remains `in_progress`;
+  live-capture and other prior gates and Desktop validation remain open.
+  No install or commit was performed.

@@ -25,13 +25,15 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 - Scheduled prompts can be searched by title or prompt text and filtered by
   their tags; their selector shares the reusable prompt manager's visible,
   right-aligned tag-filter behavior. Tags are organizational and do not change
-  scheduling behavior.
+  scheduling behavior. The editor separates chat and saved-prompt selection
+  into distinct groups and keeps paired fields responsive.
 - Reusable personal Markdown prompts are implemented in this source tree for
   the composer pill, the selected `/prompt` menu item, and the right-side
   manager, with title search and tag filtering. Both prompt panels keep the
   selected “All tags” option visible and align the tag selector to the right;
   controls stack in narrow panels. Desktop runtime compatibility is pending
-  validation; do not treat these GUI paths as verified yet.
+  validation; do not treat these GUI paths as verified yet. The editor gives
+  the prompt body a larger writing area, separated from variable guidance.
 - Provider quotas with per-account usage, optional automatic account switching
   when a quota is exhausted, and quota-aware scheduled-prompt handling. Its
   launcher shows the connected-account total; the side panel groups active
@@ -47,7 +49,8 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 - Meeting capture (experimental): arm recording for Teams meetings while
   Desktop is open, keep per-project meeting records and a daily register
   (Feito / Em andamento / Pontos de atenção / À Fazer) in the **Reuniões**
-  panel. Live capture helpers are capability-gated pending on-machine
+  panel. Capture Settings and daily-panel content are arranged in distinct,
+  titled groups. Live capture helpers are capability-gated pending on-machine
   feasibility spikes; see [Meeting capture and daily project panel](docs/meeting-capture.md).
 - **Settings > Toolkit** groups storage usage, cleanup policies and backup.
   Expand the inventory or retention rules, review eligible files in a cleanup
@@ -164,6 +167,8 @@ stays right-aligned while the filters stack in a narrow panel.
 Create and edit forms group the title and Etiquetas fields together; the
 Portuguese-facing label is **Etiquetas**, while the internal field remains
 `tags`.
+The saved-prompt editor also gives the body a larger writing area and separates
+variable guidance from the main text field.
 Scheduled tasks reference saved prompts from the library. If the library cannot
 be loaded, the editor reports the failure in a toast and offers a retry instead
 of presenting the failed load as an empty library.
@@ -218,7 +223,9 @@ is gated behind on-machine feasibility spikes that have not run yet, so
 unconfigured helpers report unavailable with a reason instead of recording
 anything. See [Meeting capture and daily project panel](docs/meeting-capture.md)
 for setup, data layout, retention, and limitations. Desktop runtime
-compatibility for the new surfaces is pending owner validation.
+compatibility for the new surfaces is pending owner validation. Capture
+Settings and the daily Reuniões panel use distinct titled groups, with
+per-person details kept within the day's group rather than nested cards.
 
 ## Documentation
 

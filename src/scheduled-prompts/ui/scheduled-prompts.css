@@ -246,8 +246,9 @@
   min-width: 0;
 }
 
-.scheduled-prompts-session-picker {
+.scheduled-prompts-form .scheduled-prompts-session-picker {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
 }

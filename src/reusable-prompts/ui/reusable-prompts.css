@@ -98,7 +98,6 @@
 
 .reusable-prompts-editor,
 .reusable-prompts-issues,
-.reusable-prompts-variables,
 .reusable-prompts-confirm,
 .reusable-prompts-empty {
   display: grid;
@@ -111,11 +110,25 @@
   overflow-wrap: anywhere;
 }
 
+.reusable-prompts-variables {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--v2-border-border-muted);
+  overflow-wrap: anywhere;
+}
+
 .reusable-prompts-form,
 .reusable-prompts-field {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+.reusable-prompts-body-field {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--v2-border-border-muted);
 }
 
 .reusable-prompts-identity-fields {
@@ -129,7 +142,7 @@
 .reusable-prompts-field > textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 160px;
+  min-height: 220px;
   padding: 8px;
   border: 1px solid var(--v2-border-border-muted);
   border-radius: 8px;

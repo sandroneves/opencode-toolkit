@@ -54,8 +54,10 @@ const panelGroupStyle: JSX.CSSProperties = {
   display: "flex",
   "flex-direction": "column",
   gap: "12px",
-  "border-top": "1px solid var(--v2-border-border-muted)",
-  padding: "12px 0 4px",
+  border: "1px solid var(--v2-border-border-muted)",
+  "border-radius": "8px",
+  "background-color": "var(--v2-background-bg-layer-01)",
+  padding: "12px",
 }
 
 const mutedStyle: JSX.CSSProperties = { color: "var(--v2-text-text-muted)" }
@@ -79,6 +81,13 @@ const cardStyle: JSX.CSSProperties = {
 }
 
 const headingStyle: JSX.CSSProperties = { margin: "0", "font-weight": "600" }
+
+const personDayStyle: JSX.CSSProperties = {
+  display: "flex",
+  "flex-direction": "column",
+  gap: "12px",
+  "min-width": "0",
+}
 
 export function MeetingProjectPanel(props: PanelProps) {
   const busy = () => props.loading ?? false
@@ -186,7 +195,7 @@ export function MeetingProjectPanel(props: PanelProps) {
           >
             <For each={props.today}>
               {(personDay) => (
-                <section aria-label={personDay.person} style={cardStyle}>
+                <section aria-label={personDay.person} style={personDayStyle}>
                   <h4 style={{ margin: "0", "font-weight": "600" }}>{personDay.person}</h4>
                   <div style={{ display: "flex", "flex-direction": "column", gap: "16px" }}>
                     {bucketBlock("Feito", personDay.done)}
