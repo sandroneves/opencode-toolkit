@@ -1,13 +1,15 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
-import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptToolbar, promptCardActionSize } from "../../ui/prompt-surfaces"
-import type { ScheduledTask } from "../types"
+import { PromptActions, PromptCard, PromptCreateButton, PromptDisclosure, PromptHistory, PromptTagFilter, PromptToolbar, promptCardActionSize } from "../../ui/prompt-surfaces"
+import type { SavedPromptSummary, ScheduledTask } from "../types"
 import { filterScheduledTasks, listScheduledTaskTags } from "../core"
 import { TaskEditor, type ScheduledPromptInput, type ScheduledPromptSession, type TranslateText } from "./editor"
 
 export interface ScheduledPromptsApi {
   list: () => Promise<ScheduledTask[]>
   sessions: (input: { serverID: string }) => Promise<ScheduledPromptSession[]>
+  savedPrompts?: () => Promise<SavedPromptSummary[]>
+  convertLegacy?: (input: { id: string }) => Promise<ScheduledTask>
   add: (input: ScheduledPromptInput) => Promise<ScheduledTask>
   update: (input: ScheduledPromptInput & { id: string }) => Promise<ScheduledTask>
   remove: (input: { id: string }) => Promise<unknown>
@@ -47,6 +49,8 @@ const reasonKeys: Record<string, string> = {
   "execution-error": "reason.execution-error",
   "missed-while-offline": "reason.missed-while-offline",
   "quota-exhausted": "reason.quota-exhausted",
+  "prompt-ref-missing": "reason.prompt-ref-missing",
+  "prompt-variable-missing": "reason.prompt-variable-missing",
   unknown: "reason.unknown",
 }
 
@@ -65,9 +69,14 @@ export function ScheduledPromptsPanel(props: {
   const [searchQuery, setSearchQuery] = createSignal("")
   const [activeTag, setActiveTag] = createSignal("")
   const [sessions, setSessions] = createSignal<ScheduledPromptSession[]>([])
+  const [savedPrompts, setSavedPrompts] = createSignal<SavedPromptSummary[]>([])
+  const [savedPromptsLoaded, setSavedPromptsLoaded] = createSignal(false)
+  const [savedPromptsFailed, setSavedPromptsFailed] = createSignal(false)
+  const [savedPromptsLoading, setSavedPromptsLoading] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
   const [sessionsLoading, setSessionsLoading] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
+  const [converting, setConverting] = createSignal(false)
   const [workingID, setWorkingID] = createSignal("")
   const [error, setError] = createSignal("")
   const [formError, setFormError] = createSignal("")
@@ -100,6 +109,33 @@ export function ScheduledPromptsPanel(props: {
     return !result.failed
   }
 
+  const refreshSavedPrompts = async (): Promise<boolean> => {
+    if (!props.api.savedPrompts) {
+      setSavedPromptsFailed(true)
+      return false
+    }
+    setSavedPromptsLoading(true)
+    try {
+      const prompts = await props.api.savedPrompts()
+      setSavedPrompts(prompts)
+      setSavedPromptsFailed(false)
+      setSavedPromptsLoaded(true)
+      return true
+    } catch {
+      setSavedPromptsFailed(true)
+      return false
+    } finally {
+      setSavedPromptsLoading(false)
+    }
+  }
+
+  const savedPromptById = (promptId: string) =>
+    savedPrompts().find((prompt) => prompt.id === promptId)
+
+  const isDanglingPromptRef = (task: ScheduledTask) =>
+    Boolean(task.promptRef) && savedPromptsLoaded() && !savedPromptsFailed() &&
+    !savedPromptById(task.promptRef!.promptId)
+
   const refresh = async (loadSessions = true) => {
     const currentRefresh = ++refreshID
     props.onCountChange?.(undefined)
@@ -110,6 +146,7 @@ export function ScheduledPromptsPanel(props: {
       if (currentRefresh !== refreshID) return
       setTasks(result)
       props.onCountChange?.(result.length)
+      await refreshSavedPrompts()
       if (loadSessions) {
         const sessionsLoaded = await refreshSessions(result)
         if (!sessionsLoaded && currentRefresh === refreshID) setError(props.t("error.sessions"))
@@ -132,6 +169,7 @@ export function ScheduledPromptsPanel(props: {
     setFormError("")
     setError("")
     setEditorOpen(true)
+    void refreshSavedPrompts()
     setSessionsLoading(true)
     try {
       await refreshSessions(tasks())
@@ -147,6 +185,7 @@ export function ScheduledPromptsPanel(props: {
     setFormError("")
     setError("")
     setEditorOpen(true)
+    void refreshSavedPrompts()
     setSessionsLoading(true)
     try {
       await refreshSessions(tasks())
@@ -159,7 +198,7 @@ export function ScheduledPromptsPanel(props: {
 
   const save = async (input: ScheduledPromptInput) => {
     const task = editing()
-    if (!input.title.trim() || !input.prompt.trim() || !input.serverID || !input.targetSessionID) {
+    if (!input.title.trim() || !(input.prompt?.trim() || input.promptRef?.promptId) || !input.serverID || !input.targetSessionID) {
       setFormError(props.t("error.save"))
       return
     }
@@ -174,6 +213,22 @@ export function ScheduledPromptsPanel(props: {
       setFormError(props.t("error.saveFailed"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const convertLegacy = async () => {
+    const task = editing()
+    if (!task || !props.api.convertLegacy || converting()) return
+    setConverting(true)
+    setFormError("")
+    try {
+      await props.api.convertLegacy({ id: task.id })
+      setEditorOpen(false)
+      await refresh(false)
+    } catch {
+      setFormError(props.t("error.convertFailed"))
+    } finally {
+      setConverting(false)
     }
   }
 
@@ -276,7 +331,7 @@ export function ScheduledPromptsPanel(props: {
         </Show>
       </PromptToolbar>
       <Show when={!editorOpen() && tasks().length > 0}>
-        <div class="scheduled-prompts-filters">
+        <div class="scheduled-prompts-filters toolkit-prompt-filters">
           <UI.TextInput
             type="search"
             label={props.t("panel.search")}
@@ -284,14 +339,13 @@ export function ScheduledPromptsPanel(props: {
             value={searchQuery()}
             onInput={setSearchQuery}
           />
-          <UI.Select
+          <PromptTagFilter
+            ui={UI}
+            activeTag={activeTag()}
+            tags={tagChoices()}
             label={props.t("panel.tagFilter")}
-            value={activeTag()}
+            allTagsLabel={props.t("panel.allTags")}
             onChange={setActiveTag}
-            options={[
-              { value: "", label: props.t("panel.allTags") },
-              ...tagChoices().map((tag) => ({ value: tag, label: tag })),
-            ]}
           />
         </div>
       </Show>
@@ -302,6 +356,10 @@ export function ScheduledPromptsPanel(props: {
             ui={props.ui}
             sessions={sessions()}
             sessionsLoading={sessionsLoading()}
+            savedPrompts={savedPrompts()}
+            savedPromptsLoading={savedPromptsLoading()}
+            savedPromptsFailed={savedPromptsFailed()}
+            converting={converting()}
             saving={saving()}
             error={formError()}
             t={props.t}
@@ -310,6 +368,7 @@ export function ScheduledPromptsPanel(props: {
               setFormError("")
             }}
             onSave={(input) => void save(input)}
+            onConvertLegacy={() => void convertLegacy()}
           />
         )}
       </Show>
@@ -349,6 +408,12 @@ export function ScheduledPromptsPanel(props: {
               <Show when={task.pauseReason === "quota-exhausted"}>
                 <p class="scheduled-prompts-destination" role="status">{props.t("reason.quota-exhausted")}</p>
               </Show>
+              <Show when={task.pauseReason === "prompt-ref-missing" || task.pauseReason === "prompt-variable-missing"}>
+                <p class="scheduled-prompts-destination" role="status">{props.t(reasonKeys[task.pauseReason ?? ""] ?? "reason.prompt-ref-missing")}</p>
+              </Show>
+              <Show when={isDanglingPromptRef(task)}>
+                <p class="scheduled-prompts-error" role="alert">{props.t("task.promptRefMissing")}</p>
+              </Show>
               <p class="scheduled-prompts-destination">
                 <strong>{props.t("form.chat")}:</strong> <span>{destinationDescription(task)}</span>
                 <span class="scheduled-prompts-server">{task.serverID}</span>
@@ -358,12 +423,24 @@ export function ScheduledPromptsPanel(props: {
                   <For each={task.tags ?? []}>{(tag) => <li>{tag}</li>}</For>
                 </ul>
               </Show>
-              <PromptDisclosure showLabel={props.t("message.label")}>{task.prompt}</PromptDisclosure>
+              <Show when={task.promptRef}>
+                {(promptRef) => (
+                  <PromptDisclosure showLabel={props.t("message.label")}>
+                    {savedPromptById(promptRef().promptId)?.title ?? promptRef().promptId}
+                  </PromptDisclosure>
+                )}
+              </Show>
+              <Show when={!task.promptRef}>
+                <PromptDisclosure showLabel={props.t("message.label")}>{task.prompt}</PromptDisclosure>
+              </Show>
               <PromptActions label={props.t("task.actions", { title: task.title })}>
                 <UI.Button variant="neutral" size={promptCardActionSize} disabled={task.status === "done" || workingID() === task.id} onClick={() => void changeStatus(task)}>
                   {task.status === "paused" ? props.t("task.resume") : props.t("task.pause")}
                 </UI.Button>
                 <UI.Button variant="neutral" size={promptCardActionSize} disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.edit")}</UI.Button>
+                <Show when={isDanglingPromptRef(task)}>
+                  <UI.Button variant="neutral" size={promptCardActionSize} disabled={saving() || workingID() === task.id} onClick={() => void openEdit(task)}>{props.t("task.repair")}</UI.Button>
+                </Show>
                 <UI.Button variant="neutral" size={promptCardActionSize} disabled={task.status !== "active" || workingID() === task.id} onClick={() => void runNow(task)}>{props.t("task.runNow")}</UI.Button>
                 <UI.Button variant="danger" size={promptCardActionSize} disabled={workingID() === task.id} onClick={() => void remove(task)}>{props.t("task.delete")}</UI.Button>
               </PromptActions>
@@ -376,6 +453,12 @@ export function ScheduledPromptsPanel(props: {
                         <span class="scheduled-prompts-run-status">{run.status === "queued" ? props.t("history.queued") : run.status === "completed" ? props.t("history.completed") : run.status}</span>
                         <span>{reasonKeys[run.reason] ? props.t(reasonKeys[run.reason]) : run.reason || props.t("reason.unknown")}</span>
                         <Show when={run.sessionID}><span>{props.t("history.destination")}<code>{run.sessionID}</code></span></Show>
+                        <Show when={run.promptId}>
+                          <span>
+                            {props.t("history.prompt", { prompt: savedPromptById(run.promptId!)?.title ?? run.promptId! })}
+                            <Show when={run.revision}> · {props.t("history.revision", { revision: run.revision!.slice(0, 12) })}</Show>
+                          </span>
+                        </Show>
                       </li>
                     )}</For>
                   </ol>

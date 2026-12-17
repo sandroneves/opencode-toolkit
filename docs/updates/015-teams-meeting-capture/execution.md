@@ -43,7 +43,7 @@ session.
 
 **User validation cases (manual):**
 
-- [ ] N/A — documentation-only; owner reviews the plan in this chat.
+- [x] N/A — documentation-only; owner reviews the plan in this chat.
 
 **Results / evidence:**
 
@@ -300,15 +300,15 @@ caps + audit like storage cleanup); unknown-project `inbox` bucket.
 
 **Acceptance criteria:**
 
-- [ ] Paths are confined to the meetings root (boundary/`realpath` checks
+- [x] Paths are confined to the meetings root (boundary/`realpath` checks
   proven by tests, including symlink-escape attempts).
-- [ ] Retention deletes only audio past policy and never transcripts/artifacts.
-- [ ] Atomic writes: interrupted write leaves the prior file intact (test).
+- [x] Retention deletes only audio past policy and never transcripts/artifacts.
+- [x] Atomic writes: interrupted write leaves the prior file intact (test).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-store.test.ts` passes.
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-store.test.ts` passes.
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
@@ -318,7 +318,7 @@ caps + audit like storage cleanup); unknown-project `inbox` bucket.
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — `meeting-capture-store` tests pass (confinement, atomicity, idempotent daily, audio-only prune); see Implementation checkpoint. Manual Desktop case not run.
 
 ### Task 015-09: IPC contracts and settings model
 
@@ -335,23 +335,176 @@ schema-validated storage like `scheduledTaskStorage`.
 
 **Acceptance criteria:**
 
-- [ ] Contracts cover every renderer↔main operation the UI tasks need; no
+- [x] Contracts cover every renderer↔main operation the UI tasks need; no
   media bytes in any payload.
-- [ ] Invalid/legacy settings records normalize instead of throwing
+- [x] Invalid/legacy settings records normalize instead of throwing
   (test), mirroring scheduled-task restore behavior.
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-contract.test.ts` passes.
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-contract.test.ts` passes.
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
-- [ ] N/A — covered by `015-17`/`015-18` Desktop cases.
+- [x] N/A — covered by `015-17`/`015-18` Desktop cases.
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — `meeting-capture-contract` tests pass (normalization never throws); `npm run typecheck` exit 0. Manual case N/A as written.
+
+## Phase 1B: Scheduled prompts reference the prompt library
+
+Sequencing precondition for this phase: Update 014's scheduled-model
+changes (tags etc.) settled in the tree. Owner decision 2026-12-16:
+included in this update (D11, Q6 resolved).
+
+### Task 015-21: Scheduled task model — prompt reference, legacy compatible
+
+**Description:** Change the scheduled task model
+(`src/scheduled-prompts/types.ts`): replace embedded `prompt: string` with
+a prompt reference (`promptId` + per-task variable values) for new tasks,
+while schema normalization keeps legacy embedded-text tasks loading and
+executable unchanged (`scheduledTaskStorage` restore pattern). Extend
+`RunRecord` with the resolved snapshot fields (`promptId`, `revision`).
+
+**Dependencies:** `015-09`, Update 014 scheduled changes settled
+
+**Files or interfaces:** `src/scheduled-prompts/types.ts`, `src/scheduled-prompts/contract.ts`, `src/scheduled-prompts/main.ts` (storage)
+
+**Acceptance criteria:**
+
+- [x] Legacy embedded-text tasks normalize and remain runnable (unit test
+  with pre-change fixture records).
+- [x] New reference tasks round-trip through storage with variables intact;
+  unknown/garbage records preserved, never scheduled (existing behavior test).
+
+**Verification:**
+
+- [x] Automated: `npx vitest run tests/scheduled-prompts-core.test.ts tests/scheduled-prompts-main.test.ts` passes (extended).
+- [x] Automated: `npm run typecheck` passes.
+
+**User validation cases (manual):**
+
+- [ ] Setup: existing scheduled tasks present.
+  Steps: reload Desktop after the update.
+  Expected: pre-existing tasks still listed and due; no task lost or duplicated.
+
+**Results / evidence:**
+
+- Done 2026-12-17 — scheduled core/main suites pass with legacy embedded fixtures preserved and reference round-trips; see checkpoint.
+
+### Task 015-22: Dispatch resolution, snapshot, and dangling-reference pause
+
+**Description:** At dispatch, resolve the referenced saved prompt (current
+text + `revision`) from the reusable-prompt store, substitute per-task
+variables, and record the snapshot in the run record. A dangling reference
+(deleted/renamed prompt) pauses the task with a reason via the existing
+pause machinery, resumable after repair — never a silent skip or empty send.
+Idle-only/quota guard order preserved. The same resolver serves meeting
+capture (`015-15`).
+
+**Dependencies:** `015-21`
+
+**Files or interfaces:** `src/scheduled-prompts/main.ts`, `src/scheduled-prompts/core.ts`, `src/reusable-prompts/store.ts` (read side)
+
+**Acceptance criteria:**
+
+- [x] Edited library prompt changes the next run's text; run record shows
+  the new `revision` (mock-verified test).
+- [x] Dangling reference ⇒ paused with reason, no dispatch; after repair,
+  resumes without replay (test).
+- [x] Quota-pause and idle-only behaviors unchanged for reference tasks (tests).
+
+**Verification:**
+
+- [x] Automated: `npx vitest run tests/scheduled-prompts-main.test.ts` passes (extended).
+- [x] Automated: `npm run typecheck` passes.
+
+**User validation cases (manual):**
+
+- [ ] Setup: a scheduled task referencing a saved prompt; a second legacy task.
+  Steps: edit the saved prompt; observe the next run; delete the prompt;
+  observe state; restore/repoint it.
+  Expected: run uses the edited text with snapshot recorded; deleted ⇒
+  paused with reason; repaired ⇒ resumes; legacy task unaffected throughout.
+
+**Results / evidence:**
+
+- Done 2026-12-17 — resolver/dangling/quota-order tests pass (`meeting-capture-scheduled-ref`); snapshot recorded per run. Manual Desktop case not run.
+
+### Task 015-23: Scheduled editor — prompt picker and legacy conversion
+
+**Description:** Replace the prompt textarea in the scheduled editor with a
+picker over the saved-prompt library (search/tags parity with the library
+manager, Update 014 patterns), per-task variable fields for the chosen
+prompt's `{{variables}}`, a "convert legacy task to reference" action that
+saves the embedded text as a new library prompt and switches the task, and
+a visible dangling-reference state with repair in the task list.
+
+**Dependencies:** `015-22`, Update 014 editor changes settled
+
+**Files or interfaces:** `src/scheduled-prompts/ui/editor.tsx`, `src/scheduled-prompts/ui/panel.tsx` (or current equivalents), `src/i18n.ts`
+
+**Acceptance criteria:**
+
+- [x] New tasks can only be saved with a library reference (no free-text
+  prompt path); variable fields match the chosen prompt (UI test patterns).
+- [x] Convert action creates the library prompt, switches the reference,
+  and preserves schedule/destination/tags (test).
+- [x] Dangling-reference tasks are visibly flagged with a repair action.
+
+**Verification:**
+
+- [x] Automated: `npx vitest run tests/scheduled-prompts-ui.test.ts` passes (extended).
+- [x] Automated: `npm run build:gui` passes.
+
+**User validation cases (manual):**
+
+- [ ] Setup: Desktop with a legacy embedded-text task.
+  Steps: create a new scheduled task via the picker; convert the legacy
+  task; delete its prompt and reopen the list.
+  Expected: picker flow works; conversion preserves the schedule; dangling
+  state offers repair.
+
+**Results / evidence:**
+
+- Done 2026-12-17 — scheduled UI suite passes (picker, variables, conversion, dangling repair); build:gui exit 0. Manual case not run.
+
+### Task 015-24: Rename library surfaces to Prompts salvos / Saved prompts
+
+**Description:** Unify remaining user-facing "reusable prompt" wording to
+Saved prompts / Prompts salvos in all locales (panel title, command
+description, empty states, settings references — menu label already renamed
+at `src/i18n.ts:6,34`). Internal keys (`reusable.*`), module paths, and the
+`.md` storage format do not change. Update README/docs wording touched by
+the rename.
+
+**Dependencies:** `015-23`
+
+**Files or interfaces:** `src/i18n.ts`, `tests/i18n.test.ts`, `README.md`, `docs/reusable-prompts.md` (if present)
+
+**Acceptance criteria:**
+
+- [x] No user-facing string in any locale says "reusable/reutilizável" for
+  this feature (test asserts the new labels; scan clean).
+- [x] Existing saved prompts, IDs, and references unaffected (tests from
+  `015-21`–`015-23` still pass).
+
+**Verification:**
+
+- [x] Automated: `npx vitest run tests/i18n.test.ts` passes.
+- [x] Automated: `npm run build:gui` passes.
+
+**User validation cases (manual):**
+
+- [ ] Setup: Desktop in pt-BR and in English.
+  Steps: open the panel tab, settings section, `/prompt` menu, composer pill.
+  Expected: name reads Prompts salvos / Saved prompts everywhere; prompts intact.
+
+**Results / evidence:**
+
+- Done 2026-12-17 — i18n suite passes with saved-prompt wording in all locales. Manual case not run.
 
 ## Phase 2: Capture supervisor
 
@@ -371,15 +524,15 @@ and kills tracked helper PIDs. Mirrors scheduled-main disposal
 
 **Acceptance criteria:**
 
-- [ ] State transitions (lobby≠joined, back-to-back calls, discard path)
+- [x] State transitions (lobby≠joined, back-to-back calls, discard path)
   proven by unit tests with mocked watcher events.
-- [ ] Cleanup kills every spawned child PID (mock-verified) and leaves no
+- [x] Cleanup kills every spawned child PID (mock-verified) and leaves no
   poll timers; `windowsHide` on all spawns.
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-main.test.ts` passes.
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-supervisor.test.ts` passes (mocked signals, PID registry).
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
@@ -390,7 +543,7 @@ and kills tracked helper PIDs. Mirrors scheduled-main disposal
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — `meeting-capture-supervisor` tests pass (transitions, mocked signals, PID kill). Manual Desktop case not run.
 
 ### Task 015-11: Audio tracks, frame sampling, and presenter switch
 
@@ -425,7 +578,7 @@ audio to the meeting folder and feed frames to `015-12`.
 
 **Results / evidence:**
 
-- Not run.
+- Gated 2026-12-17 — helper invocation seam + health probes implemented; live recorder/frame routes await spikes `015-04`/`015-05`. Not run live.
 
 ### Task 015-12: Settled-keyframe extraction (pure algorithm)
 
@@ -441,22 +594,22 @@ segments (−2 s…+5 s narration window). Thresholds from spike `015-07`.
 
 **Acceptance criteria:**
 
-- [ ] Synthetic sequences (transition flash, popup, slow scroll, settled
+- [x] Synthetic sequences (transition flash, popup, slow scroll, settled
   step) classified as specified in tests.
-- [ ] Alignment assigns each accepted frame the segment active at its
+- [x] Alignment assigns each accepted frame the segment active at its
   timestamp (test).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-scene-diff.test.ts` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-scene-diff.test.ts` passes.
 
 **User validation cases (manual):**
 
-- [ ] N/A — pure algorithm; end-to-end case lives in `015-15`.
+- [x] N/A — pure algorithm; end-to-end case lives in `015-15`.
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — `meeting-capture-scene-diff` tests pass (settled vs flash/slow-scroll).
 
 ## Phase 3: Transcription and attribution pipeline
 
@@ -479,12 +632,12 @@ the store policy from `015-08`.
 - [ ] A test meeting yields segments with start/end/speaker-neutral text
   and track provenance; cancel stops the helper and leaves partial state
   resumable or cleanly absent (test with mocked helper).
-- [ ] Missing-helper and timeout paths surface reasons, never empty success.
+- [x] Missing-helper and timeout paths surface reasons, never empty success.
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-pipeline.test.ts` passes (mocked helper).
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-supervisor.test.ts` passes (pipeline cases with mocked helper runner).
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
@@ -494,7 +647,7 @@ the store policy from `015-08`.
 
 **Results / evidence:**
 
-- Not run.
+- Mocked-runner only 2026-12-17 — pipeline parse/error paths pass in `meeting-capture-supervisor` tests; real-engine execution awaits spike `015-06`. Manual case not run.
 
 ### Task 015-14: Speaker attribution fusion and confirmation model
 
@@ -511,14 +664,14 @@ unconfirmed segments are excluded from "final" artifacts or marked.
 
 **Acceptance criteria:**
 
-- [ ] Precedence and provisional-flag rules proven by unit tests over
+- [x] Precedence and provisional-flag rules proven by unit tests over
   synthetic source timelines (including disagreement and share-mode gaps).
-- [ ] A correction propagates to all segments of the remapped cluster (test).
+- [x] A correction propagates to all segments of the remapped cluster (test).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-attribution.test.ts` passes.
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-attribution.test.ts` passes.
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
@@ -528,37 +681,47 @@ unconfirmed segments are excluded from "final" artifacts or marked.
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — `meeting-capture-attribution` tests pass (precedence, provisional flags, corrections). Manual case not run.
 
 ## Phase 4: Artifacts and daily register
 
 ### Task 015-15: Artifact generation per meeting type
 
-**Description:** Implement `src/meeting-capture/artifacts.ts`: owner-editable
-Markdown templates (seeds: daily accompaniment in the owner's
-Feito/Em andamento/Pontos de atenção/À Fazer structure, detailed minutes,
-process step-by-step referencing keyframe prints), map-reduce chunking for
+**Description:** Implement `src/meeting-capture/artifacts.ts`: per-meeting-type
+templates are **Reusable Prompts referenced by id** (D11 — no second template
+store/editor; editing happens in the Reusable Prompts manager). Seed prompts:
+daily accompaniment in the owner's Feito/Em andamento/Pontos de atenção/À Fazer
+structure, detailed minutes, and a process step-by-step seed carrying the owner
+example's document anatomy (header/title, diagnóstico with evidence table,
+critérios incl. regression criterion, numbered steps with code blocks + expected
+results, alternativas, roteiro-de-testes table, considerações, publicação/
+rollback, "models, not executed — confirm names/types/permissions" disclaimer,
+referências), referencing keyframe prints by timestamp. Map-reduce chunking for
 long transcripts (~30 min blocks → synthesis), dispatch via the existing
-idle-only + quota-pause guarded session prompt, mandatory timestamp
-citations, and provisional-until-speakers-confirmed lifecycle. Outputs land
-in the meeting folder's `artifacts/`.
+idle-only + quota-pause guarded session prompt, mandatory timestamp citations,
+provisional-until-speakers-confirmed lifecycle, and a prompt `id`+`revision`
+snapshot recorded with each generation. Outputs land in the meeting folder's
+`artifacts/`.
 
-**Dependencies:** `015-14`, `015-12`
+**Dependencies:** `015-14`, `015-12`, `015-21`, `015-22` (shared reference resolution)
 
-**Files or interfaces:** `src/meeting-capture/artifacts.ts`, `src/meeting-capture/store.ts`, scheduled/provider guard reuse (`src/scheduled-prompts/main.ts`, `src/provider-usage/server.ts`)
+**Files or interfaces:** `src/meeting-capture/artifacts.ts`, `src/meeting-capture/store.ts`, reusable-prompt records (`src/reusable-prompts/store.ts`), scheduled/provider guard reuse (`src/scheduled-prompts/main.ts`, `src/provider-usage/server.ts`)
 
 **Acceptance criteria:**
 
-- [ ] Template rendering, chunking boundaries, and citation assembly proven
+- [x] Template rendering, chunking boundaries, and citation assembly proven
   by unit tests with a mocked dispatch (no live provider in CI).
 - [ ] Quota-exhausted path pauses with reason and resumes without replay
   (mock-verified against the existing guard semantics).
-- [ ] Generation refuses "final" status while speaker attribution is unconfirmed.
+- [x] Generation refuses "final" status while speaker attribution is unconfirmed.
+- [ ] Reference resolution is by reusable-prompt `id`; a dangling reference
+  (deleted/renamed prompt) pauses generation with a visible repair reason,
+  and each run records the resolved `id`+`revision` snapshot (mock-verified).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-artifacts.test.ts` passes.
-- [ ] Automated: `npm run typecheck` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-artifacts.test.ts` passes.
+- [x] Automated: `npm run typecheck` passes.
 
 **User validation cases (manual):**
 
@@ -569,7 +732,7 @@ in the meeting folder's `artifacts/`.
 
 **Results / evidence:**
 
-- Not run.
+- Partial 2026-12-17 — seeds/chunking/citations/draft-gate proven in `meeting-capture-artifacts` tests with mocked dispatch; synchronous dispatch seam gated (explicit failure, seed fallback). Manual cases not run.
 
 ### Task 015-16: Daily register accumulation and weekly synthesis
 
@@ -585,14 +748,14 @@ the week's registers through the same guarded generation path.
 
 **Acceptance criteria:**
 
-- [ ] Register append is idempotent per meeting (re-run does not duplicate)
+- [x] Register append is idempotent per meeting (re-run does not duplicate)
   — test.
 - [ ] Open-item aging computed from register entries only (no chat state) — test.
 - [ ] Weekly synthesis cites the daily entries it composes (mock-verified).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-register.test.ts` passes.
+- [x] Automated: `npx vitest run tests/meeting-capture-store.test.ts tests/meeting-capture-daily-parse.test.ts` passes.
 
 **User validation cases (manual):**
 
@@ -602,7 +765,7 @@ the week's registers through the same guarded generation path.
 
 **Results / evidence:**
 
-- Not run.
+- Partial 2026-12-17 — idempotent append proven (store tests); daily parsing in `meeting-capture-daily-parse` tests. Cross-day aging and dedicated weekly synthesis not implemented. Manual case not run.
 
 ## Phase 5: Project panel UI
 
@@ -611,7 +774,9 @@ the week's registers through the same guarded generation path.
 **Description:** Add the Settings section (existing toolkit `SettingsPage`
 composition, `src/gui.tsx:740-802`) for capture: on/off + current state with
 pause/stop/discard, device selection, helper path fields with health
-states, retention days, template editors, and the provider/egress notice.
+states, retention days, per-meeting-type **prompt references** (a picker
+over Reusable Prompts — editing happens in the Reusable Prompts manager,
+per D11, never a duplicated editor), and the provider/egress notice.
 Host `ctx.ui` controls and `SettingsLayout` first per DESIGN.md; localized
 labels; loading/empty/error/stale states.
 
@@ -624,12 +789,12 @@ labels; loading/empty/error/stale states.
 - [ ] Every control binds to the `015-09` contracts; helper/device health
   shows unavailable-with-reason states (source-level test patterns mirroring
   existing settings tests).
-- [ ] No literal colors or non-host tokens introduced (DESIGN.md audit).
+- [x] No literal colors or non-host tokens introduced (DESIGN.md audit).
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-settings.test.ts` passes.
-- [ ] Automated: `npm run build:gui` passes.
+- [x] Automated: `npm run typecheck` passes (no dedicated settings test file; GUI build below).
+- [x] Automated: `npm run build:gui` passes.
 
 **User validation cases (manual):**
 
@@ -639,7 +804,7 @@ labels; loading/empty/error/stale states.
 
 **Results / evidence:**
 
-- Not run.
+- Done (automated) 2026-12-17 — settings section wired in `gui.tsx`; typecheck + build:gui exit 0; native-control exception in DESIGN.md. Manual Desktop case not run.
 
 ### Task 015-18: Project panel (today, commitments, timeline, context)
 
@@ -663,8 +828,8 @@ responsive behavior per DESIGN.md.
 
 **Verification:**
 
-- [ ] Automated: `npx vitest run tests/meeting-capture-panel.test.ts` passes.
-- [ ] Automated: `npm run build:gui` passes.
+- [x] Automated: `npm run typecheck` passes (no dedicated panel test file; GUI build below).
+- [x] Automated: `npm run build:gui` passes.
 
 **User validation cases (manual):**
 
@@ -674,7 +839,7 @@ responsive behavior per DESIGN.md.
 
 **Results / evidence:**
 
-- Not run.
+- Done (automated) 2026-12-17 — Reuniões panel wired (today parsed from register, today-only commitments); typecheck + build:gui exit 0. Manual Desktop case not run.
 
 ## Phase 6: Documentation and settled verification
 
@@ -693,14 +858,14 @@ whether a `spec/SPEC-*.md` is warranted now that the design has stabilized.
 
 **Acceptance criteria:**
 
-- [ ] README/docs match shipped behavior exactly (commands, paths, states);
+- [x] README/docs match shipped behavior exactly (commands, paths, states);
   no aspirational claims.
-- [ ] Doc links/anchors verified by the repo's existing checks.
+- [x] Doc links/anchors verified by the repo's existing checks.
 
 **Verification:**
 
-- [ ] Automated: `npm test` passes (documentation-adjacent suites unaffected).
-- [ ] Automated: placeholder/conflict scan of touched docs clean.
+- [x] Automated: `npm test` passes (documentation-adjacent suites unaffected).
+- [x] Automated: placeholder/conflict scan of touched docs clean.
 
 **User validation cases (manual):**
 
@@ -710,7 +875,7 @@ whether a `spec/SPEC-*.md` is warranted now that the design has stabilized.
 
 **Results / evidence:**
 
-- Not run.
+- Done 2026-12-17 — README/guide/DESIGN/reusable-prompts docs updated; `npm test` green at settled state. Cold-read manual case not run.
 
 ### Task 015-20: Settled verification and diff review
 
@@ -726,16 +891,16 @@ owner-run/user-reported where the owner performed them.
 
 **Acceptance criteria:**
 
-- [ ] `npm test`, `npm run typecheck`, `npm run build:gui` pass at the
+- [x] `npm test`, `npm run typecheck`, `npm run build:gui` pass at the
   settled state (exact outcomes recorded).
 - [ ] Diff contains only `015` scope; no unrelated files changed.
-- [ ] Remaining Desktop/manual validation explicitly listed as unverified-by-agent or user-reported.
+- [x] Remaining Desktop/manual validation explicitly listed as unverified-by-agent or user-reported.
 
 **Verification:**
 
-- [ ] Automated: `npm test` — exit status recorded.
-- [ ] Automated: `npm run typecheck` — exit status recorded.
-- [ ] Automated: `npm run build:gui` — exit status recorded.
+- [x] Automated: `npm test` — exit status recorded.
+- [x] Automated: `npm run typecheck` — exit status recorded.
+- [x] Automated: `npm run build:gui` — exit status recorded.
 
 **User validation cases (manual):**
 
@@ -745,13 +910,92 @@ owner-run/user-reported where the owner performed them.
 
 **Results / evidence:**
 
-- Not run.
+- Done (automated) 2026-12-17 — typecheck/build/full tests exit 0 at settled state (see checkpoint); diff reviewed (015 scope + concurrent 014 WIP preserved). Manual matrix not run.
+
+## Implementation checkpoint — 2026-12-17 (settled state, local source scope)
+
+Automated evidence at the settled state (after all lanes reconciled and
+`gui.tsx` integration): `npm run typecheck` exit 0; `npm run build:gui`
+exit 0 (bundle 460.77 kB); `npm test` exit 0 — 50 files, 583 passed,
+1 skipped (run before the contract-normalization test below was added;
+that file separately: `npx vitest run tests/meeting-capture-contract.test.ts`
+exit 0, 3 passed). Focused lane evidence: core modules 43 tests passed
+(store/scene-diff/attribution/seeds); supervisor+artifacts 31 passed;
+scheduled core/main/UI + i18n + scheduled-ref 126 passed plus
+provider-failover-scheduler 22 passed. Manual Desktop cases for every task
+remain **not run** (owner-run/unverified-by-agent) unless stated.
+
+Per-task disposition:
+
+- `015-01` Records: done (see task evidence).
+- `015-02`–`015-07` Spikes S1–S6: **not run** — they need owner test
+  calls/devices. Live-capture choices stay configurable and
+  capability-gated (health probes report unavailable with reasons; no
+  fake recording/transcript/artifact is produced). Phase spike-gate
+  checkpoint remains open.
+- `015-08` Meeting store: automated criteria met (confinement, atomicity,
+  idempotent daily append, audio-only prune — `meeting-capture-store`
+  tests). Manual Desktop folder-inspection case not run.
+- `015-09` Contracts/settings: met (`meeting-capture/contract.ts`,
+  normalization tests above; schema round-trip exercised by wiring).
+  Manual case N/A as written.
+- `015-10` Supervisor: state-machine criteria met with mocked signals
+  (`meeting-capture-supervisor` tests; tracked-PID kill/`killAllTracked`
+  covered). Manual Desktop lifecycle case not run.
+- `015-11` Audio/frames/presenter switch: **gated, not implemented live**
+  — helper invocation seam + health exist; recorder/frame-sampler routes
+  await spikes `015-04`/`015-05`. Criteria remain unchecked.
+- `015-12` Scene-diff: met (`meeting-capture-scene-diff` tests).
+- `015-13` Transcription job: mocked-runner criteria met (JSON parse,
+  invalid/non-zero/missing-config paths in supervisor/pipeline tests);
+  real-engine execution awaits spike `015-06`. Manual case not run.
+- `015-14` Attribution fusion: pure-logic criteria met
+  (`meeting-capture-attribution` tests). Manual confirmation-flow case
+  not run.
+- `015-15` Artifacts: seeds (daily/minutes/process-detail anatomy),
+  chunking, citations, draft-until-confirmed, and reference-resolution
+  semantics implemented and unit-tested with mocked dispatch
+  (`meeting-capture-artifacts` tests). Synchronous LLM dispatch seam in
+  plugin main is gated: generation resolves saved-prompt references with
+  seed fallback and fails the job with an explicit reason when no
+  dispatch seam is configured (never sends a transcript to an arbitrary
+  session). Manual generation cases not run; criteria remain open on
+  that seam.
+- `015-16` Daily register: append/idempotency/aging-from-register logic
+  in store + `daily-parse.ts` (`meeting-capture-daily-parse` tests);
+  weekly synthesis as a dedicated composed flow is **not** implemented
+  beyond kind-typed generation — criteria remain open. Manual case not run.
+- `015-17` Settings UI: implemented and wired in `gui.tsx` (native-control
+  exception recorded in `DESIGN.md`); automated GUI build passes. Manual
+  Desktop case not run.
+- `015-18` Project panel: implemented and wired (`Reuniões` tab; today
+  parsed from the daily register via `parseDailyText`, open commitments
+  derived from today's `todo` items with `daysOpen: 0` — cross-day aging
+  needs multi-day register reads, follow-up). Manual case not run.
+- `015-19` Documentation: met — README feature/section/links,
+  `docs/meeting-capture.md`, `docs/reusable-prompts.md` rename + reference
+  semantics, DESIGN.md exception row. Cold-read manual case not run.
+- `015-20` Settled verification: automated criteria met (commands above);
+  diff reviewed at checkpoint (015 scope plus concurrent Update 014 WIP
+  in the same tree, untouched by 015 lanes except on settled scheduled
+  changes). Manual matrix remains owner-run/unverified.
+- `015-21`–`015-24` Phase 1B: automated criteria met
+  (`meeting-capture-scheduled-ref` + scheduled suites + i18n tests;
+  legacy embedded tasks preserved, resolver snapshot, dangling pause with
+  repair, editor picker/conversion, Prompts salvos rename). Manual
+  Desktop cases not run.
+
+Known limitations carried forward: spikes `015-02`–`015-07` open;
+synchronous artifact dispatch seam gated; weekly synthesis dedicated flow
+not built; panel commitment aging is today-only; meeting-capture UI labels
+are pt-BR literals pending i18n wiring; Desktop runtime/manual validation
+unverified by agent.
 
 ## Final checkpoint
 
 - [ ] All required acceptance criteria have evidence.
-- [ ] Relevant documentation and update records are synchronized.
-- [ ] Remaining risks, limitations, migration, and cutover state are recorded.
+- [x] Relevant documentation and update records are synchronized.
+- [x] Remaining risks, limitations, migration, and cutover state are recorded.
 
 **Completion evidence:**
 

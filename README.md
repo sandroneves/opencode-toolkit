@@ -23,11 +23,15 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 - Move the current session from the project submenu, session header, or command
   palette. The default shortcut is `mod+shift+m`.
 - Scheduled prompts can be searched by title or prompt text and filtered by
-  their tags; tags are organizational and do not change scheduling behavior.
+  their tags; their selector shares the reusable prompt manager's visible,
+  right-aligned tag-filter behavior. Tags are organizational and do not change
+  scheduling behavior.
 - Reusable personal Markdown prompts are implemented in this source tree for
   the composer pill, the selected `/prompt` menu item, and the right-side
-  manager, with title search and tag filtering. Desktop runtime compatibility
-  is pending validation; do not treat these GUI paths as verified yet.
+  manager, with title search and tag filtering. Both prompt panels keep the
+  selected “All tags” option visible and align the tag selector to the right;
+  controls stack in narrow panels. Desktop runtime compatibility is pending
+  validation; do not treat these GUI paths as verified yet.
 - Provider quotas with per-account usage, optional automatic account switching
   when a quota is exhausted, and quota-aware scheduled-prompt handling. Its
   launcher shows the connected-account total; the side panel groups active
@@ -36,6 +40,15 @@ doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
   fallback.
+- Scheduled prompts reference **saved prompts** (formerly Reusable Prompts)
+  instead of storing their own text: one edit in the library updates every
+  schedule, manual use, and meeting-capture artifact template that points
+  to it, with the resolved revision recorded per run.
+- Meeting capture (experimental): arm recording for Teams meetings while
+  Desktop is open, keep per-project meeting records and a daily register
+  (Feito / Em andamento / Pontos de atenção / À Fazer) in the **Reuniões**
+  panel. Live capture helpers are capability-gated pending on-machine
+  feasibility spikes; see [Meeting capture and daily project panel](docs/meeting-capture.md).
 - A read-only storage inventory in **Settings > Toolkit** shows where
   OpenCode disk space goes: plugin npm cache per plugin (generations and
   abandoned staging installs), the sessions database, tool output, logs, and
@@ -109,7 +122,7 @@ session at a safe delivery boundary; if it is running, the move may wait until
 that boundary. The move changes the session's project directory; it does not
 move project files.
 
-## Reusable prompts
+## Prompts salvos (saved prompts)
 
 The source implementation adds a personal prompt library shared across chats.
 Prompts are Markdown files under the Desktop `userData/opencode-toolkit/prompts`
@@ -136,7 +149,9 @@ organizational tags in the editor; they appear on prompt cards. Search by title
 or prompt text and filter by one tag. Filtering changes only the visible
 results; toolbar and launcher counts continue to show the total scheduled
 prompts. Existing saved prompts without tags remain valid, and tags do not
-affect when or how a prompt runs.
+affect when or how a prompt runs. Its tag selector uses the same shared control
+as saved prompts: “All tags” remains visible when selected, and the selector
+stays right-aligned while the filters stack in a narrow panel.
 Desktop rendering and interaction for these new scheduled-prompt filters have
 not been verified.
 
@@ -168,12 +183,32 @@ resume without replay; tasks without proven provider attribution are never
 paused. See the [provider usage specification](spec/SPEC-provider-usage.md)
 for the detailed behavior and boundaries.
 
+## Meeting capture and the daily project panel
+
+With OpenCode Desktop open, arm meeting capture in **Settings > Toolkit**
+and open the **Reuniões** side panel for the current project: today's
+register per person, open commitments, and the meeting timeline. Records
+(their transcripts, artifacts, and daily registers) accumulate per project
+under the plugin's meetings folder on this machine, with short configurable
+audio retention. Artifact prompts are saved prompts referenced by meeting
+type (daily, minutes, process detail) — edit them once in the Prompts
+salvos library and every future generation uses the new text; speaker
+attributions remain provisional until confirmed.
+
+Live Teams capture (UIA call detection, two-track audio, screen keyframes)
+is gated behind on-machine feasibility spikes that have not run yet, so
+unconfigured helpers report unavailable with a reason instead of recording
+anything. See [Meeting capture and daily project panel](docs/meeting-capture.md)
+for setup, data layout, retention, and limitations. Desktop runtime
+compatibility for the new surfaces is pending owner validation.
+
 ## Documentation
 
 - [Installation and updates](docs/installation.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Local development](docs/development.md)
-- [Reusable prompts](docs/reusable-prompts.md)
+- [Prompts salvos (saved prompts)](docs/reusable-prompts.md)
+- [Meeting capture and daily project panel](docs/meeting-capture.md)
 - [Visual identity](docs/brand-guidelines.md)
 
 ## License and affiliation

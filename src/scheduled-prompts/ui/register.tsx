@@ -24,10 +24,13 @@ export type ScheduledPromptsTranslator = (
 export const SCHEDULED_PROMPTS_UI_KEYS = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
   "panel.count", "panel.loading", "panel.openChat", "panel.search", "panel.tagFilter", "panel.allTags", "panel.noMatches", "panel.filteredCount",
-  "error.refresh", "error.sessions", "error.save", "error.saveFailed",
+  "error.refresh", "error.sessions", "error.save", "error.saveFailed", "error.savedPrompts", "error.convertFailed",
   "error.status", "error.run", "error.delete", "form.edit", "form.new", "form.description",
   "form.saving", "form.save", "form.cancel", "form.title", "form.chat", "form.chooseChat",
   "form.searchChats", "form.noChats", "form.noMatchingChats", "form.loadingChats",
+  "form.savedPrompt", "form.chooseSavedPrompt", "form.searchSavedPrompts", "form.noSavedPrompts",
+  "form.noMatchingSavedPrompts", "form.loadingSavedPrompts", "form.promptVariables", "form.variablesInvalid",
+  "form.savedPromptMissing", "form.convertLegacy", "form.convertLegacyHint",
   "form.prompt", "form.tags", "form.tagHint", "form.schedule", "form.scheduleType", "form.interval", "form.once",
   "form.intervalMinutes", "form.localDateTime", "form.invalidInterval", "form.invalidDate",
   "form.destination", "form.destinationTarget", "form.destinationTask", "form.destinationNew",
@@ -36,10 +39,12 @@ export const SCHEDULED_PROMPTS_UI_KEYS = [
   "schedule.interval", "schedule.once", "busy.queue", "busy.skip", "message.label",
   "task.active", "task.paused", "task.done", "task.next", "task.pause", "task.resume",
   "task.edit", "task.runNow", "task.delete", "task.deleteConfirm", "task.actions",
-  "history.title", "history.queued", "history.completed", "history.destination",
+  "task.savedPrompt", "task.promptRefMissing", "task.repair",
+  "history.title", "history.queued", "history.completed", "history.destination", "history.prompt", "history.revision",
   "reason.already-running", "reason.accepted-by-session", "reason.session-became-idle",
   "reason.activity-unverifiable", "reason.session-not-idle", "reason.session-unavailable",
-  "reason.execution-error", "reason.missed-while-offline", "reason.quota-exhausted", "reason.unknown",
+  "reason.execution-error", "reason.missed-while-offline", "reason.quota-exhausted",
+  "reason.prompt-ref-missing", "reason.prompt-variable-missing", "reason.unknown",
   "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
   "command.description", "command.slash",
 ] as const
@@ -54,6 +59,8 @@ const runReasonKeys: Record<string, string> = {
   "execution-error": "reason.execution-error",
   "missed-while-offline": "reason.missed-while-offline",
   "quota-exhausted": "reason.quota-exhausted",
+  "prompt-ref-missing": "reason.prompt-ref-missing",
+  "prompt-variable-missing": "reason.prompt-variable-missing",
   unknown: "reason.unknown",
 }
 
@@ -71,7 +78,7 @@ export function registerScheduledPromptsUi(ctx: GuiContext, translateText: Sched
   void promptCount.refresh()
   const unsubscribe = ipc.on?.("run", (event) => {
     try {
-      const failed = event.status === "failed"
+      const failed = event.status === "failed" || event.status === "paused"
       const completed = event.status === "completed"
       const title = event.title || t("panel.title")
       const toastTitle = failed

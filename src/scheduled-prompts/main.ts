@@ -1,9 +1,18 @@
 import type { MainContext } from "@opencode/plugin/gui/main"
 import {
-  appendRun, applyQuotaPause, collectPages, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, normalizeTask, preservedTaskSession, recoverTasks, resumeQuotaPause, runTask,
+  appendRun, applyPromptRefPause, applyQuotaPause, collectPages, collectSessionIDs, createTaskRunner, dispatchTask, intervalDueAt, isPromptPauseReason, normalizeTask, preservedTaskSession, recoverTasks, resumePromptRefPause, resumeQuotaPause, runTask, summarizeSavedPrompt,
 } from "./core"
 import { ProviderUsage } from "../provider-usage/rpc"
-import type { ScheduledTask, TaskForExecution, TaskInput } from "./types"
+import type { PromptDraft, PromptRecord } from "../reusable-prompts/types"
+import type { PromptLookup, ScheduledTask, TaskForExecution, TaskInput } from "./types"
+
+export type { PromptLookup }
+
+/** Saved-prompt library seam (read for dispatch/picker, create for legacy conversion). */
+export interface ScheduledPromptLibrary {
+  list(): Promise<{ prompts: readonly PromptRecord[] }>
+  create(draft: PromptDraft): Promise<PromptRecord>
+}
 
 const STORAGE_KEY = "scheduled-tasks.v1"
 const TICK_MS = 15_000
@@ -138,6 +147,8 @@ type MainDependencies = {
   now?: () => number
   onRun?: (event: ScheduledRunEvent) => void
   quotaGuard?: (task: ScheduledTask) => Promise<ScheduledQuotaGuardResult | undefined>
+  promptLibrary?: ScheduledPromptLibrary
+  promptLookup?: PromptLookup
 }
 
 type EndpointReference = { url: string; headers: Readonly<Record<string, string>> }
@@ -180,6 +191,9 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
   const assertAvailable = (taskID: string) => {
     if (inFlight.has(taskID)) throw new Error("task is in flight")
   }
+  const promptLookup: PromptLookup | undefined = deps.promptLookup ?? (deps.promptLibrary
+    ? async (promptId) => (await deps.promptLibrary!.list()).prompts.find((prompt) => prompt.id === promptId) ?? null
+    : undefined)
   const validate = async (task: Pick<ScheduledTask, "serverID" | "targetSessionID">) => {
     try {
       await clientFor(task.serverID).session.get({ sessionID: task.targetSessionID })
@@ -219,6 +233,7 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       const result = await runTask(task, {
         inspect: (sessionID) => inspectEndpointSession(clientFor(task.serverID), sessionID, task.busyPolicy === "idle-only"),
         validateTarget: () => validate(task),
+        lookupPrompt: promptLookup,
         send: async (forTask, message, options) => {
           if (disposed) throw new Error("scheduler is disposed")
           const client = clientFor(task.serverID)
@@ -247,6 +262,16 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
           reason: failed?.reason ?? result.reason ?? "execution-error",
           sessionID: failed?.sessionID ?? task.targetSessionID,
         })
+      } else if (result.status === "paused" && isPromptPauseReason(result.reason)) {
+        // Dangling/unresolvable saved-prompt reference: pause visibly for
+        // repair instead of dispatching nothing. Repointing the task in the
+        // editor (or resuming after the prompt is restored) reactivates it.
+        if (applyPromptRefPause(task, { now: runAt, reason: result.reason })) {
+          deps.onRun?.({
+            taskID: task.id, title: task.title, status: "paused",
+            reason: result.reason, sessionID: task.targetSessionID,
+          })
+        }
       }
       persist()
       return result
@@ -336,6 +361,15 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
         !Object.hasOwn(input as object, "nextDueAt")) {
       normalized.nextDueAt = existing.nextDueAt
     }
+    // Repair path: repointing a prompt-paused task to a different saved
+    // prompt reactivates it (the next tick resolves the new reference).
+    if (existing?.status === "paused" && isPromptPauseReason(existing.pauseReason) &&
+        normalized.promptRef && normalized.promptRef.promptId !== existing.promptRef?.promptId) {
+      normalized.status = "active"
+      delete normalized.pauseReason
+      delete normalized.pauseProviderID
+      delete normalized.pausedAt
+    }
     assertAvailable(normalized.id)
     if (!await validate(normalized)) throw new Error("session unavailable")
     assertAvailable(normalized.id)
@@ -359,6 +393,35 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
         const value = item as { id?: unknown; title?: unknown }
         return typeof value.id === "string" ? [{ id: value.id, title: typeof value.title === "string" ? value.title : value.id, serverID }] : []
       })
+    },
+    savedPrompts: async () => {
+      if (!deps.promptLibrary) return []
+      const snapshot = await deps.promptLibrary.list()
+      return snapshot.prompts.map((prompt) => summarizeSavedPrompt(prompt))
+    },
+    convertLegacy: async ({ id }: { id: string }) => {
+      assertAvailable(id)
+      const task = tasks.find((item) => item.id === id)
+      if (!task) throw new Error("task not found")
+      if (task.promptRef) throw new Error("task already references a saved prompt")
+      if (!task.prompt) throw new Error("task has no embedded prompt to convert")
+      if (!deps.promptLibrary) throw new Error("saved prompt library unavailable")
+      const created = await deps.promptLibrary.create({
+        title: task.title,
+        tags: [...(task.tags ?? [])],
+        body: task.prompt,
+      })
+      assertAvailable(id)
+      const current = tasks.find((item) => item.id === id)
+      if (!current || current !== task || current.promptRef || !current.prompt) {
+        throw new Error("task changed during conversion")
+      }
+      const updated: ScheduledTask = { ...current, promptRef: { promptId: created.id } }
+      delete updated.prompt
+      const next = tasks.map((item) => item === current ? updated : item)
+      deps.storage.set(next)
+      tasks = next
+      return updated
     },
     add: async (input: unknown) => {
       const id = (input as { id?: unknown } | null)?.id
@@ -394,8 +457,14 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       } else if (task.status === "paused" && task.pauseReason === "quota-exhausted") {
         updated = { ...task }
         if (!resumeQuotaPause(updated, now())) updated = { ...task, status: "active" }
+      } else if (task.status === "paused" && isPromptPauseReason(task.pauseReason)) {
+        updated = { ...task }
+        if (!resumePromptRefPause(updated, now())) updated = { ...task, status: "active" }
       } else {
         updated = { ...task, status: "active" }
+        delete updated.pauseReason
+        delete updated.pauseProviderID
+        delete updated.pausedAt
       }
       const next = tasks.map((item) => item === task ? updated : item)
       deps.storage.set(next)
@@ -469,9 +538,28 @@ export function scheduledTaskStorage(store: {
   }
 }
 
+async function loadScheduledPromptLibrary(): Promise<ScheduledPromptLibrary | undefined> {
+  try {
+    const [{ app }, { createPromptStore }, { reusablePromptsDirectory }] = await Promise.all([
+      import("electron"),
+      import("../reusable-prompts/store"),
+      import("../reusable-prompts/main"),
+    ])
+    const userData = app.getPath("userData")
+    return createPromptStore({
+      root: reusablePromptsDirectory(userData),
+      boundary: userData,
+    })
+  } catch {
+    // Without the library, referenced tasks pause as dangling when due and
+    // the editor picker shows its empty/unavailable state; legacy tasks run.
+    return undefined
+  }
+}
+
 export async function scheduledPromptsMain(ctx: MainContext) {
-  const [{ makeServerClient }, { ScheduledPrompts, ScheduledTasksStorageSchema }] = await Promise.all([
-    import("./client"), import("./contract"),
+  const [{ makeServerClient }, { ScheduledPrompts, ScheduledTasksStorageSchema }, promptLibrary] = await Promise.all([
+    import("./client"), import("./contract"), loadScheduledPromptLibrary(),
   ])
   const store = ctx.storage.store(STORAGE_KEY, { schema: ScheduledTasksStorageSchema, initial: { tasks: [] } })
   const clientFor = (id: string) => resolveServerClient(
@@ -498,12 +586,15 @@ export async function scheduledPromptsMain(ctx: MainContext) {
     ...deps,
     endpoints: endpointResolver,
     quotaGuard: createScheduledQuotaGuard(clientFor),
+    promptLibrary,
   })
   const ipc = ctx.provide(ScheduledPrompts, {
     list: () => service.list(),
     sessions: (input: { serverID: string }) => service.sessions(input),
+    savedPrompts: () => service.savedPrompts(),
     add: (input) => service.add(input),
     update: (input) => service.update(input),
+    convertLegacy: (input: { id: string }) => service.convertLegacy(input),
     remove: (input: { id: string }) => service.remove(input),
     pause: (input: { id: string; paused: boolean }) => service.pause(input),
     runNow: (input: { id: string }) => service.runNow(input),

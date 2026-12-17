@@ -22,6 +22,13 @@ const canonicalScheduledPromptKeys = [
   "reason.execution-error", "reason.missed-while-offline", "reason.quota-exhausted", "reason.unknown",
   "toast.failed", "toast.completed", "toast.queued", "toast.genericFailure",
   "settings.description", "settings.body", "command.description", "command.slash",
+  "error.savedPrompts", "error.convertFailed",
+  "form.savedPrompt", "form.chooseSavedPrompt", "form.searchSavedPrompts", "form.noSavedPrompts",
+  "form.noMatchingSavedPrompts", "form.loadingSavedPrompts", "form.promptVariables", "form.variablesInvalid",
+  "form.savedPromptMissing", "form.convertLegacy", "form.convertLegacyHint",
+  "task.savedPrompt", "task.promptRefMissing", "task.repair",
+  "history.prompt", "history.revision",
+  "reason.prompt-ref-missing", "reason.prompt-variable-missing",
 ] as const
 const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromptKeys[number], readonly string[]>> = {
   "panel.count": ["count"],
@@ -35,7 +42,10 @@ const scheduledPromptPlaceholders: Partial<Record<typeof canonicalScheduledPromp
   "schedule.interval": ["minutes"],
   "task.deleteConfirm": ["title"],
   "task.actions": ["title"],
+  "task.savedPrompt": ["title"],
   "history.title": ["count"],
+  "history.prompt": ["prompt"],
+  "history.revision": ["revision"],
   "toast.failed": ["title"],
   "toast.completed": ["title"],
   "toast.queued": ["title"],
@@ -109,6 +119,13 @@ describe("translate", () => {
     expect(connectedAccountCountLabel("en", 2)).toBe("2 accounts")
     expect(connectedAccountCountLabel("pt-BR", 1)).toBe("1 conta")
     expect(connectedAccountCountLabel("pt-BR", 2)).toBe("2 contas")
+  })
+
+  it("uses identical tag-filter labels for scheduled and reusable prompts in every locale", () => {
+    for (const locale of ["en", "pt-BR", "pt-PT", "es", "it", "fr", "de", "zh-Hans", "zh-Hant"] as const) {
+      expect(catalogs[locale]["panel.tagFilter"]).toBe(catalogs[locale]["reusable.panel.tagFilter"])
+      expect(catalogs[locale]["panel.allTags"]).toBe(catalogs[locale]["reusable.panel.allTags"])
+    }
   })
 
   it.each([
@@ -253,6 +270,32 @@ describe("translate", () => {
     expect(translate("pt-BR", "reusable.picker.notUsedYet")).toBe("Ainda não usado")
     expect(translate("en", "reusable.toast.useHistoryFailed")).toMatch(/use could not be recorded/i)
     expect(translate("pt-BR", "reusable.toast.useHistoryFailed")).toMatch(/não foi possível registrar o uso/i)
+  })
+
+  it("unifies reusable-prompt surfaces under Saved prompts / Prompts salvos in every locale (015-24)", () => {
+    for (const locale of ["en", "pt-BR", "pt-PT", "es", "it", "fr", "de", "zh-Hans", "zh-Hant"]) {
+      expect(translate(locale, "reusable.panel.title"), locale).toBe(translate(locale, "menu.reusablePrompts"))
+      for (const key of ["reusable.panel.title", "reusable.command.description", "reusable.panel.empty"] as const) {
+        expect(translate(locale, key), `${locale} ${key}`).not.toMatch(
+          /reutiliz|reusable|riutilizz|réutilis|wiederverwend|可重复|可重複/i,
+        )
+      }
+    }
+    expect(translate("en", "reusable.panel.title")).toBe("Saved prompts")
+    expect(translate("pt-BR", "reusable.panel.title")).toBe("Prompts salvos")
+    expect(translate("en", "reusable.command.description")).toBe("Choose a saved prompt for this chat.")
+    expect(translate("pt-BR", "reusable.command.description")).toBe("Escolha um prompt salvo para esta conversa.")
+    expect(translate("en", "reusable.panel.empty")).toBe("No saved prompts yet.")
+    expect(translate("pt-BR", "reusable.panel.empty")).toBe("Ainda não há prompts salvos.")
+  })
+
+  it("translates the saved-prompt scheduled-task states (015-21–015-23)", () => {
+    expect(translate("en", "form.savedPrompt")).toBe("Saved prompt")
+    expect(translate("pt-BR", "form.savedPrompt")).toBe("Prompt salvo")
+    expect(translate("en", "reason.prompt-ref-missing")).toMatch(/saved prompt no longer exists/)
+    expect(translate("pt-BR", "reason.prompt-ref-missing")).toMatch(/prompt salvo não existe/)
+    expect(translateText("en", "history.prompt", { prompt: "Greeting" })).toBe("Saved prompt: Greeting")
+    expect(translateText("pt-BR", "task.savedPrompt", { title: "Saudação" })).toBe("Prompt salvo: Saudação")
   })
 
   it("distinguishes the library total from the filtered count, including a single prompt", () => {

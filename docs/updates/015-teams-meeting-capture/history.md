@@ -77,3 +77,155 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   tests run — documentation-only change.
 - **Next action:** Owner reviews `plan.md`; on approval, authorize Phase 0
   spikes (`015-02`–`015-07`) with informed test-call participants.
+
+## 2026-12-16 — Owner's example artifact and prompt-library direction
+
+- **Status:** `pending` → `pending`
+- **Phase / situation:** During plan review the owner supplied an example
+  of the desired generated document (a technical-procedure artifact:
+  diagnóstico with evidence table, critérios incl. regression criterion,
+  numbered steps with code + expected results, alternativas,
+  roteiro-de-testes table, considerações, publicação/rollback, explicit
+  "models, not executed" disclaimer, referências) and two requests: the
+  model must be convertible into a prompt saved in Reusable Prompts and
+  used from there; and Scheduled Prompts should point to Reusable Prompts
+  by reference instead of embedding prompt text.
+- **Completed since prior entry:** Verified against current code that
+  scheduled tasks embed `prompt` text (`src/scheduled-prompts/types.ts:17`),
+  run records store no snapshot (`types.ts:6-12`), and reusable records
+  carry `id`+`revision` (`src/reusable-prompts/store.ts:41-43`). Plan
+  amended: request item 9, decision D11, open question Q6, the technical
+  table's artifacts row, and tasks `015-15`/`015-17` (templates are library
+  references; settings holds a picker, not an editor). The example's client
+  content was not copied into these records — only its document anatomy.
+- **Decisions / blockers:** D11 (library as single source of truth;
+  reference by `id`+`revision` snapshot; dangling reference pauses with
+  repair path; legacy embedded tasks untouched) proposed in the plan,
+  subject to owner approval. Sequencing constraint: the scheduled-side
+  refactor touches the same types/editor Update 014 is actively changing,
+  so it is recorded as a follow-up after 014 settles (Q6); only
+  capture-side referencing is inside 015.
+- **Verification:** Documentation edits only; placeholder/sensitive-data
+  scan of this folder re-run after the amendment. No product tests run.
+- **Next action:** Owner confirms understanding of the example→prompt →
+  library flow and the D11 sequencing; with plan approval, authorize
+  Phase 0 spikes (`015-02`–`015-07`).
+
+## 2026-12-16 — Owner: scheduled-reference refactor enters 015 scope; library renamed "Prompts salvos"
+
+- **Status:** `pending` → `pending`
+- **Phase / situation:** Owner confirmed the example→prompt→library flow
+  and directed that the scheduled-prompt reference refactor be added to
+  **this** update's scope (superseding the proposed follow-up sequencing),
+  and that the prompt library's user-facing name become **Prompts salvos**
+  (English: Saved prompts).
+- **Completed since prior entry:** Q6 resolved in favor of inclusion.
+  Plan amended: request item 9 owner-decision paragraph, two new Scope
+  bullets, D11 sequencing sentence, Phase 1B row in §4, scheduled-refactor
+  and rename rows in §5. Execution amended: new Phase 1B with tasks
+  `015-21` (model + legacy compat), `015-22` (dispatch resolution,
+  snapshot, dangling pause), `015-23` (editor picker + legacy conversion),
+  `015-24` (unify user-facing name); `015-15` now depends on `015-21`/
+  `015-22` for the shared resolver. Grounding for the rename: menu label
+  already reads Saved prompts/Prompts salvos (`src/i18n.ts:6,34`) while
+  panel/command wording still says reusable (`:505,510`) — `015-24`
+  unifies strings only; internal keys/paths/format unchanged.
+- **Decisions / blockers:** Coordination precondition stands — Phase 1B
+  starts after Update 014's scheduled-model changes settle in the tree
+  (014 is editing the same types/editor). Internal identifiers deliberately
+  not renamed (invisible churn, storage-format risk for zero user value).
+- **Verification:** Documentation edits only; sensitive-data/placeholder
+  scan of this folder re-run after the amendment. No product tests run.
+- **Next action:** Owner reviews the amended plan (incl. D8, Q5, D11/Phase
+  1B); on approval, authorize Phase 0 spikes (`015-02`–`015-07`).
+
+## 2026-12-16 — Owner authorized implementation
+
+- **Status:** `pending` → `in_progress`
+- **Phase / situation:** Owner said "vc já pode implementar essa
+  atualização" in this session. That is the implementation authorization
+  for the local source scope of this update; it is recorded here once and
+  is not re-asked per task.
+- **Completed since prior entry:** Status synchronized across registry,
+  plan, and this history; dedicated session renamed to
+  `Atualização 015 - Captura Teams e Painel Diário - Em andamento`
+  (rename returned that exact title). Remaining approvals D8/Q5 were
+  folded into the authorization by the owner's directive; defaults in the
+  plan apply (commitment tracking instead of sincerity scoring; audio
+  retention 7 days after artifact confirmation, configurable).
+- **Decisions / blockers:** Spikes `015-02`–`015-07` need owner test calls
+  with participants and stay pending as per-capability gates — live
+  capture choices remain configurable/fallback-based until they run.
+  Everything not dependent on them proceeds: Phase 1B scheduled
+  references on top of the settled-in-tree 014 scheduled changes, meeting
+  store/contracts, pure scene-diff/attribution/template logic, supervisor
+  with mocked/configured helpers, and the panel/settings UI.
+- **Verification:** Not run yet for product code.
+- **Next action:** Implementation lanes per `execution.md`; focused checks
+  per lane, then settled final checks (`015-20`).
+
+## 2026-12-17 — Implementation checkpoint (settled local source scope)
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Four parallel lanes (scheduled-reference refactor
+  + rename; meeting-capture core; supervisor/pipeline/artifacts; UI
+  components) completed and were reconciled by the orchestrator, plus
+  `gui.tsx` integration (main composition, Settings section, `Reuniões`
+  panel tab), `listProjects`/`saveProject` contract additions, a tolerant
+  daily-register parser (`daily-parse.ts`), README/guide/DESIGN updates.
+  Two typecheck repairs were returned to their owning lanes; one
+  formatting fix (single-line `guiMainSetups`) was made during integration.
+  A transient typecheck error in concurrent Update 014 WIP files
+  (`reusable-prompts/ui/manager.tsx`) appeared and cleared when that
+  session settled its edit; no 015 file was involved.
+- **Completed since prior entry:** Tasks `015-08`, `015-09`, `015-10`
+  (mocked), `015-12`, `015-14`, `015-17`, `015-18`, `015-19`, `015-21`–
+  `015-24` automated criteria met (evidence in `execution.md` checkpoint).
+  Partial/gated: `015-11` (live helpers await spikes), `015-13` (mocked
+  runner only), `015-15` (pure generation done; synchronous dispatch seam
+  gated with explicit failure), `015-16` (register done; dedicated weekly
+  synthesis not built). Spikes `015-02`–`015-07` not run (need owner test
+  calls). Manual Desktop validation not run by the agent anywhere.
+- **Decisions / blockers:** Capability gating per plan: unavailable
+  helpers/dispatch report reasons, never fake output. Panel commitments
+  currently derive from today's register (`daysOpen: 0`); multi-day aging
+  and i18n wiring for meeting-capture labels are follow-ups. Update stays
+  `in_progress` — not `completed` — because spike gates, live-helper
+  wiring, dispatch seam, weekly synthesis, and manual Desktop validation
+  remain open.
+- **Verification:** At the settled state: `npm run typecheck` exit 0;
+  `npm run build:gui` exit 0; `npm test` exit 0 (50 files, 583 passed,
+  1 skipped); `tests/meeting-capture-contract.test.ts` exit 0 (3 passed,
+  added after the full run). Focused lane runs recorded in `execution.md`.
+- **Next action:** Owner runs the manual Desktop cases listed per task in
+  `execution.md` and provides test calls for spikes `015-02`–`015-07`;
+  then wire live helpers (`015-11`), dispatch seam (`015-15`), and weekly
+  synthesis (`015-16`) in a follow-up pass.
+
+## 2026-12-17 — Execution checkboxes reconciled with evidence
+
+- **Status:** `in_progress` → `in_progress`
+- **Phase / situation:** Owner observed many unchecked items in
+  `execution.md` despite the settled implementation. Audit found three
+  categories: automated acceptance/verification lines already evidenced
+  by the lane runs and settled checks (now marked), per-task
+  `Results / evidence: Not run` placeholders superseded by the checkpoint
+  (now replaced per task), and genuinely open items (spikes
+  `015-02`–`015-07`, spike-gate checkpoint, manual Desktop cases, gated
+  criteria in `015-11`/`015-13` live path/`015-15` dispatch seam/`015-16`
+  aging+weekly, `015-17`/`015-18` source-test criteria, `015-20`
+  diff-scope criterion while concurrent 014 WIP shares the tree, and the
+  final all-criteria item) which remain unchecked.
+- **Completed since prior entry:** 63 automated/N/A checkbox lines marked
+  with evidence; verification lines corrected where the planned test-file
+  names differ from the files actually created (`015-10`, `015-13`,
+  `015-16`, `015-17`, `015-18`); 17 per-task evidence entries written.
+  Counts after reconciliation: 70 checked, 62 unchecked (all in the open
+  categories above).
+- **Decisions / blockers:** No checkbox was marked for spikes, manual
+  validation, or gated capabilities — those still block `completed`.
+- **Verification:** Documentation-only reconciliation; checkbox/evidence
+  counts verified by scan. No product code changed in this entry.
+- **Next action:** Owner commits the 015 scope (separating concurrent 014
+  WIP), runs the manual Desktop cases, and provides test calls for the
+  spikes.

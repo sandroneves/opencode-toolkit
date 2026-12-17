@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { translate } from "../src/i18n"
 import { filterPrompts, listPromptTags } from "../src/reusable-prompts/ui/filter"
+import { tagFilterOption, tagFromFilterOption } from "../src/ui/tag-filter"
 import { isPromptTitleValid } from "../src/reusable-prompts/ui/manager"
 import { newestUseFirst } from "../src/reusable-prompts/ui/prompt-card"
 import { promptExcerpt } from "../src/reusable-prompts/ui/invocation"
@@ -80,7 +81,7 @@ describe("reusable prompt manager component contract", () => {
       expect(surface).toContain("<ReusablePromptCard")
       expect(surface).toContain("createReusablePromptLibrary(props)")
     }
-    expect(manager).toMatch(/<PromptToolbar[\s\S]*?<\/PromptToolbar>\s*<div class="reusable-prompts-filters">/)
+    expect(manager).toMatch(/<PromptToolbar[\s\S]*?<\/PromptToolbar>\s*<div class="reusable-prompts-filters toolkit-prompt-filters">/)
     expect(picker).not.toMatch(/data-slot="(?:search-list|text-input-v2)/)
   })
 
@@ -207,18 +208,26 @@ describe("reusable prompt manager component contract", () => {
   })
 
   it("lets search grow while pinning the tag selector right and stacking filters narrowly", () => {
-    const styles = source("../src/reusable-prompts/ui/reusable-prompts.css")
-    const filters = styles.match(/\.reusable-prompts-filters\s*\{([^}]+)\}/)?.[1] ?? ""
-    const firstControl = styles.match(/\.reusable-prompts-filters > :first-child\s*\{([^}]+)\}/)?.[1] ?? ""
-    const secondControl = styles.match(/\.reusable-prompts-filters > :last-child\s*\{([^}]+)\}/)?.[1] ?? ""
+    const styles = source("../src/ui/prompt-surfaces.css")
+    const filters = styles.match(/\.toolkit-prompt-filters\s*\{([^}]+)\}/)?.[1] ?? ""
+    const secondControl = styles.match(/\.toolkit-prompt-filters > :last-child\s*\{([^}]+)\}/)?.[1] ?? ""
 
-    expect(filters).toMatch(/display:\s*flex/)
-    expect(firstControl).toMatch(/flex:\s*1 1 auto/)
-    expect(firstControl).toMatch(/min-width:\s*0/)
-    expect(secondControl).toMatch(/flex:\s*0 1 220px/)
-    expect(secondControl).toMatch(/min-width:\s*140px/)
-    expect(secondControl).toMatch(/margin-left:\s*auto/)
-    expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[^}]*\.reusable-prompts-filters\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+    expect(filters).toMatch(/display:\s*grid/)
+    expect(filters).toMatch(/width:\s*100%/)
+    expect(filters).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(140px,\s*220px\)/)
+    expect(secondControl).toMatch(/justify-self:\s*end/)
+    expect(secondControl).toMatch(/max-width:\s*220px/)
+    expect(styles).toMatch(/@container \(max-width:\s*460px\)\s*\{[^}]*\.toolkit-prompt-filters\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+
+  it("keeps the All tags selection visible with a non-empty shared select value", () => {
+    const allTags = tagFilterOption("")
+    const research = tagFilterOption("Research")
+
+    expect(allTags).not.toBe("")
+    expect(tagFromFilterOption(allTags)).toBe("")
+    expect(tagFromFilterOption(research)).toBe("Research")
+    expect(tagFilterOption("all")).not.toBe(allTags)
   })
 
   it("keeps saved prompt cards concise and aligned with scheduled prompt cards", () => {
@@ -306,8 +315,9 @@ describe("reusable prompt manager component contract", () => {
   it("uses host controls for supported text, choice, and action controls", () => {
     const manager = source("../src/reusable-prompts/ui/manager.tsx")
     const invocation = source("../src/reusable-prompts/ui/invocation.tsx")
+    const surfaces = source("../src/ui/prompt-surfaces.tsx")
     expect(manager).toContain("ui.TextInput")
-    expect(manager).toContain("ui.Select")
+    expect(surfaces).toContain("ui.Select")
     expect(manager).toContain("ui.Button")
     expect(source("../src/reusable-prompts/ui/prompt-card.tsx")).toContain('variant="danger"')
     expect(manager).toContain('variant="contrast"')

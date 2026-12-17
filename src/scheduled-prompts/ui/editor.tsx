@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js"
 import type { Ui } from "@opencode/plugin/gui"
-import type { ScheduledTask, Schedule, Destination, BusyPolicy } from "../types"
+import type { PromptReference, SavedPromptSummary, ScheduledTask, Schedule, Destination, BusyPolicy } from "../types"
+import { filterSavedPromptSummaries } from "../core"
 import { decodeScheduledPromptSessionKey, encodeScheduledPromptSessionKey } from "./session-selection"
 
 export interface ScheduledPromptSession {
@@ -11,7 +12,8 @@ export interface ScheduledPromptSession {
 
 export interface ScheduledPromptInput {
   title: string
-  prompt: string
+  prompt?: string
+  promptRef?: PromptReference
   serverID: string
   targetSessionID: string
   destination: Destination
@@ -45,11 +47,16 @@ export function TaskEditor(props: {
   task?: ScheduledTask
   sessions: readonly ScheduledPromptSession[]
   sessionsLoading?: boolean
+  savedPrompts?: readonly SavedPromptSummary[]
+  savedPromptsLoading?: boolean
+  savedPromptsFailed?: boolean
+  converting?: boolean
   saving: boolean
   error?: string
   t: TranslateText
   onCancel: () => void
   onSave: (input: ScheduledPromptInput) => void
+  onConvertLegacy?: () => void
 }) {
   const UI = props.ui
   const [scheduleType, setScheduleType] = createSignal<"once" | "interval">(props.task?.schedule.type ?? "interval")
@@ -62,6 +69,10 @@ export function TaskEditor(props: {
   const [selectedSessionKey, setSelectedSessionKey] = createSignal(props.task
     ? encodeScheduledPromptSessionKey(props.task.serverID, props.task.targetSessionID)
     : "")
+  const [promptQuery, setPromptQuery] = createSignal("")
+  const [promptTag, setPromptTag] = createSignal("")
+  const [selectedPromptId, setSelectedPromptId] = createSignal(props.task?.promptRef?.promptId ?? "")
+  const [variables, setVariables] = createSignal<Record<string, string>>({ ...(props.task?.promptRef?.variables ?? {}) })
   const filteredSessions = createMemo(() => filterScheduledPromptSessions(props.sessions, sessionQuery()))
   const retainedSession = createMemo(() => {
     const { serverID, targetSessionID } = decodeScheduledPromptSessionKey(selectedSessionKey())
@@ -69,6 +80,30 @@ export function TaskEditor(props: {
     const session = props.sessions.find((session) => session.serverID === serverID && session.id === targetSessionID)
     return session?.title ? `${session.title} · ${targetSessionID}` : `${targetSessionID} · ${serverID}`
   })
+  const savedPrompts = () => props.savedPrompts ?? []
+  const filteredSavedPrompts = createMemo(() => filterSavedPromptSummaries(savedPrompts(), promptQuery(), promptTag()))
+  const savedPromptTags = createMemo(() => {
+    const tagsByKey = new Map<string, string>()
+    for (const prompt of savedPrompts()) {
+      for (const tag of prompt.tags) {
+        const key = tag.trim().toLowerCase()
+        if (key && !tagsByKey.has(key)) tagsByKey.set(key, tag.trim())
+      }
+    }
+    return [...tagsByKey.values()].sort((left, right) => left.localeCompare(right))
+  })
+  const selectedSavedPrompt = createMemo(() => savedPrompts().find((prompt) => prompt.id === selectedPromptId()))
+  const savedPromptIsMissing = createMemo(() =>
+    Boolean(selectedPromptId()) && !props.savedPromptsLoading && !props.savedPromptsFailed &&
+    props.savedPrompts !== undefined && !selectedSavedPrompt())
+  const retainedSavedPrompt = createMemo(() => {
+    const promptId = selectedPromptId()
+    if (!promptId || filteredSavedPrompts().some((prompt) => prompt.id === promptId)) return
+    return selectedSavedPrompt()?.title ?? promptId
+  })
+  const variableNames = createMemo(() =>
+    selectedSavedPrompt()?.variables ?? Object.keys(props.task?.promptRef?.variables ?? {}))
+  const isLegacyTask = () => Boolean(props.task?.prompt && !props.task?.promptRef)
 
   const addTag = () => {
     const value = tagInput().trim()
@@ -108,9 +143,34 @@ export function TaskEditor(props: {
     if (pendingTag && !nextTags.some((tag) => tag.trim().toLowerCase() === pendingTag.toLowerCase())) {
       nextTags.push(pendingTag)
     }
+
+    const promptId = selectedPromptId().trim()
+    let promptRef: PromptReference | undefined
+    let prompt: string | undefined
+    if (promptId) {
+      const names = variableNames()
+      const missingVariable = names.some((name) => !(variables()[name] ?? "").trim())
+      if (missingVariable) {
+        setValidationError(props.t("form.variablesInvalid"))
+        return
+      }
+      const values: Record<string, string> = {}
+      for (const name of names) {
+        const value = (variables()[name] ?? "").trim()
+        if (value) values[name] = value
+      }
+      promptRef = Object.keys(values).length > 0 ? { promptId, variables: values } : { promptId }
+    } else {
+      prompt = String(data.get("prompt") ?? "").trim()
+      if (!prompt) {
+        setValidationError(props.t("form.chooseSavedPrompt"))
+        return
+      }
+    }
     props.onSave({
       title: String(data.get("title") ?? "").trim(),
-      prompt: String(data.get("prompt") ?? "").trim(),
+      ...(prompt ? { prompt } : {}),
+      ...(promptRef ? { promptRef } : {}),
       serverID,
       targetSessionID,
       destination: destination(),
@@ -196,10 +256,80 @@ export function TaskEditor(props: {
             </For>
           </select>
         </div>
-        <label>
-          <span>{props.t("form.prompt")}</span>
-          <textarea name="prompt" required maxlength="20000" value={props.task?.prompt ?? ""} />
-        </label>
+        <div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">
+          <UI.TextInput type="search" label={props.t("form.searchSavedPrompts")} placeholder={props.t("form.searchSavedPrompts")} value={promptQuery()} onInput={setPromptQuery} />
+          <UI.Select
+            label={props.t("panel.tagFilter")}
+            value={promptTag()}
+            onChange={setPromptTag}
+            options={[
+              { value: "", label: props.t("panel.allTags") },
+              ...savedPromptTags().map((tag) => ({ value: tag, label: tag })),
+            ]}
+          />
+          <Show when={props.savedPromptsLoading}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.loadingSavedPrompts")}</span>
+          </Show>
+          <Show when={props.savedPromptsFailed}>
+            <span class="scheduled-prompts-picker-status" role="alert">{props.t("error.savedPrompts")}</span>
+          </Show>
+          <Show when={!props.savedPromptsLoading && !props.savedPromptsFailed && savedPrompts().length === 0}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noSavedPrompts")}</span>
+          </Show>
+          <Show when={!props.savedPromptsLoading && savedPrompts().length > 0 && filteredSavedPrompts().length === 0}>
+            <span class="scheduled-prompts-picker-status" role="status">{props.t("form.noMatchingSavedPrompts")}</span>
+          </Show>
+          <select name="savedPrompt" aria-label={props.t("form.savedPrompt")} required={!isLegacyTask()} onChange={(event) => setSelectedPromptId(event.currentTarget.value)}>
+            <option value="" disabled selected={!selectedPromptId()}>{props.t("form.chooseSavedPrompt")}</option>
+            <Show when={retainedSavedPrompt()}>
+              <option value={selectedPromptId()} selected>{retainedSavedPrompt()}</option>
+            </Show>
+            <For each={filteredSavedPrompts()}>
+              {(prompt) => (
+                <option value={prompt.id} selected={selectedPromptId() === prompt.id}>
+                  {prompt.tags.length > 0 ? `${prompt.title} · ${prompt.tags.join(", ")}` : prompt.title}
+                </option>
+              )}
+            </For>
+          </select>
+          <Show when={savedPromptIsMissing()}>
+            <p class="scheduled-prompts-error" role="alert">{props.t("form.savedPromptMissing")}</p>
+          </Show>
+        </div>
+        <Show when={selectedPromptId()}>
+          <div class="scheduled-prompts-variables">
+            <span>{props.t("form.promptVariables")}</span>
+            <For each={variableNames()}>
+              {(name) => (
+                <UI.TextInput
+                  label={`{{${name}}}`}
+                  value={variables()[name] ?? ""}
+                  onInput={(value) => setVariables((current) => ({ ...current, [name]: value }))}
+                />
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={!selectedPromptId() && props.task?.prompt}>
+          <label>
+            <span>{props.t("form.prompt")}</span>
+            <textarea name="prompt" required maxlength="20000" value={props.task?.prompt ?? ""} />
+          </label>
+        </Show>
+        <Show when={isLegacyTask() && props.onConvertLegacy}>
+          <div class="scheduled-prompts-convert">
+            <span class="scheduled-prompts-picker-status">{props.t("form.convertLegacyHint")}</span>
+            <UI.Button
+              type="button"
+              variant="neutral"
+              busy={props.converting}
+              disabled={props.saving || props.converting}
+              onClick={() => props.onConvertLegacy?.()}
+            >
+              {props.t("form.convertLegacy")}
+            </UI.Button>
+          </div>
+        </Show>
         <fieldset>
           <legend>{props.t("form.schedule")}</legend>
           <label>

@@ -36,6 +36,12 @@ import { scheduledPromptsMain } from "./scheduled-prompts/main"
 import { registerScheduledPromptsUi, scheduledPromptsPanelKey } from "./scheduled-prompts/ui/register"
 import { reusablePromptsMain } from "./reusable-prompts/main"
 import { registerReusablePromptsUi } from "./reusable-prompts/ui/register"
+import { MeetingCapture, DEFAULT_MEETING_CAPTURE_SETTINGS, type MeetingCaptureApi, type MeetingCaptureSettings as MeetingCaptureSettingsValues } from "./meeting-capture/contract"
+import { registerMeetingCaptureMain } from "./meeting-capture/main"
+import { MeetingCaptureSettings } from "./meeting-capture/ui/settings"
+import { MeetingProjectPanel } from "./meeting-capture/ui/panel"
+import type { CaptureSettingsView, HelperHealthView, PanelProps as MeetingCapturePanelProps } from "./meeting-capture/ui/types"
+import { ScheduledPrompts } from "./scheduled-prompts/contract"
 
 const pluginIcons = { chatgpt: chatgptIcon, quota: quotaIcon }
 const pluginStores = {
@@ -306,6 +312,191 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
     }
     void loadStorageSettings()
     void loadSchedule()
+
+    // --- Meeting capture (Update 015): settings + project panel wiring ---
+    // Presentational components carry pt-BR literals (designer lane debt:
+    // localization wiring is a follow-up); data flows through the
+    // meeting-capture main IPC contract, saved-prompt choices through the
+    // scheduled-prompts contract's savedPrompts() listing.
+    const mcIpc = (() => {
+      try {
+        return ctx.main(MeetingCapture) as unknown as MeetingCaptureApi
+      } catch {
+        return undefined
+      }
+    })()
+    const [mcSettings, setMcSettings] = createSignal<MeetingCaptureSettingsValues>()
+    const [mcState, setMcState] = createSignal<any>()
+    const [mcLoading, setMcLoading] = createSignal(true)
+    const [mcError, setMcError] = createSignal<string>()
+    const [mcSavedPrompts, setMcSavedPrompts] = createSignal<{ id: string; title: string }[]>([])
+    const [mcPanelData, setMcPanelData] = createSignal<any>()
+    const [mcPanelLoading, setMcPanelLoading] = createSignal(false)
+    const mcFail = (error: unknown) => {
+      if (!stopped) setMcError(error instanceof Error ? error.message : String(error))
+    }
+    const loadMcPanel = async (projectKey: string) => {
+      if (!mcIpc || stopped) return
+      setMcPanelLoading(true)
+      try {
+        const panel = await mcIpc.getProjectPanel({ projectKey }) as any
+        if (!stopped) setMcPanelData(panel)
+      } catch (error) {
+        mcFail(error)
+      } finally {
+        if (!stopped) setMcPanelLoading(false)
+      }
+    }
+    const loadMc = async () => {
+      if (!mcIpc) {
+        if (!stopped) setMcLoading(false)
+        return
+      }
+      try {
+        const [settings, state, projectsResult] = await Promise.all([
+          mcIpc.getSettings(),
+          mcIpc.getState(),
+          mcIpc.listProjects() as Promise<any>,
+        ])
+        if (stopped) return
+        setMcSettings(settings)
+        setMcState(state)
+        const projects = Array.isArray(projectsResult?.projects) ? projectsResult.projects : []
+        if (projects.length > 0 && typeof projects[0]?.key === "string") {
+          void loadMcPanel(projects[0].key)
+        }
+      } catch (error) {
+        mcFail(error)
+      } finally {
+        if (!stopped) setMcLoading(false)
+      }
+      try {
+        const scheduledIpc = ctx.main(ScheduledPrompts) as unknown as { savedPrompts?: () => Promise<any> }
+        const summaries = await scheduledIpc.savedPrompts?.()
+        if (!stopped && Array.isArray(summaries)) {
+          setMcSavedPrompts(summaries.filter((s: any) => s && typeof s.id === "string").map((s: any) => ({ id: s.id, title: s.title ?? s.id })))
+        }
+      } catch {}
+    }
+    const mcUnsubscribe = (mcIpc as any)?.on?.("state", (event: any) => {
+      if (!stopped) setMcState(event)
+    })
+    void loadMc()
+    const mcRefresh = async () => {
+      await loadMc()
+      const key = mcPanelData()?.projectKey
+      if (key) await loadMcPanel(key)
+    }
+    const mcCall = async (fn: () => Promise<unknown>) => {
+      try {
+        await fn()
+        await mcRefresh()
+      } catch (error) {
+        mcFail(error)
+      }
+    }
+    const mcSettingsView = (): CaptureSettingsView => {
+      const s = mcSettings() ?? DEFAULT_MEETING_CAPTURE_SETTINGS
+      const raw = mcState()?.state as string | undefined
+      return {
+        armed: s.armed,
+        state:
+          raw === "processing" ? "processing"
+          : raw === "recording" || raw === "paused" ? "recording"
+          : raw === "armed" ? "armed"
+          : "idle",
+        helperPaths: { audio: s.audioHelperPath, stt: s.sttHelperPath },
+        sttModel: s.sttModel,
+        retentionDays: s.retentionDays,
+        providerNotice:
+          "A geração de artefatos usa o provedor/modelo da sessão configurada no OpenCode e envia o texto da transcrição a esse provedor. Áudio e frames permanecem somente neste computador.",
+        promptRefs: {
+          daily: s.promptRefs.daily ?? "",
+          minutes: s.promptRefs.minutes ?? "",
+          processDetail: s.promptRefs["process-detail"] ?? "",
+        },
+      }
+    }
+    const mcHelpersView = (): HelperHealthView[] => {
+      const health = mcState()?.health
+      const out: HelperHealthView[] = []
+      if (health?.audioHelper) out.push({ name: "Captura de áudio", path: health.audioHelper.path ?? "", ok: Boolean(health.audioHelper.ok), reason: health.audioHelper.reason })
+      if (health?.sttHelper) out.push({ name: "Transcrição (STT)", path: health.sttHelper.path ?? "", ok: Boolean(health.sttHelper.ok), reason: health.sttHelper.reason })
+      return out
+    }
+    const mcSaveSettings = (next: CaptureSettingsView) => {
+      void mcCall(async () => {
+        if (!mcIpc) throw new Error("meeting-capture unavailable")
+        const saved = await mcIpc.saveSettings({
+          settings: {
+            audioHelperPath: next.helperPaths.audio,
+            sttHelperPath: next.helperPaths.stt,
+            sttModel: next.sttModel,
+            retentionDays: next.retentionDays,
+            armed: next.armed,
+            promptRefs: {
+              daily: next.promptRefs.daily || undefined,
+              minutes: next.promptRefs.minutes || undefined,
+              "process-detail": next.promptRefs.processDetail || undefined,
+            },
+          },
+        })
+        if (!stopped) setMcSettings(saved)
+      })
+    }
+    const mcConfirmSpeakers = () => {
+      const panel = mcPanelData()
+      const target = (Array.isArray(panel?.meetings) ? panel.meetings : []).find((m: any) => !m.speakersConfirmed)
+      if (!panel?.projectKey || !target?.id) return
+      void mcCall(async () => {
+        await mcIpc?.confirmSpeakers({ projectKey: panel.projectKey, meetingId: target.id, corrections: {} })
+      })
+    }
+    const mcSaveContext = (context: string) => {
+      const panel = mcPanelData()
+      const project = panel?.project ?? {}
+      if (!panel?.projectKey) return
+      void mcCall(async () => {
+        await mcIpc?.saveProject({
+          project: {
+            key: panel.projectKey,
+            title: project.title ?? "Projeto",
+            client: project.client ?? "",
+            context,
+            createdAt: project.createdAt ?? Date.now(),
+          },
+        })
+      })
+    }
+    const mcPanelProps = (): MeetingCapturePanelProps => {
+      const panel = mcPanelData()
+      const project = panel?.project ?? {}
+      const meetings = Array.isArray(panel?.meetings) ? panel.meetings : []
+      const today = Array.isArray(panel?.dailyEntries) ? panel.dailyEntries : []
+      return {
+        projectTitle: project.title ?? "Projeto",
+        client: project.client ?? "",
+        context: project.context ?? "",
+        today,
+        openCommitments: today.flatMap((person: any) =>
+          (Array.isArray(person?.todo) ? person.todo : []).map((item: string) => ({ person: person.person ?? "", item, daysOpen: 0 })),
+        ),
+        timeline: meetings.map((m: any) => ({
+          id: m.id,
+          at: typeof m.startedAt === "number" ? m.startedAt : typeof m.createdAt === "number" ? m.createdAt : 0,
+          title: m.title ?? m.id,
+          typeLabel: m.type ?? "",
+          confirmed: Boolean(m.speakersConfirmed),
+        })),
+        provisionalCount: meetings.filter((m: any) => !m.speakersConfirmed).length,
+        loading: mcPanelLoading(),
+        error: typeof panel?.reason === "string" ? panel.reason : undefined,
+        onConfirmSpeakers: mcConfirmSpeakers,
+        onOpenMeeting: (id: string) =>
+          ctx.toast.show({ title: id, description: "Artefatos ficam na pasta do projeto (userData/opencode-toolkit/meetings)." }),
+        onSaveContext: mcSaveContext,
+      }
+    }
 
     const activate = async (account: ProviderUsageAccount) => {
       if (switching()) return
@@ -796,6 +987,24 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
               onCancel: cancelBackup,
             }}
           />
+          <MeetingCaptureSettings
+            settings={mcSettingsView()}
+            helpers={mcHelpersView()}
+            savedPrompts={mcSavedPrompts()}
+            loading={mcLoading()}
+            error={mcError()}
+            onToggleArmed={() => {
+              const next = !(mcSettings()?.armed ?? false)
+              void mcCall(async () => {
+                await mcIpc?.setArmed({ armed: next })
+                await mcIpc?.saveSettings({ settings: { ...(mcSettings() ?? DEFAULT_MEETING_CAPTURE_SETTINGS), armed: next } })
+              })
+            }}
+            onPauseToggle={() => void mcCall(async () => { await mcIpc?.pauseToggle() })}
+            onStop={() => void mcCall(async () => { await mcIpc?.stop() })}
+            onDiscard={() => void mcCall(async () => { await mcIpc?.discard() })}
+            onSave={mcSaveSettings}
+          />
           </>
         )
       },
@@ -869,6 +1078,53 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
           {renderProviderUsage("provider-usage-side-panel")}
         </div>
       ),
+    })
+    const meetingCapturePanelTab = {
+      id: "meeting-capture",
+      get title() {
+        return "Reuniões"
+      },
+      label: () => (
+        <div
+          style={{
+            display: "flex",
+            "align-items": "center",
+            gap: "4px",
+            width: "100%",
+            "justify-content": "flex-start",
+            "text-align": "left",
+          }}
+        >
+          <span>Reuniões</span>
+        </div>
+      ),
+      fallback: false,
+    }
+    ctx.add(Panel, {
+      id: "meeting-capture",
+      region: "side",
+      wide: true,
+      list: () => [meetingCapturePanelTab],
+      render: () => {
+        const panel = mcPanelProps()
+        return (
+          <MeetingProjectPanel
+            projectTitle={panel.projectTitle}
+            client={panel.client}
+            context={panel.context}
+            today={panel.today}
+            openCommitments={panel.openCommitments}
+            timeline={panel.timeline}
+            provisionalCount={panel.provisionalCount}
+            loading={panel.loading}
+            error={panel.error}
+            stale={panel.stale}
+            onConfirmSpeakers={panel.onConfirmSpeakers}
+            onOpenMeeting={panel.onOpenMeeting}
+            onSaveContext={panel.onSaveContext}
+          />
+        )
+      },
     })
     ctx.add(MenuItem, () => {
       const accountCount = usage()?.accounts.length
@@ -1105,6 +1361,7 @@ const toolkitGuiSetup: Setup<GuiContext> = (ctx) => {
 
     return () => {
       stopped = true
+      try { mcUnsubscribe?.() } catch {}
       eventController.abort()
       clearInterval(usageTicker)
       clearInterval(usageRefresh)
@@ -1171,7 +1428,7 @@ const reusablePromptsGuiSetup: Setup<GuiContext> = (ctx) =>
   registerReusablePromptsUi(ctx, (locale, key, variables) => translateText(locale, key, variables))
 
 export const guiSetups: Setup<GuiContext>[] = [toolkitGuiSetup, scheduledPromptsGuiSetup, reusablePromptsGuiSetup]
-export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain, reusablePromptsMain]
+export const guiMainSetups: AsyncSetup<MainContext>[] = [scheduledPromptsMain, reusablePromptsMain, async (ctx) => { registerMeetingCaptureMain(ctx) }]
 
 export default Plugin.define({
   i18n: catalogs,

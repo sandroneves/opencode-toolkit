@@ -1,5 +1,6 @@
 import { createSignal, type JSX } from "solid-js"
-import type { Ui } from "@opencode/plugin/gui"
+import type { Ui, UiSelectProps } from "@opencode/plugin/gui"
+import { tagFilterOption, tagFromFilterOption } from "./tag-filter"
 
 export const promptCardActionSize = "small"
 
@@ -9,6 +10,27 @@ export function PromptToolbar(props: { count: JSX.Element; children?: JSX.Elemen
       <span class="toolkit-prompt-count">{props.count}</span>
       {props.children}
     </div>
+  )
+}
+
+export function PromptTagFilter(props: {
+  ui: { Select(props: UiSelectProps): JSX.Element }
+  activeTag: string
+  tags: readonly string[]
+  label: string
+  allTagsLabel: string
+  onChange: (tag: string) => void
+}) {
+  return (
+    <props.ui.Select
+      label={props.label}
+      value={tagFilterOption(props.activeTag)}
+      onChange={(option) => props.onChange(tagFromFilterOption(option))}
+      options={[
+        { value: tagFilterOption(""), label: props.allTagsLabel },
+        ...props.tags.map((tag) => ({ value: tagFilterOption(tag), label: tag })),
+      ]}
+    />
   )
 }
 

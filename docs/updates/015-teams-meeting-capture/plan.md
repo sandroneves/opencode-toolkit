@@ -3,15 +3,20 @@
 ## Update status
 
 - **ID:** `015`
-- **Status:** `pending`
+- **Status:** `in_progress`
 - **Created:** `2026-12-16`
 - **Last updated:** `2026-12-16`
-- **Situation:** Conceptual and technical plans drafted from owner validation
-  discussion and read-only feasibility recon. Feasibility spikes not started;
-  implementation not authorized.
-- **Next action:** Owner reviews and approves this plan; on approval,
-  authorize the Phase 0 spikes (`015-02`–`015-07`) in `execution.md`.
-- **Dedicated session title:** `Atualização 015 - Captura Teams e Painel Diário - Pendente`
+- **Situation:** Owner authorized implementation on 2026-12-16 ("vc já pode
+  implementar essa atualização"). Live-capture spikes (`015-02`–`015-07`)
+  that need owner test calls remain pending as capability gates; work that
+  does not depend on them (scheduled-prompt references, store, pure
+  pipeline logic, UI) proceeds with configurable/gated helpers.
+- **Next action:** Implement delivered tasks in `execution.md` order of
+  dependency (Phase 1B `015-21`–`015-24`, Phase 1 `015-08`–`015-09`, pure
+  cores, supervisor/UI), run focused checks per lane, then settled final
+  checks (`015-20`). Spikes `015-02`–`015-07` run when the owner provides
+  test calls.
+- **Dedicated session title:** `Atualização 015 - Captura Teams e Painel Diário - Em andamento`
   (use the [label for the current status](../README.md#dedicated-session-title))
 - **Execution:** [execution.md](execution.md)
 - **History:** [history.md](history.md)
@@ -94,7 +99,15 @@ the first interpretation was wrong):
    reference instead of storing prompt text inside each scheduled task.
    Disposition: decision D11 and open question Q6 (§3). The example's
    client content is not reproduced in these records; only its document
-   anatomy is used, as a seed-template structure.
+   anatomy is used, as a seed-template structure. **Owner decision
+   (2026-12-16, later the same day): the scheduled-prompt reference
+   refactor is included in this update's scope** (not deferred), scheduled
+   prompts stop storing their own prompt text and reference a saved
+   library prompt instead, and the library's user-facing name becomes
+   **"Prompts salvos" / "Saved prompts"** (the menu label already uses it,
+   `src/i18n.ts:6,34`; panel/command wording still says "reusable",
+   `:505,510` — unification is task `015-24`). Internal module/storage
+   identifiers (`reusable-prompts/`, i18n keys, `.md` format) do not change.
 
 Open points from the original request that discussion settled or reframed:
 "sincerity evaluation" of people was challenged on scientific and LGPD
@@ -155,6 +168,14 @@ commitments, and project timeline.
     provider/egress notice).
   - Weekly synthesis composed from daily registers (same register format),
     as a generated artifact — no external sending.
+  - Scheduled Prompts stop storing prompt text: a scheduled task references
+    a saved library prompt by `id` (plus per-task variable values), resolves
+    it at dispatch time with a per-run snapshot, and pauses with a repair
+    path on a dangling reference; legacy embedded-text tasks keep working
+    with an optional convert action (tasks `015-21`–`015-23`, decision D11).
+  - User-facing rename of the reusable-prompt library to **Prompts salvos /
+    Saved prompts** across surfaces and locales (task `015-24`); internal
+    identifiers and storage format unchanged.
 - Excluded:
   - Any capture while OpenCode is closed; Windows service/tray/daemon or
     autostart registration.
@@ -182,9 +203,10 @@ commitments, and project timeline.
     `history.md`. Test calls for spikes involve other people; the owner
     ensures participants in those test calls are informed that capture is
     being tested.
-- Implementation gate: **Not ready** — conceptual and technical plans and
-  the checklist are drafted here, but owner plan approval, spike evidence,
-  and explicit implementation authorization are outstanding. See the
+- Implementation gate: **Open** — the owner authorized implementation on
+  2026-12-16 in this session (recorded in `history.md`). Spike evidence
+  (`015-02`–`015-07`) remains outstanding and gates live-capture choices
+  only, per-capability. See the
   [implementation gate](../README.md#planning-and-implementation-gate);
   this record does not restate or broaden it.
 - Operations explicitly covered by the current request:
@@ -357,7 +379,7 @@ External feasibility recon (2026-12-16, official docs first) established:
 | D5. Window-scoped capture, settled keyframes only, no retained video | Full-desktop video; 1 fps retention | Process prints are the deliverable; window scope limits incidental capture, keyframes cut storage ~10×, and the rolling buffer is deleted after diffing. Presenter-mode target switch needs one-click user confirm (no Teams API for the picked HWND). |
 | D6. Local batch STT (faster-whisper or whisper.cpp, spike-chosen) | Cloud STT; realtime captions-only pipeline | Batch fits post-meeting artifact generation, keeps audio on-machine, and reuses the cancellable-job pattern. Realtime chunked captions are a later add-on (silence-hallucination risk without VAD). |
 | D7. Artifacts via existing text-only session dispatch + idle/quota guards; map-reduce + timestamp citations; templates owner-editable per meeting type **as Reusable Prompts referenced by id** (D11) | New provider-specific generation path; images sent to a vision model; a second template store inside meeting-capture | Reuses proven quota-pause/idle-only behavior; prints are referenced by timestamp/path. Drafts stay *provisional* until the speaker mapping is human-confirmed. Templates live only in the Reusable Prompts library — meeting-capture stores references, never copies (D11). |
-| D11. Reusable Prompts library is the single source of truth for prompt text; scheduled tasks and capture jobs reference prompts by `id` (+ `revision` snapshot per run) instead of embedding text | Keep embedded prompt text per scheduled task (current, `types.ts:17`) | One edit propagates to manual composer use, schedules, and meeting artifacts — the owner's stated goal. Costs and safeguards: delete/rename leaving a dangling reference ⇒ task pauses with reason and a repair picker (reusing the quota-pause pattern), never silent failure; silent content change ⇒ the resolved text/revision is snapshotted into each run record for audit; legacy embedded tasks keep working unchanged, with an optional later "convert to reusable" action. **Sequencing:** capture-side referencing is in this update (`015-15`); the scheduled-side refactor touches the same types/editor Update 014 is actively changing, so it is recorded here as the agreed direction and scheduled as a follow-up after 014 settles (Q6) — not bundled into 015. Subject to plan approval. |
+| D11. Reusable Prompts library is the single source of truth for prompt text; scheduled tasks and capture jobs reference prompts by `id` (+ `revision` snapshot per run) instead of embedding text | Keep embedded prompt text per scheduled task (current, `types.ts:17`) | One edit propagates to manual composer use, schedules, and meeting artifacts — the owner's stated goal. Costs and safeguards: delete/rename leaving a dangling reference ⇒ task pauses with reason and a repair picker (reusing the quota-pause pattern), never silent failure; silent content change ⇒ the resolved text/revision is snapshotted into each run record for audit; legacy embedded tasks keep working unchanged, with an optional later "convert to reusable" action. **Sequencing (owner decision 2026-12-16):** the scheduled-side refactor is **included in this update's scope** (tasks `015-21`–`015-23`), resolving Q6 in favor of inclusion. Coordination constraint recorded, not a deferral: 014 is actively changing the same scheduled types/editor, so Phase 1B tasks start only once 014's scheduled-model changes are settled in the tree; capture-side referencing (`015-15`) reuses the same resolution mechanism. |
 | D8. "Sincerity" evaluation rejected; commitment tracking instead | Build sincerity/stress scoring; drop people-tracking entirely | Deception inference from voice/text has no scientific basis and creates LGPD/behavioral harms. The owner's actual daily need — per-developer done/in-progress/to-do and attention points, accumulated across days — is observable and is exactly what the daily register + panel provide. **Subject to plan approval.** |
 | D9. Store under `userData/opencode-toolkit/meetings/<projectKey>/`; audio short-retention, transcripts/artifacts long-lived; `ctx.storage` holds only a small index | Meeting folders inside each project workspace; audio retained indefinitely | Bounded store reuses confinement/atomic-write hygiene and keeps client material out of repos by default. Trade-off: records don't travel with a cloned workspace — accepted for V1, revisit if the owner wants export. Proposal: audio deleted N days after artifacts are confirmed (default 7, configurable) — owner confirms at approval. |
 | D10. Passwords-never-on-screen is owner context, not a mechanism | Treat screen capture as credential-risky and exclude screens | Owner states passwords are never typed/visible in these calls. Design still minimizes exposure (window scope, keyframes only, local storage), but the feature does not depend on redaction machinery in V1. |
@@ -398,10 +420,10 @@ External feasibility recon (2026-12-16, official docs first) established:
 - **Q5 (approval):** Audio-retention default (proposal: delete 7 days after
   artifacts confirmed) and D8's substitution of commitment tracking for
   sincerity evaluation.
-- **Q6 (sequencing, owner opinion requested 2026-12-16):** D11's
-  scheduled-side reference refactor — confirmed direction, but executed
-  only after Update 014's scheduled-model changes settle, as its own
-  follow-up task/update. Does not block 015's capture-side referencing.
+- **Q6 (resolved 2026-12-16 by owner decision):** D11's scheduled-side
+  reference refactor is inside this update's scope (Phase 1B,
+  `015-21`–`015-24`), sequenced after Update 014's scheduled-model changes
+  settle in the tree. Retained here as the resolution record.
 
 ## 4. Phases and acceptance criteria
 
@@ -409,6 +431,7 @@ External feasibility recon (2026-12-16, official docs first) established:
 |---|---|---|
 | 0. Records and feasibility spikes | `015-01`–`015-07` | `015-01` records done (this plan). Spikes `015-02`–`015-07` each produce recorded pass/fail evidence on the owner's machine; every unproven capability lands on a chosen primary + fallback before Phase 1. No product source changed by spikes. |
 | 1. Meeting store and contracts | `015-08`–`015-09` | Per-project store with confinement/retention and the meeting-folder layout; IPC contracts + settings model with per-capability health; unit tests for store paths/retention pass. |
+| 1B. Scheduled prompts reference the prompt library | `015-21`–`015-24` | Scheduled tasks store a saved-prompt reference (not text), resolve + snapshot at dispatch, pause-with-repair on dangling references, legacy tasks untouched; library user-facing name unified to Prompts salvos/Saved prompts. Starts only after Update 014's scheduled-model changes settle. |
 | 2. Capture supervisor | `015-10`–`015-12` | Armed→recording→processing state machine detects Calls via spike-chosen UIA markers, commits the rolling buffer only on confirmed call state, records two audio tracks + settled keyframes, switches target on presenter mode with confirm, exposes indicator/pause/stop, and provably kills helper children on cleanup (mocked tests + manual Desktop case). |
 | 3. Transcription and attribution pipeline | `015-13`–`015-14` | Batch STT job (progress/cancel) yields timestamped segments; attribution fuses UIA (primary) + mic track + diarization fallback into a correctable speaker map; unconfirmed attributions stay marked provisional. |
 | 4. Artifacts and daily register | `015-15`–`015-16` | Per-meeting-type templates (owner-editable) generate minutes, process-with-prints, and daily-register entries with timestamp citations via idle/quota-guarded dispatch and map-reduce for long meetings; weekly synthesis composes daily registers. |
@@ -428,10 +451,11 @@ observable criteria and the evidence recorded in `execution.md`.
 | `src/meeting-capture/main.ts` (new) | GUI-main setup (`ctx.onCleanup`): supervisor state machine (`015-10`), UIA watcher helper spawn/poll at 1–2 s targeted finds with end-debounce, rolling audio/frame buffers with commit-on-confirm, presenter target-switch detection + confirm, tracked-PID child supervision and kill-on-dispose; frame sampler via spike-chosen route (`015-05`) | Mirrors scheduled-main lifecycle (`main.ts:440-446,510-512`) extended with child supervision (new). Registered in `src/gui.tsx` composition only after Phase 1. |
 | `src/meeting-capture/scene-diff.ts` (new) | Pure settled-keyframe algorithm: downscale diff vs last accepted frame, persistence check, min-interval, timestamp alignment window (−2 s…+5 s vs narration) (task `015-12`) | Pure functions over frame descriptors/digests — unit-tested with synthetic sequences; no image bytes required by tests. |
 | `src/meeting-capture/pipeline.ts` (new) | Batch STT job (progress/cancel, storage-backup pattern), VAD segmenting, optional diarization cross-check, attribution fusion + correction model (tasks `015-13`–`015-14`) | Helper engines spike-chosen (`015-04`, `015-06`); invoked by absolute path with timeouts; missing helper ⇒ capability unavailable state, job never fakes output. |
-| `src/meeting-capture/artifacts.ts` (new) | Template rendering (owner-editable Markdown seeds per meeting type, following reusable-prompts format), map-reduce chunking, dispatch through existing idle/quota-guarded session prompt, timestamp-citation assembly, provisional→confirmed lifecycle, weekly synthesis from daily registers (tasks `015-15`–`015-16`) | Reuses `failoverPrepareScheduled` quota guard and idle-only checks from scheduled-prompts/provider-usage; drafts stored in the meeting folder, never auto-sent. |
+| `src/meeting-capture/artifacts.ts` (new) | Resolves per-meeting-type **Reusable Prompts by reference** (seeded library prompts; the process-detail seed carries the owner example's anatomy: header/title, diagnóstico with evidence table, critérios incl. regression criterion, numbered steps with code + expected results, alternativas, roteiro de testes table, considerações, publicação/rollback, "models, not executed" disclaimer, referências), variable substitution from meeting metadata, map-reduce chunking, dispatch through existing idle/quota-guarded session prompt, timestamp-citation assembly, provisional→confirmed lifecycle, weekly synthesis (tasks `015-15`–`015-16`) | Per D11: no second template store or editor — editing happens in the Reusable Prompts manager; each generation records the resolved prompt `id`+`revision` snapshot alongside the artifact. Reuses `failoverPrepareScheduled` quota guard and idle-only checks; drafts stored in the meeting folder, never auto-sent. |
 | Helpers (external, spike-chosen paths) | UIA watcher (FlaUI/.NET or Python `uiautomation` — spike `015-02` decides), WASAPI loopback recorder (Python sidecar or ffmpeg filter — spike `015-04`), STT engine (faster-whisper or whisper.cpp — spike `015-06`); all invoked via configured absolute paths with health checks | Not committed binaries in V1 (Q2). Same trust posture as the existing `sqlite3` assumption; settings surface the resolved path + health per capability. |
 | `src/gui.tsx`, `src/meeting-capture/ui/*` (new) | Settings section under the existing toolkit `SettingsPage` composition (`gui.tsx:740-802`): capture status/indicator actions, device + helper-path fields (native text inputs, DESIGN.md:201), retention, template editors, provider/egress notice. Project panel view: today-per-person, aging commitments, timeline, client context card, keyframe strip + speaker-map confirmation. Host `ctx.ui` controls/`SettingsLayout` first; device picker is the anticipated justified native-control exception, documented in DESIGN.md (tasks `015-17`–`015-18`) | Follows DESIGN.md:149,79-83,204-223,235-237 (tokens, states, localization). No host-chrome CSS hacks. |
-| `src/i18n.ts` | New-label keys for capture/panel surfaces in all supported locales, English fallback | Same pattern as existing sections; aria labels included. |
+| `src/scheduled-prompts/{types,core,main,contract}.ts` + editor UI | Task model: `prompt: string` → prompt reference (`promptId` + per-task variable values), legacy embedded text still normalized/executable; dispatch resolves the saved prompt at run time, records `id`+`revision` snapshot in `RunRecord`, dangling reference pauses with reason (existing pause machinery); editor replaces the prompt textarea with a library picker (+ convert-legacy action) (tasks `015-21`–`015-23`) | Backward-compatible schema normalization mirroring `scheduledTaskStorage` restore; internal i18n keys unchanged. Depends on Update 014's scheduled changes (tags) being settled first. |
+| `src/i18n.ts` | New-label keys for capture/panel surfaces in all supported locales, English fallback; unify remaining "reusable" user-facing wording to Saved prompts/Prompts salvos (panel title, command description, empty states — menu label already renamed, `:6,34` vs `:505,510`) (task `015-24`) | Internal keys (`reusable.*`, `menu.reusablePrompts`) and storage untouched; aria labels included. |
 | `tests/meeting-capture-*.test.ts` (new) | Unit tests: store confinement/retention, scene-diff persistence/alignment, attribution fusion precedence, template rendering, supervisor state transitions with mocked helpers (no live provider/OS calls in CI) | Mirrors `tests/reusable-prompts-storage.test.ts` and scheduled-main test styles. Live-device/Teams behavior is spike/manual evidence, never CI. |
 | `README.md`, `docs/meeting-capture.md`, `DESIGN.md` | Feature entry + section in README (mandatory for user-visible features); guide covering setup (helpers/devices), indicator/consent behavior, data layout/retention, limitations (Desktop-open-only, Teams-only, provisional-until-confirmed); DESIGN.md exception note if the device picker lands native | Documentation finalized in `015-19` against the shipped behavior, not aspirational text. |
 

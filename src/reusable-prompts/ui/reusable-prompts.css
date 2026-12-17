@@ -40,31 +40,6 @@
   min-width: 0;
 }
 
-.reusable-prompts-filters {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.reusable-prompts-filters > * {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.reusable-prompts-filters > :first-child {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-}
-
-.reusable-prompts-filters > :last-child {
-  flex: 0 1 220px;
-  width: auto;
-  min-width: 140px;
-  margin-left: auto;
-}
-
 .reusable-prompts-filtered-count { display: block; }
 
 .reusable-prompts-list {

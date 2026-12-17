@@ -7,6 +7,32 @@
   min-inline-size: 0;
 }
 
+.toolkit-prompt-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
+  align-items: end;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.toolkit-prompt-filters > * {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.toolkit-prompt-filters > :last-child {
+  justify-self: end;
+  max-width: 220px;
+}
+
+@container (max-width: 460px) {
+  .toolkit-prompt-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .toolkit-prompt-count {
   min-inline-size: 0;
   margin-inline-end: auto;

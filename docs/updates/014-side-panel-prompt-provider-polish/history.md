@@ -291,3 +291,31 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   confirmation was not performed; the rebuilt artifact was not installed.
 - **Next action:** Owner reloads the rebuilt Toolkit and confirms the
   scheduled-cleanup category switches render without a runtime error.
+
+## 2026-12-17 — Post-closeout prompt tag-filter parity fix
+
+- **Status:** remains `completed` for Update 014's local source scope.
+- **Situation:** The owner reported that reusable prompt tags were not
+  right-aligned and the scheduled-prompt dropdown appeared blank while closed.
+- **Root cause and fix:** Scheduled prompts used an empty string as the
+  selected “All tags” option value, while reusable prompts already used a
+  non-empty sentinel. Extracted a shared `PromptTagFilter` and value codec,
+  applied one shared right-aligned responsive layout, and synchronized the
+  selector labels across locales. The filters now stack in narrow panels.
+- **Verification:** `npm test -- tests/reusable-prompts-ui.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts`
+  exited 1 before the fix because the shared codec was missing, the scheduled
+  markup/layout differed, and pt-BR labels were inconsistent. After the fix,
+  `npm test -- tests/reusable-prompts-ui.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts`
+  passed 85 tests, and `npm run typecheck` passed. Final suite/build results
+  are recorded in `execution.md`. Desktop rendering remains unverified.
+- **Next action:** Owner checks both prompt panels in Desktop, confirming
+  “All tags” appears while each dropdown is closed, both selectors align at
+  the right edge, and the controls stack in a narrow panel; also confirm the
+  scheduled-cleanup category labels render without an error.
+
+## 2026-12-17 — Filter tag option scope confirmed
+
+- **Decision:** The owner confirmed the scheduled and reusable dropdowns
+  should share presentation and behavior, while each continues to list tags
+  from its own collection.
+- **Next action:** Owner performs the Desktop validation cases recorded above.

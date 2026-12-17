@@ -77,31 +77,6 @@
   list-style: none;
 }
 
-.scheduled-prompts-filters {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.scheduled-prompts-filters > * {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.scheduled-prompts-filters > :first-child {
-  flex: 1 1 auto;
-  width: auto;
-}
-
-.scheduled-prompts-filters > :last-child {
-  flex: 0 1 220px;
-  width: auto;
-  min-width: 140px;
-  margin-left: auto;
-}
-
 .scheduled-prompts-filtered-count { display: block; }
 
 .scheduled-prompts-tags,
@@ -263,6 +238,19 @@
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+.scheduled-prompts-variables,
+.scheduled-prompts-convert {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--v2-text-text-base);
+  font-weight: 600;
+}
+
+.scheduled-prompts-convert {
+  justify-items: start;
 }
 
 .scheduled-prompts-form label {

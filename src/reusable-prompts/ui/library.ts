@@ -29,10 +29,6 @@ export function createReusablePromptChanges() {
 
 export type ReusablePromptChanges = ReturnType<typeof createReusablePromptChanges>
 
-export const allPromptTagsOption = "all"
-export const promptTagOption = (tag: string) => tag ? `tag:${tag}` : allPromptTagsOption
-export const promptTagFromOption = (option: string) => option.startsWith("tag:") ? option.slice(4) : ""
-
 const issueTranslationKeys = {
   "invalid-file": "reusable.error.invalidFile",
   "unreadable-file": "reusable.error.unreadableFile",

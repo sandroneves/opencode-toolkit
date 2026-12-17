@@ -5,15 +5,17 @@
 - **ID:** `014`
 - **Status:** `completed`
 - **Created:** `2026-12-16`
-- **Last updated:** `2026-12-16`
-- **Situation:** Local implementation and closeout are complete. The full
-  suite, typecheck, and GUI build passed; the default parallel suite run had
-  four quota-adapter test timeouts, which did not reproduce in the isolated
-  file or the full one-worker run. Desktop rendering and interaction remain
+- **Last updated:** `2026-12-17`
+- **Situation:** Local implementation and automated closeout are complete.
+  Post-closeout fixes addressed the storage-cleanup translation crash and
+  reusable/scheduled tag-filter parity; focused checks pass. The earlier
+  default parallel suite had four quota-adapter timeouts, not reproduced in
+  isolation or with one worker. Desktop rendering and interaction remain
   unverified. The Update 013 chat remains untouched.
-- **Next action:** None for the local source scope. The owner may run the
-  Desktop validation cases in `execution.md`; installation, commit, publishing,
-  and push were not performed.
+- **Next action:** The owner may run the Desktop validation cases in
+  `execution.md`, including the scheduled and reusable tag filters and the
+  scheduled-cleanup category labels; installation, commit, publishing, and
+  push were not performed.
 - **Dedicated session title:** `Atualização 014 - Painéis, Prompts e Provedor - Concluída`
   (use the [label for the current status](../README.md#dedicated-session-title);
   this is the dedicated 014 chat only — never rename the 013 chat)

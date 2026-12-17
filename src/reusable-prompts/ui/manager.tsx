@@ -1,10 +1,10 @@
 import { For, Show, createMemo, createSignal, createUniqueId, onMount } from "solid-js"
 import type { UiButtonProps, UiSelectProps, UiTextInputProps } from "@opencode/plugin/gui"
 import type { JSX } from "solid-js"
-import { PromptCreateButton, PromptToolbar } from "../../ui/prompt-surfaces"
+import { PromptCreateButton, PromptTagFilter, PromptToolbar } from "../../ui/prompt-surfaces"
 import { promptVariables } from "../core"
 import type { PromptDraft, PromptRecord } from "../types"
-import { createReusablePromptLibrary, promptIssueKey, promptTagFromOption, promptTagOption } from "./library"
+import { createReusablePromptLibrary, promptIssueKey } from "./library"
 import type { PromptLibraryApi, PromptManagerTranslator, ReusablePromptChanges } from "./library"
 import { ReusablePromptCard } from "./prompt-card"
 
@@ -105,7 +105,7 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
               {props.t("reusable.panel.create")}
             </PromptCreateButton>
           </PromptToolbar>
-          <div class="reusable-prompts-filters">
+          <div class="reusable-prompts-filters toolkit-prompt-filters">
             <props.ui.TextInput
               type="search"
               label={props.t("reusable.panel.search")}
@@ -113,14 +113,13 @@ export function ReusablePromptsManager(props: ReusablePromptsManagerProps) {
               value={library.query()}
               onInput={library.setQuery}
             />
-            <props.ui.Select
+            <PromptTagFilter
+              ui={props.ui}
+              activeTag={library.activeTag()}
+              tags={tagChoices()}
               label={props.t("reusable.panel.tagFilter")}
-              value={promptTagOption(library.activeTag())}
-              onChange={(option) => library.setActiveTag(promptTagFromOption(option))}
-              options={[
-                { value: promptTagOption(""), label: props.t("reusable.panel.allTags") },
-                ...tagChoices().map((tag) => ({ value: promptTagOption(tag), label: tag })),
-              ]}
+              allTagsLabel={props.t("reusable.panel.allTags")}
+              onChange={library.setActiveTag}
             />
           </div>
 

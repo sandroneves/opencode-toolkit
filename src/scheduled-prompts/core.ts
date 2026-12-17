@@ -1,12 +1,21 @@
+import { promptVariables, renderPrompt } from "../reusable-prompts/core"
 import type {
   ActivitySnapshot,
   Destination,
+  PromptLookup,
+  PromptPauseReason,
+  PromptReference,
+  ResolvedSavedPrompt,
   RunRecord,
+  SavedPromptSummary,
   ScheduledTask,
   TaskInput,
   TaskForExecution,
   TaskRunDependencies,
 } from "./types"
+import { PROMPT_PAUSE_REASONS } from "./types"
+
+export { promptVariables }
 
 export const MAX_INTERVAL_MINUTES = 43_200
 export const MAX_HISTORY_PER_TASK = 100
@@ -29,6 +38,36 @@ function sanitizeTaskTags(value: unknown): string[] {
   return tags
 }
 
+const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+const MAX_PROMPT_VARIABLES = 100
+
+function sanitizePromptRef(value: unknown): PromptReference {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("prompt")
+  const raw = value as UnknownRecord
+  const promptId = typeof raw.promptId === "string" ? raw.promptId.trim() : ""
+  if (!promptId || promptId.length > 256) throw new TypeError("prompt")
+  if (raw.variables === undefined) return { promptId }
+  if (!raw.variables || typeof raw.variables !== "object" || Array.isArray(raw.variables)) {
+    throw new TypeError("prompt")
+  }
+  const entries = Object.entries(raw.variables as UnknownRecord)
+  if (entries.length > MAX_PROMPT_VARIABLES) throw new TypeError("prompt")
+  const variables: Record<string, string> = {}
+  for (const [name, variableValue] of entries) {
+    if (!VARIABLE_NAME_PATTERN.test(name) || typeof variableValue !== "string") {
+      throw new TypeError("prompt")
+    }
+    if (variableValue.length > 20_000) throw new TypeError("prompt")
+    const trimmed = variableValue.trim()
+    if (trimmed) variables[name] = trimmed
+  }
+  return Object.keys(variables).length > 0 ? { promptId, variables } : { promptId }
+}
+
+export function isPromptPauseReason(value: unknown): value is PromptPauseReason {
+  return typeof value === "string" && (PROMPT_PAUSE_REASONS as readonly string[]).includes(value)
+}
+
 function sanitizeRun(run: unknown): RunRecord | null {
   if (!run || typeof run !== "object") return null
   const value = run as UnknownRecord
@@ -38,6 +77,8 @@ function sanitizeRun(run: unknown): RunRecord | null {
     reason: typeof value.reason === "string" ? value.reason.slice(0, 80) : "unknown",
     ...(typeof value.responseID === "string" ? { responseID: value.responseID.slice(0, 200) } : {}),
     ...(typeof value.sessionID === "string" ? { sessionID: value.sessionID.slice(0, 200) } : {}),
+    ...(typeof value.promptId === "string" && value.promptId.trim() ? { promptId: value.promptId.trim().slice(0, 256) } : {}),
+    ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 256) } : {}),
   }
 }
 
@@ -47,7 +88,9 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   const title = typeof raw.title === "string" ? raw.title.trim() : ""
   if (!title || title.length > 120) throw new TypeError("title")
   const prompt = typeof raw.prompt === "string" ? raw.prompt.trim() : ""
-  if (!prompt || prompt.length > 20_000) throw new TypeError("prompt")
+  if (prompt.length > 20_000) throw new TypeError("prompt")
+  const promptRef = raw.promptRef === undefined ? undefined : sanitizePromptRef(raw.promptRef)
+  if (!promptRef && !prompt) throw new TypeError("prompt")
   const serverID = typeof raw.serverID === "string" ? raw.serverID.trim() : ""
   if (!serverID || serverID.length > 256) throw new TypeError("server id")
   const scheduleInput = raw.schedule as UnknownRecord | undefined
@@ -71,18 +114,23 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   }
   const status = (raw.status ?? "active") as ScheduledTask["status"]
   const isQuotaPaused = status === "paused" && raw.pauseReason === "quota-exhausted"
+  const promptPauseReason = status === "paused" && isPromptPauseReason(raw.pauseReason)
+    ? raw.pauseReason
+    : undefined
   const pauseProviderID = isQuotaPaused && typeof raw.pauseProviderID === "string"
     ? raw.pauseProviderID.trim().toLowerCase()
     : ""
   const validPauseProviderID = pauseProviderID && pauseProviderID.length <= 128 ? pauseProviderID : undefined
-  const validPausedAt = isQuotaPaused && typeof raw.pausedAt === "number" &&
+  const validPausedAt = (isQuotaPaused || promptPauseReason) && typeof raw.pausedAt === "number" &&
       Number.isFinite(raw.pausedAt) && raw.pausedAt >= 0
     ? raw.pausedAt
     : undefined
   const createdAt = typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : now
   const id = typeof raw.id === "string" && raw.id ? raw.id : crypto.randomUUID()
   return {
-    id, title, prompt, serverID, targetSessionID: raw.targetSessionID,
+    id, title, serverID, targetSessionID: raw.targetSessionID,
+    ...(prompt ? { prompt } : {}),
+    ...(promptRef ? { promptRef } : {}),
     destination, busyPolicy: busyPolicy as ScheduledTask["busyPolicy"], schedule, status,
     tags: sanitizeTaskTags(raw.tags),
     nextDueAt: typeof raw.nextDueAt === "number" && Number.isFinite(raw.nextDueAt)
@@ -91,6 +139,7 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
     ...(typeof raw.createdAt === "number" ? { createdAt: raw.createdAt } : {}),
     ...(typeof raw.taskSessionID === "string" ? { taskSessionID: raw.taskSessionID } : {}),
     ...(isQuotaPaused ? { pauseReason: "quota-exhausted" as const } : {}),
+    ...(promptPauseReason ? { pauseReason: promptPauseReason } : {}),
     ...(validPauseProviderID ? { pauseProviderID: validPauseProviderID } : {}),
     ...(validPausedAt !== undefined ? { pausedAt: validPausedAt } : {}),
     history: Array.isArray(raw.history)
@@ -99,7 +148,7 @@ export function normalizeTask(input: TaskInput | null | undefined, now = Date.no
   }
 }
 
-export function filterScheduledTasks<T extends Pick<ScheduledTask, "title" | "prompt" | "tags">>(
+export function filterScheduledTasks<T extends Pick<ScheduledTask, "title" | "prompt" | "promptRef" | "tags">>(
   tasks: readonly T[],
   query: string,
   activeTag?: string,
@@ -107,8 +156,40 @@ export function filterScheduledTasks<T extends Pick<ScheduledTask, "title" | "pr
   const needle = query.trim().toLowerCase()
   const tag = activeTag?.trim().toLowerCase() ?? ""
   return tasks.filter((task) =>
-    (!needle || task.title.toLowerCase().includes(needle) || task.prompt.toLowerCase().includes(needle)) &&
+    (!needle || task.title.toLowerCase().includes(needle) ||
+      (task.prompt ?? "").toLowerCase().includes(needle) ||
+      (task.promptRef?.promptId ?? "").toLowerCase().includes(needle)) &&
     (!tag || (task.tags ?? []).some((value) => value.trim().toLowerCase() === tag)))
+}
+
+export function filterSavedPromptSummaries<T extends Pick<SavedPromptSummary, "title" | "tags" | "id">>(
+  prompts: readonly T[],
+  query: string,
+  activeTag?: string,
+): T[] {
+  const needle = query.trim().toLowerCase()
+  const tag = activeTag?.trim().toLowerCase() ?? ""
+  return prompts.filter((prompt) =>
+    (!needle || prompt.title.toLowerCase().includes(needle) ||
+      prompt.id.toLowerCase().includes(needle) ||
+      prompt.tags.some((value) => value.trim().toLowerCase().includes(needle))) &&
+    (!tag || prompt.tags.some((value) => value.trim().toLowerCase() === tag)))
+}
+
+export function summarizeSavedPrompt(record: {
+  id: string
+  title: string
+  tags: readonly string[]
+  body: string
+  revision: string
+}): SavedPromptSummary {
+  return {
+    id: record.id,
+    title: record.title,
+    tags: [...record.tags],
+    variables: promptVariables(record.body),
+    revision: record.revision,
+  }
 }
 
 export function listScheduledTaskTags(tasks: readonly Pick<ScheduledTask, "tags">[]): string[] {
@@ -152,8 +233,7 @@ export function applyQuotaPause(
   return true
 }
 
-export function resumeQuotaPause(task: ScheduledTask, now: number): boolean {
-  if (!task || task.status !== "paused" || task.pauseReason !== "quota-exhausted") return false
+function resumePausedTask(task: ScheduledTask, now: number): boolean {
   task.status = "active"
   delete task.pauseReason
   delete task.pauseProviderID
@@ -166,6 +246,75 @@ export function resumeQuotaPause(task: ScheduledTask, now: number): boolean {
     task.nextDueAt = now
   }
   return true
+}
+
+export function resumeQuotaPause(task: ScheduledTask, now: number): boolean {
+  if (!task || task.status !== "paused" || task.pauseReason !== "quota-exhausted") return false
+  return resumePausedTask(task, now)
+}
+
+export function applyPromptRefPause(
+  task: ScheduledTask,
+  options: { now: number; reason?: PromptPauseReason },
+): boolean {
+  if (!task || typeof options?.now !== "number" || !Number.isFinite(options.now) || options.now < 0) return false
+  const reason = isPromptPauseReason(options.reason) ? options.reason : "prompt-ref-missing"
+  // A one-time task run through runNow is pre-marked done before dispatch; a
+  // dangling reference must override that so the task stays repairable.
+  if (task.status === "paused" && isPromptPauseReason(task.pauseReason)) return false
+  task.status = "paused"
+  task.pauseReason = reason
+  delete task.pauseProviderID
+  task.pausedAt = options.now
+  return true
+}
+
+export function resumePromptRefPause(task: ScheduledTask, now: number): boolean {
+  if (!task || task.status !== "paused" || !isPromptPauseReason(task.pauseReason)) return false
+  return resumePausedTask(task, now)
+}
+
+export type ResolveTaskPromptResult =
+  | { ok: true; message: string; promptId?: string; revision?: string }
+  | { ok: false; reason: PromptPauseReason; promptId?: string }
+
+/**
+ * Resolve the text to dispatch for a task (015-21/015-22, D11). Legacy
+ * embedded prompts pass through unchanged; referenced prompts are read from
+ * the saved-prompt library through `lookup` (current text + revision),
+ * `{{variables}}` are substituted from the per-task reference, and the
+ * resolved identity is returned for the run-record snapshot. A missing
+ * library record (or unavailable lookup) is a dangling reference; a prompt
+ * whose required variables have no nonblank per-task value cannot render.
+ */
+export async function resolveTaskPrompt(
+  task: Pick<ScheduledTask, "prompt" | "promptRef">,
+  lookup?: PromptLookup,
+): Promise<ResolveTaskPromptResult> {
+  const promptRef = task?.promptRef
+  if (!promptRef?.promptId) {
+    return task?.prompt
+      ? { ok: true, message: task.prompt }
+      : { ok: false, reason: "prompt-ref-missing" }
+  }
+  const promptId = promptRef.promptId
+  if (!lookup) return { ok: false, reason: "prompt-ref-missing", promptId }
+  let record: ResolvedSavedPrompt | null | undefined
+  try {
+    record = await lookup(promptId)
+  } catch {
+    return { ok: false, reason: "prompt-ref-missing", promptId }
+  }
+  if (!record || record.id !== promptId || typeof record.body !== "string" || !record.body.trim() ||
+      typeof record.revision !== "string" || !record.revision.trim()) {
+    return { ok: false, reason: "prompt-ref-missing", promptId }
+  }
+  try {
+    const message = renderPrompt(record.body, promptRef.variables ?? {})
+    return { ok: true, message, promptId: record.id, revision: record.revision }
+  } catch {
+    return { ok: false, reason: "prompt-variable-missing", promptId }
+  }
 }
 
 export async function collectSessionIDs(
@@ -273,9 +422,10 @@ export async function runTask(
   task: TaskForExecution,
   deps: TaskRunDependencies,
   options: { busyPolicy?: ScheduledTask["busyPolicy"]; now?: number; message?: string } = {},
-): Promise<{ status: string; reason?: string; result?: unknown; sessionID?: string; error?: unknown }> {
+): Promise<{ status: string; reason?: string; result?: unknown; sessionID?: string; error?: unknown; promptId?: string; revision?: string }> {
   const busyPolicy = options.busyPolicy ?? task.busyPolicy ?? "queue"
   const now = Number.isFinite(options.now) ? options.now! : Date.now()
+  let snapshotFields: { promptId?: string; revision?: string } = {}
   try {
     const snapshot = await deps.inspect(task.targetSessionID)
     if (!snapshot || snapshot.activityVerified !== true || !Array.isArray(snapshot.background) ||
@@ -290,28 +440,45 @@ export async function runTask(
       await deps.persist(task)
       return { status: "skipped-busy" }
     }
+    // Resolve the prompt text after the idle-only gate and before sending,
+    // so a skipped busy run neither dispatches nor pauses a dangling task.
+    // An explicit message override (existing callers/tests) bypasses lookup.
+    let message = options.message
+    if (message === undefined) {
+      const resolved = await resolveTaskPrompt(task, deps.lookupPrompt)
+      if (!resolved.ok) {
+        appendRun(task, {
+          at: now, status: "paused", reason: resolved.reason,
+          sessionID: task.targetSessionID, promptId: resolved.promptId ?? task.promptRef?.promptId,
+        })
+        await deps.persist(task)
+        return { status: "paused", reason: resolved.reason, promptId: resolved.promptId ?? task.promptRef?.promptId }
+      }
+      message = resolved.message
+      snapshotFields = { promptId: resolved.promptId, revision: resolved.revision }
+    }
     if (deps.validateTarget) {
       const valid = await deps.validateTarget(task.targetSessionID)
       if (!valid) throw Object.assign(new Error("target session unavailable"), { code: "session-unavailable" })
     }
-    const result = await deps.send(task, options.message ?? task.prompt, {
+    const result = await deps.send(task, message ?? "", {
       delivery: !idle && busyPolicy === "queue" ? "queue" : "steer",
       destination: task.destination ?? "target",
     })
     appendRun(task, {
       at: now, status: "queued", reason: "accepted-by-session",
-      sessionID: result?.sessionID ?? task.targetSessionID,
+      sessionID: result?.sessionID ?? task.targetSessionID, ...snapshotFields,
     })
     await deps.persist(task)
-    return { status: "queued", result, sessionID: result?.sessionID ?? task.targetSessionID }
+    return { status: "queued", result, sessionID: result?.sessionID ?? task.targetSessionID, ...snapshotFields }
   } catch (error) {
     const unavailable = (error as { code?: unknown } | null)?.code === "session-unavailable"
     appendRun(task, {
       at: now, status: "failed", reason: unavailable ? "session-unavailable" : "execution-error",
-      sessionID: task.targetSessionID,
+      sessionID: task.targetSessionID, ...snapshotFields,
     })
     await Promise.resolve(deps.persist(task)).catch(() => {})
-    return { status: "failed", reason: unavailable ? "session-unavailable" : "execution-error", error }
+    return { status: "failed", reason: unavailable ? "session-unavailable" : "execution-error", error, ...snapshotFields }
   }
 }
 
@@ -385,7 +552,9 @@ export function createTaskRunner<T extends {
         if (!inflight.has(task.id)) continue
         try {
           const result = await execute(task)
-          if (task.schedule?.type === "once") task.status = "done"
+          // An execution may pause the task (e.g. dangling prompt reference);
+          // a paused one-time task stays paused for repair, not done.
+          if (task.schedule?.type === "once" && task.status === "active") task.status = "done"
           if (result?.status === "queued" || result?.status === "failed") notify(task, result)
           write(tasks)
         } finally {

@@ -83,7 +83,7 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(panel).toContain("filterScheduledTasks")
     expect(panel).toContain("listScheduledTaskTags")
     expect(panel).toContain('type="search"')
-    expect(panel).toContain('class="scheduled-prompts-filters"')
+    expect(panel).toContain('class="scheduled-prompts-filters toolkit-prompt-filters"')
     expect(panel).toContain('class="scheduled-prompts-filtered-count"')
     expect(panel).toContain('class="scheduled-prompts-tags"')
     expect(panel).toContain('count: tasks().length')
@@ -91,6 +91,17 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(editor).toContain("tags: nextTags")
     expect(editor).toContain("setTags")
     expect(contract).toMatch(/tags:\s*Schema\.optional\(Schema\.Array\(Schema\.String\)\)/)
+  })
+
+  it("uses the same visible tag-filter selection and shared layout as reusable prompts", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const reusable = source("../src/reusable-prompts/ui/manager.tsx")
+
+    expect(panel).toContain('class="scheduled-prompts-filters toolkit-prompt-filters"')
+    expect(reusable).toContain('class="reusable-prompts-filters toolkit-prompt-filters"')
+    expect(panel).toContain("<PromptTagFilter")
+    expect(reusable).toContain("<PromptTagFilter")
+    expect(source("../src/ui/prompt-surfaces.tsx")).toContain("tagFilterOption(props.activeTag)")
   })
 
   it("matches scheduled/reusable root padding and compact panel spacing", () => {
@@ -148,7 +159,8 @@ describe("scheduled prompt session picker and panel layout", () => {
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
     const shared = source("../src/ui/prompt-surfaces.tsx")
 
-    expect(panel).toMatch(/<PromptDisclosure showLabel=\{props\.t\("message\.label"\)\}>\s*\{task\.prompt\}\s*<\/PromptDisclosure>/)
+    expect(panel).toMatch(/<Show when=\{!task\.promptRef\}>[\s\S]*?<PromptDisclosure showLabel=\{props\.t\("message\.label"\)\}>\{task\.prompt\}<\/PromptDisclosure>/)
+    expect(panel).toMatch(/<Show when=\{task\.promptRef\}>[\s\S]*?savedPromptById\(promptRef\(\)\.promptId\)\?\.title \?\? promptRef\(\)\.promptId/)
     expect(panel.match(/task\.prompt\b/g)).toHaveLength(1)
     expect(shared).toMatch(/<details class="toolkit-prompt-disclosure" onToggle=\{\(event\) => setIsOpen\(event\.currentTarget\.open\)\}>\s*<summary>\{isOpen\(\) \? props\.hideLabel \?\? props\.showLabel : props\.showLabel\}<\/summary>\s*<pre[^>]*>\{props\.children\}<\/pre>/)
   })
@@ -221,7 +233,7 @@ describe("scheduled prompt session picker and panel layout", () => {
     const editor = source("../src/scheduled-prompts/ui/editor.tsx")
     expect(editor).toMatch(/UI\.TextInput[^>]*label=\{props\.t\("form\.searchChats"\)\}/)
     expect(editor).toMatch(/<select name="session"[^>]*aria-label=\{props\.t\("form\.chat"\)\}/)
-    const picker = editor.match(/<div class="scheduled-prompts-session-picker">([\s\S]*?)<\/div>\s*<label>/)?.[1] ?? ""
+    const picker = editor.match(/<div class="scheduled-prompts-session-picker">([\s\S]*?)<\/div>\s*<div class="scheduled-prompts-session-picker scheduled-prompts-saved-picker">/)?.[1] ?? ""
     expect(picker).toContain('<UI.TextInput')
     expect(picker).toContain('<select name="session"')
     expect(picker).not.toContain("<label>")
@@ -236,6 +248,66 @@ describe("scheduled prompt session picker and panel layout", () => {
     expect(settings).toMatch(/pausada com o motivo e pode ser retomada manualmente/)
     expect(settings).toMatch(/Sem prova de atribuição à cota, nada é pausado/)
     expect(settings).not.toMatch(/Indisponível até que a atribuição/)
+  })
+
+  it("offers a searchable saved-prompt picker with per-variable fields for new tasks", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const contract = source("../src/scheduled-prompts/contract.ts")
+
+    for (const [surface, key] of [
+      [editor, "form.searchSavedPrompts"], [editor, "form.noSavedPrompts"],
+      [editor, "form.noMatchingSavedPrompts"], [editor, "form.chooseSavedPrompt"],
+      [editor, "form.savedPrompt"], [editor, "form.promptVariables"],
+      [editor, "panel.tagFilter"], [editor, "panel.allTags"],
+    ] as const) {
+      expect(surface).toContain(`"${key}"`)
+    }
+    expect(editor).toContain("filterSavedPromptSummaries")
+    expect(editor).toMatch(/<select name="savedPrompt"[^>]*required=\{!isLegacyTask\(\)\}/)
+    expect(editor).toContain("label={`{{${name}}}`}")
+    // The free-text textarea survives only for editing a legacy embedded task.
+    expect(editor).toMatch(/<Show when=\{!selectedPromptId\(\) && props\.task\?\.prompt\}>[\s\S]*?<textarea name="prompt"/)
+    expect(panel).toContain("input.promptRef?.promptId")
+    expect(panel).toContain("savedPrompts?:")
+    expect(contract).toMatch(/savedPrompts:\s*\{ output:/)
+    expect(contract).toMatch(/promptRef: Schema\.optional\(PromptRef\)/)
+    expect(contract).toMatch(/promptId: Schema\.optional\(Schema\.String\), revision: Schema\.optional\(Schema\.String\)/)
+  })
+
+  it("converts a legacy task through the scheduled main contract", () => {
+    const editor = source("../src/scheduled-prompts/ui/editor.tsx")
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const contract = source("../src/scheduled-prompts/contract.ts")
+    const main = source("../src/scheduled-prompts/main.ts")
+
+    expect(editor).toContain('"form.convertLegacy"')
+    expect(editor).toContain("onConvertLegacy")
+    expect(panel).toContain("convertLegacy({ id: task.id })")
+    expect(contract).toMatch(/convertLegacy:\s*\{/)
+    expect(main).toContain("convertLegacy: async")
+    expect(main).toContain("title: task.title")
+  })
+
+  it("flags dangling prompt references with a repair path and shows run snapshots", () => {
+    const panel = source("../src/scheduled-prompts/ui/panel.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(panel).toContain("isDanglingPromptRef")
+    expect(panel).toContain('"task.promptRefMissing"')
+    expect(panel).toContain('"task.repair"')
+    expect(panel).toMatch(/task\.pauseReason === "prompt-ref-missing"/)
+    expect(panel).toContain('"prompt-ref-missing": "reason.prompt-ref-missing"')
+    expect(panel).toContain('"prompt-variable-missing": "reason.prompt-variable-missing"')
+    expect(panel).toMatch(/run\.promptId[\s\S]*?history\.prompt/)
+    expect(panel).toMatch(/run\.revision/)
+    for (const key of [
+      "reason.prompt-ref-missing", "reason.prompt-variable-missing", "task.promptRefMissing",
+      "task.repair", "history.prompt", "history.revision", "form.savedPromptMissing",
+      "form.convertLegacyHint", "error.convertFailed", "error.savedPrompts",
+    ]) {
+      expect(register).toContain(`"${key}"`)
+    }
   })
 
   it("shows the localized quota pause reason without changing resume behavior", () => {

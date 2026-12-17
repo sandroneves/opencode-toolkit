@@ -1,17 +1,22 @@
-# Reusable prompts
+# Prompts salvos (saved prompts)
 
 > **Runtime validation pending:** The feature is implemented in this source
 > tree, but its OpenCode Desktop GUI behavior has not yet been verified. The
 > instructions below describe the intended implementation; do not treat
 > Desktop or visual compatibility as confirmed.
 
-Reusable prompts are personal Markdown templates available across chats. The
-library is separate from scheduled prompts: it has no schedule, destination,
-automatic execution, or send action.
+Prompts salvos (saved prompts) are personal Markdown templates available
+across chats. The library itself has no schedule or destination, but
+scheduled prompts may **reference** a saved prompt instead of storing their
+own text (Update 015): the schedule stores the prompt reference and per-task
+variable values, resolves the current text at dispatch time, and records
+the resolved revision in the run history. A reference to a deleted prompt
+pauses the task with a repair path instead of sending anything. Meeting
+capture artifact templates likewise reference saved prompts.
 
 ## Manage the library
 
-Manage the library in the right-side **Reusable Prompts** panel. Open a
+Manage the library in the right-side **Prompts salvos** panel. Open a
 conversation, then choose it from the panel launcher or press `Ctrl+Alt+U`.
 The Settings page was removed in Update 010-15. Create, edit, or delete a
 template in the panel. Titles are required and unique without regard to case;

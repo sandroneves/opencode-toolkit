@@ -510,3 +510,25 @@ registry/plan/history; record remaining limitations.
   Desktop validation remains explicitly unverified; this is not a claim of
   full visual/runtime verification. No install, commit, publish, or push was
   performed.
+
+## Post-closeout follow-up — prompt tag-filter parity (2026-12-17)
+
+- Shared the tag selector and its non-empty “All tags” value encoding between
+  reusable and scheduled prompts, aligned the localized selector labels, and
+  centralized right-aligned responsive filter layout.
+- Owner confirmed that the dropdowns should share presentation and behavior,
+  while each keeps the tags belonging to its own collection.
+- Regression reproduction: `npm test -- tests/reusable-prompts-ui.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts`
+  — exit 1 before the fix; the shared codec was missing, scheduled prompt
+  markup/layout did not match the reusable selector, and pt-BR labels differed.
+- `npm test -- tests/reusable-prompts-ui.test.ts tests/scheduled-prompts-ui.test.ts tests/i18n.test.ts`
+  — exit 0, 3 files / 85 tests passed.
+- `npm run typecheck` — exit 0.
+- `npm test -- --maxWorkers=1` — exit 0, 51 files passed; 586 tests passed,
+  1 skipped (587 total).
+- `npm run build:gui` — exit 0; Vite built `dist/gui-experimental.cjs`
+  (460.77 kB, 128.02 kB gzip).
+- `git diff --check` — exit 0.
+- Desktop verification remains unperformed. Owner validation: open both prompt
+  panels, confirm “All tags” is visible while each selector is closed, the
+  selectors align at the right edge, and the controls stack in a narrow panel.
