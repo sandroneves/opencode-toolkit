@@ -183,6 +183,8 @@ replayed.
 
 Provider footer anchoring, group and tab appearance still require Desktop
 validation, including both themes and narrow/zoomed layouts.
+The quota heading uses the same neutral title/subtitle and divider treatment
+as the detailed usage view.
 
 If no account is eligible, the same per-provider policy applies: stop with a
 quota notice (default), ask which exact provider/model to use, or prepare a

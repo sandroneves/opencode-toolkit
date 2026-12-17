@@ -45,6 +45,18 @@ test("partial query status is footer-only and keeps other dashboard state indica
   assert.match(dashboard, /<Show when={showError\(\)}>[\s\S]*?props\.account\.error/)
 })
 
+test("quota heading uses the detailed-usage neutral header and divider treatment", () => {
+  const quotaHeader = css.match(/\.codex-header\s*\{([^}]+)\}/)?.[1] ?? ""
+  const usageHeader = css.match(/\.codex-analytics-head\s*\{([^}]+)\}/)?.[1] ?? ""
+
+  assert.match(quotaHeader, /border-bottom:\s*1px solid var\(--v2-border-border-muted\)/)
+  assert.match(usageHeader, /border-bottom:\s*1px solid var\(--v2-border-border-muted\)/)
+  assert.doesNotMatch(quotaHeader, /background:/)
+  assert.match(quotaHeader, /align-items:\s*center/)
+  assert.match(quotaHeader, /padding:\s*14px/)
+  assert.match(dashboard, /<div class="codex-title">[\s\S]*?<div class="codex-subtitle">/)
+})
+
 test("OpenRouter quota metric has a translated key-spending-limit accessible label", () => {
   const windows = dashboard.match(/function accountWindows\([\s\S]*?\n\}/)?.[0]
   assert.ok(windows, "expected the account window label builder")

@@ -339,3 +339,19 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
 - **Next action:** Owner checks the quota footer in Desktop while expanding
   and collapsing groups, including a short panel where the account body must
   scroll.
+
+## 2026-12-17 — Post-closeout quota heading parity
+
+- **Situation:** The owner requested the Cotas title/subtitle heading match
+  the detailed Usage heading, specifically without a differently colored
+  horizontal band.
+- **Change:** Reused the existing title/subtitle classes and aligned the
+  quota header with detailed Usage: neutral background, shared muted divider,
+  centered header contents, and matching 14px inset.
+- **Verification:** Added a regression assertion for the neutral surface,
+  divider, alignment, and inset. Initial test failed because the quota header
+  still had its own background band. The focused provider tests passed 26
+  cases; the full suite passed 54 files / 605 tests with 1 skipped, and
+  typecheck, GUI build, and diff check passed (exact commands in
+  `execution.md`). Desktop visual comparison remains unverified.
+- **Next action:** Owner compares the two headings in Desktop, in both themes.

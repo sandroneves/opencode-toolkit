@@ -25,12 +25,11 @@
 .codex-header {
   display: flex;
   flex: none;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 12px;
+  padding: 14px;
   border-bottom: 1px solid var(--v2-border-border-muted);
-  background: var(--v2-background-bg-layer-01);
 }
 
 .codex-header-main {

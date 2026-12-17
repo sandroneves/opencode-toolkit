@@ -551,3 +551,21 @@ registry/plan/history; record remaining limitations.
 - Desktop rendering remains unverified. Owner validation: open the quota
   panel, expand/collapse **Em uso**, and confirm only the account scroller
   changes height while the status/actions remain at the panel bottom.
+
+## Post-closeout follow-up — quota heading parity (2026-12-17)
+
+- Matched the Cotas header to detailed usage: shared title/subtitle treatment,
+  neutral panel surface, muted divider, centered header contents, and 14px
+  inset; removed the distinct background band.
+- Regression reproduction: `npm test -- tests/provider-usage-ui-adoption.test.ts -t "quota heading uses the detailed-usage"`
+  — exit 1 before the fix because `.codex-header` had a separate surface
+  background and misaligned header treatment.
+- `npm test -- tests/provider-usage-ui-adoption.test.ts tests/provider-usage-layout.test.ts tests/update-014-provider-groups.test.ts`
+  — exit 0, 3 files / 26 tests passed.
+- `npm test -- --maxWorkers=1` — exit 0, 54 files passed; 605 tests passed,
+  1 skipped (606 total).
+- `npm run typecheck` — exit 0.
+- `npm run build:gui` — exit 0; Vite built `dist/gui-experimental.cjs`
+  (484.77 kB, 135.09 kB gzip).
+- `git diff --check` — exit 0.
+- Desktop screenshot comparison remains unverified.
