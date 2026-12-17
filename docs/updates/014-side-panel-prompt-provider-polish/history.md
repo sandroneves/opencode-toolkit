@@ -271,3 +271,23 @@ credentials, prompts, transcripts, and sensitive user data out of this file.
   were made. Installation, commit, publishing, and push remain outside scope.
 - **Next action:** None for the local source scope. The owner may perform the
   Desktop cases listed in `execution.md`.
+
+## 2026-12-16 — Post-closeout storage-cleanup crash fix
+
+- **Status:** remains `completed` for Update 014's local source scope.
+- **Situation:** The owner shared a Desktop screenshot of a Toolkit runtime
+  exception. Stack inspection located it in the existing storage-cleanup
+  settings labels, not in the new Update 014 panel-tab labels.
+- **Root cause and fix:** Cleanup category IDs `orphan-keys` and `tool-output`
+  were interpolated into storage translation keys, while the catalog only
+  defined camelCase variants. Portuguese rendering indexed a missing
+  translation array at locale slot `1`. Added localized keys matching both
+  category IDs and regression coverage for all five cleanup categories.
+- **Verification:** The focused i18n test reproduced the exact TypeError
+  before the fix (two category cases failed) and passed all five category
+  cases afterward. `npm test -- tests/i18n.test.ts` passed (28 tests);
+  `npm test -- --maxWorkers=1` passed 43 files / 484 tests, with 1 skipped;
+  `npm run typecheck` and `npm run build:gui` passed. Desktop reload/manual
+  confirmation was not performed; the rebuilt artifact was not installed.
+- **Next action:** Owner reloads the rebuilt Toolkit and confirms the
+  scheduled-cleanup category switches render without a runtime error.

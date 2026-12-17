@@ -81,6 +81,20 @@ the first interpretation was wrong):
    meeting, a user-defined prompt generates the meeting artifact(s): the
    detailed minutes ("ata") and a step-by-step process map; possibly other
    forms by meeting purpose.
+9. **Prompt library as the single source (added 2026-12-16 during plan
+   review).** The owner supplied an example of the desired generated
+   document — a technical-procedure artifact with numbered sections,
+   evidence/reference tables, explicit criteria (including a regression
+   criterion), a step-by-step with code blocks and expected results,
+   alternatives, a test-script table, technical considerations,
+   publication/rollback guidance, an explicit "models, not executed"
+   disclaimer, and references — and asked that this model be convertible
+   into a prompt saved in Reusable Prompts and used from there. The owner
+   also proposed that Scheduled Prompts point to Reusable Prompts by
+   reference instead of storing prompt text inside each scheduled task.
+   Disposition: decision D11 and open question Q6 (§3). The example's
+   client content is not reproduced in these records; only its document
+   anatomy is used, as a seed-template structure.
 
 Open points from the original request that discussion settled or reframed:
 "sincerity evaluation" of people was challenged on scientific and LGPD
@@ -235,7 +249,12 @@ Repository recon (2026-12-16, read-only) established:
   provider quota pause (`failoverPrepareScheduled`, decision at
   `src/provider-usage/server.ts:367-383`). There is no attachment/multimodal
   path in this dispatch — transcripts travel as text; screen prints are
-  referenced by path/timestamp, not sent as images, in V1.
+  referenced by path/timestamp, not sent as images, in V1. Today scheduled
+  tasks embed their prompt text (`ScheduledTask.prompt`,
+  `src/scheduled-prompts/types.ts:17`) and `RunRecord` stores no prompt
+  snapshot (`types.ts:6-12`), while reusable-prompt records already carry
+  `id` + `revision` (`src/reusable-prompts/store.ts:41-43`) — the identity
+  a reference-by-id design needs (see D11).
 - **Job pattern.** The storage backup's fire-and-forget cancellable job with
   progress polling (`src/storage-usage/server.ts:347-409`, GUI poll at
   `src/gui.tsx:263-277`) is the reusable shape for transcription/generation
@@ -337,7 +356,8 @@ External feasibility recon (2026-12-16, official docs first) established:
 | D4. Auto-start = UIA content markers + end-debounce; no calendar in V1 | Title/process detection; calendar-triggered | Title-only is refuted; process presence is all-day. Content markers distinguish lobby from joined call. Calendar adds a tenant-consent story for an "armed" signal only — deferred. |
 | D5. Window-scoped capture, settled keyframes only, no retained video | Full-desktop video; 1 fps retention | Process prints are the deliverable; window scope limits incidental capture, keyframes cut storage ~10×, and the rolling buffer is deleted after diffing. Presenter-mode target switch needs one-click user confirm (no Teams API for the picked HWND). |
 | D6. Local batch STT (faster-whisper or whisper.cpp, spike-chosen) | Cloud STT; realtime captions-only pipeline | Batch fits post-meeting artifact generation, keeps audio on-machine, and reuses the cancellable-job pattern. Realtime chunked captions are a later add-on (silence-hallucination risk without VAD). |
-| D7. Artifacts via existing text-only session dispatch + idle/quota guards; map-reduce + timestamp citations; templates owner-editable per meeting type | New provider-specific generation path; images sent to a vision model | Reuses proven quota-pause/idle-only behavior; prints are referenced by timestamp/path. Drafts stay *provisional* until the speaker mapping is human-confirmed. |
+| D7. Artifacts via existing text-only session dispatch + idle/quota guards; map-reduce + timestamp citations; templates owner-editable per meeting type **as Reusable Prompts referenced by id** (D11) | New provider-specific generation path; images sent to a vision model; a second template store inside meeting-capture | Reuses proven quota-pause/idle-only behavior; prints are referenced by timestamp/path. Drafts stay *provisional* until the speaker mapping is human-confirmed. Templates live only in the Reusable Prompts library — meeting-capture stores references, never copies (D11). |
+| D11. Reusable Prompts library is the single source of truth for prompt text; scheduled tasks and capture jobs reference prompts by `id` (+ `revision` snapshot per run) instead of embedding text | Keep embedded prompt text per scheduled task (current, `types.ts:17`) | One edit propagates to manual composer use, schedules, and meeting artifacts — the owner's stated goal. Costs and safeguards: delete/rename leaving a dangling reference ⇒ task pauses with reason and a repair picker (reusing the quota-pause pattern), never silent failure; silent content change ⇒ the resolved text/revision is snapshotted into each run record for audit; legacy embedded tasks keep working unchanged, with an optional later "convert to reusable" action. **Sequencing:** capture-side referencing is in this update (`015-15`); the scheduled-side refactor touches the same types/editor Update 014 is actively changing, so it is recorded here as the agreed direction and scheduled as a follow-up after 014 settles (Q6) — not bundled into 015. Subject to plan approval. |
 | D8. "Sincerity" evaluation rejected; commitment tracking instead | Build sincerity/stress scoring; drop people-tracking entirely | Deception inference from voice/text has no scientific basis and creates LGPD/behavioral harms. The owner's actual daily need — per-developer done/in-progress/to-do and attention points, accumulated across days — is observable and is exactly what the daily register + panel provide. **Subject to plan approval.** |
 | D9. Store under `userData/opencode-toolkit/meetings/<projectKey>/`; audio short-retention, transcripts/artifacts long-lived; `ctx.storage` holds only a small index | Meeting folders inside each project workspace; audio retained indefinitely | Bounded store reuses confinement/atomic-write hygiene and keeps client material out of repos by default. Trade-off: records don't travel with a cloned workspace — accepted for V1, revisit if the owner wants export. Proposal: audio deleted N days after artifacts are confirmed (default 7, configurable) — owner confirms at approval. |
 | D10. Passwords-never-on-screen is owner context, not a mechanism | Treat screen capture as credential-risky and exclude screens | Owner states passwords are never typed/visible in these calls. Design still minimizes exposure (window scope, keyframes only, local storage), but the feature does not depend on redaction machinery in V1. |
@@ -378,6 +398,10 @@ External feasibility recon (2026-12-16, official docs first) established:
 - **Q5 (approval):** Audio-retention default (proposal: delete 7 days after
   artifacts confirmed) and D8's substitution of commitment tracking for
   sincerity evaluation.
+- **Q6 (sequencing, owner opinion requested 2026-12-16):** D11's
+  scheduled-side reference refactor — confirmed direction, but executed
+  only after Update 014's scheduled-model changes settle, as its own
+  follow-up task/update. Does not block 015's capture-side referencing.
 
 ## 4. Phases and acceptance criteria
 

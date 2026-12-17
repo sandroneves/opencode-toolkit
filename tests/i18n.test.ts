@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { catalogs, connectedAccountCountLabel, promptCountLabel, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, translate, translateText } from "../src/i18n"
+import { catalogs, connectedAccountCountLabel, promptCountLabel, providerUsageKeys, reusablePromptKeys, scheduledPromptKeys, storageText, translate, translateText } from "../src/i18n"
 
 const canonicalScheduledPromptKeys = [
   "panel.title", "panel.description", "panel.refresh", "panel.create", "panel.empty", "panel.aria",
@@ -109,6 +109,17 @@ describe("translate", () => {
     expect(connectedAccountCountLabel("en", 2)).toBe("2 accounts")
     expect(connectedAccountCountLabel("pt-BR", 1)).toBe("1 conta")
     expect(connectedAccountCountLabel("pt-BR", 2)).toBe("2 contas")
+  })
+
+  it.each([
+    ["staging", "Instalações abandonadas em preparação"],
+    ["generations", "Gerações excedentes de plugins"],
+    ["orphan-keys", "Caches de plugins não referenciados"],
+    ["tool-output", "Saída de ferramentas antiga"],
+    ["logs", "Logs antigos ou grandes demais"],
+  ])("translates the scheduled-cleanup category %s", (category, expected) => {
+    const key = `storage.cleanup.${category}` as Parameters<typeof storageText>[1]
+    expect(storageText("pt-BR", key)).toBe(expected)
   })
 
   it("uses provider-neutral copy after activating an account", () => {

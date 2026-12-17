@@ -485,11 +485,16 @@ registry/plan/history; record remaining limitations.
   out at the default 5-second limit during the parallel run.
 - `npm test -- tests/quota-adapters.test.ts` — exit 0, 19 tests passed in
   isolation; the timeout was not reproduced in that file-only run.
-- `npm test -- --maxWorkers=1` — exit 0, 43 files passed; 479 tests passed,
-  1 skipped (480 total).
+- Regression reproduction: `npm test -- tests/i18n.test.ts -t "scheduled-cleanup category"`
+  — exit 1 before the fix; the `orphan-keys` and `tool-output` cases threw
+  `TypeError: Cannot read properties of undefined (reading '1')`.
+- After the fix, the same focused command passed 5 cases; full
+  `npm test -- tests/i18n.test.ts` passed 28 tests.
+- `npm test -- --maxWorkers=1` — exit 0, 43 files passed; 484 tests passed,
+  1 skipped (485 total).
 - `npm run typecheck` — exit 0.
-- `npm run build:gui` — exit 0; Vite built `dist/gui-experimental.cjs`
-  (368.81 kB, 101.05 kB gzip).
+- `npm run build:gui` — exit 0; Vite built the final
+  `dist/gui-experimental.cjs` (369.42 kB, 101.08 kB gzip).
 - No Desktop or installed-host validation was performed.
 
 ## Final checkpoint
