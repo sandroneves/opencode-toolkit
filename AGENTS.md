@@ -23,6 +23,16 @@ phases, has dependencies, changes data or public/runtime contracts, carries
 meaningful risk, or needs to survive interruption. Keep small, low-risk,
 localized changes proportional; do not create a plan just to satisfy process.
 
+### Dedicated sessions for separate updates
+
+When a new numbered update is raised while the current session is dedicated to
+another update, keep the current session and its title bound to the existing
+update. Do not rename or repurpose it, and do not plan or execute two separate
+update IDs in the same dedicated session. Create or use a separate top-level
+chat for the new update, then apply that update's title convention there. If
+the available tools cannot create a separate top-level chat, ask the owner to
+open one; do not substitute a subagent or rename the current session.
+
 For each planned update:
 
 1. Reserve the next permanent, zero-padded numeric ID in
@@ -174,8 +184,8 @@ For non-trivial work:
 
 - Derive verification from acceptance criteria. Do not defer all tests until
   the end of a multi-step change.
-- Use commands that exist in `package.json`; currently documented scripts
-  include `npm test`, `npm run typecheck`, and `npm run build:gui`. Recheck the
+- Use commands that exist in `package.json`; current scripts include
+  `npm test`, `npm run typecheck`, and `npm run check:gui`. Recheck the
   manifest before relying on them.
 - Record exact commands, outcomes, exit status, and any manual checks in the
   update execution record. Distinguish local implementation, automated tests,

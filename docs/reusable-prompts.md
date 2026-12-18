@@ -16,9 +16,8 @@ capture artifact templates likewise reference saved prompts.
 
 ## Manage the library
 
-Manage the library in the right-side **Prompts salvos** panel. Open a
-conversation, then choose it from the panel launcher or press `Ctrl+Alt+U`.
-The Settings page was removed in Update 010-15. Create, edit, or delete a
+Manage the library in the native right-side **Saved prompts** panel. Open a
+conversation, then choose it from the host panel launcher. Create, edit, or delete a
 template in the panel. Titles are required and unique without regard to case;
 lists sort alphabetically. Tags are optional, free-form, trimmed, and
 deduplicated without regard to case. The manager supports title search and one
@@ -31,8 +30,14 @@ independent of the active search or tag filter.
 Each template is stored as a separate UTF-8 `.md` file under:
 
 ```text
-<OpenCode Desktop userData>/opencode-toolkit/prompts/
+<App.PluginDataDir()>/prompts/
 ```
+
+The host supplies the app data directory; Toolkit does not choose or expose an
+absolute profile path. Files from the former Desktop `userData` location are
+not moved automatically. Use the Guided import panel to preview and import
+recognized local Toolkit data after verifying a backup. Import does not delete
+the source files.
 
 The filename is a stable generated identifier, not the prompt title. A file
 uses YAML front matter for `title` and `tags`; the remaining text is its
@@ -55,15 +60,12 @@ not a supported workflow.
 
 ## Insert a prompt into a draft
 
-The implementation offers these entry points:
+The native implementation offers these entry points:
 
-1. Open **Actions** in the session header, choose **Saved prompts**, and select
-   a template.
-2. Type `/prompt` and select the Toolkit prompt-picker entry from the inline
-   slash menu. Selecting the entry is the supported gesture; typing `/prompt`
-   and pressing Enter is not promised to open the picker. A command with the
-   same slash name may exist in a workspace.
-3. Select **Use** from the right-side manager.
+1. Type `/prompt` and select the Toolkit **Insert a saved prompt** command from
+   the host's slash-command menu. A workspace command with the same slash name
+   may also be present; choose the Toolkit entry.
+2. Select **Use** from the right-side manager.
 
 The picker can search titles and filter by one exact tag. A template containing
 `{{name}}` asks for one required multiline value for each distinct marker, in
@@ -92,20 +94,17 @@ The library does not read or modify scheduled-prompt records. Removing the
 Toolkit does not automatically remove prompt files. Deleting files from the
 library is a user-managed data operation.
 
-The store rejects traversal and pre-existing symlink/junction paths that
-resolve outside Desktop `userData`. Its path-based filesystem checks do not
-prevent a hostile process running as the same user from racing an operation by
-replacing paths concurrently; V1 assumes the Desktop `userData` tree is not
-being modified adversarially during a library operation.
+The local helper rejects traversal and unsafe symlink paths under the
+host-provided app data directory. These path checks do not prevent a hostile
+process running as the same user from racing an operation by replacing paths
+concurrently; V1 assumes the app data tree is not being modified adversarially
+during a library operation.
 
 ## Verification status
 
-The source and automated tests were validated locally. The user waived the
-isolated Desktop compatibility gate for source-only update 005 completion. The
-user reports passing the documented manual scenarios on the updated build:
-opening the picker from Actions, seeing its heading once, inserting a
-variable-filled prompt without sending, and using `/prompt` and the side-panel
-Use action. The removal of the Settings entry, slash-command collisions, focus
-restoration, actual profile-path isolation, and broader visual/host
-compatibility remain unverified in the installed Desktop; the manual result is
-user-reported, not an agent-run test.
+The earlier Solid GUI source and automated tests were validated locally. The
+user-reported manual scenarios for that implementation predate the native GUI
+migration and do not validate the current native contract or Desktop runtime.
+The current native picker, import flow, host capability behavior, and profile
+data isolation remain unverified in the installed Desktop; no agent-run visual
+or runtime test is claimed.

@@ -1,7 +1,7 @@
-import { defineConfig } from "vite"
-import { gui } from "@opencode/plugin/gui/vite"
+import { defineConfig } from "vitest/config"
 
-export default defineConfig(({ mode }) => ({
-  // Vitest needs real modules for IPC/storage codec tests, not Desktop externals.
-  plugins: mode === "test" ? [] : [gui()],
-}))
+export default defineConfig({
+  test: {
+    environment: "node",
+  },
+})

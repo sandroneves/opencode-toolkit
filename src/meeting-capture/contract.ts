@@ -1,14 +1,12 @@
-import { Ipc } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
+import { defineContractDescriptor } from "../contract-descriptor"
 import type { MeetingType } from "./types"
 
 /**
- * Renderer <-> main IPC contract for meeting capture (Update 015, task 015-09).
+ * Renderer <-> main data contract for meeting capture (Update 015, task 015-09).
  *
- * Mirrors `src/scheduled-prompts/contract.ts`: Effect `Ipc.define` with
- * schemas cast through method definitions, payloads are JSON metadata only.
- * Media bytes (audio, frames) never cross IPC — files live in the meeting
- * store and only paths/metadata travel here.
+ * Payloads are JSON metadata only. Media bytes (audio, frames) never cross
+ * IPC — files live in the meeting store and only paths/metadata travel here.
  */
 
 export const CAPTURE_STATES = ["idle", "armed", "recording", "paused", "processing"] as const
@@ -198,7 +196,7 @@ export interface MeetingCaptureApi {
   cancelJob(input: { jobId: string }): Promise<{ jobId: string; cancelled: boolean }>
 }
 
-export const MeetingCapture = Ipc.define({
+export const MeetingCapture = defineContractDescriptor({
   id: "opencode-toolkit.meeting-capture",
   methods: {
     getState: { output: MeetingCaptureStateSchema as any },

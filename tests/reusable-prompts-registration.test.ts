@@ -34,17 +34,6 @@ describe("reusable prompt GUI registration", () => {
     expect(registration).toMatch(/ctx\.add\(Command,[\s\S]*?featured:\s*true/)
   })
 
-  it("adds saved prompts to the Actions menu and runs the registered command", () => {
-    const gui = source("../src/gui.tsx")
-    const actionsMenu = gui.slice(
-      gui.indexOf('at: "session.header"'),
-      gui.indexOf('at: "session.location.menu"'),
-    )
-
-    expect(actionsMenu).toContain('label: t("menu.reusablePrompts")')
-    expect(actionsMenu).toContain('ctx.commands.run(`${ctx.id}.reusable-prompts-open`)')
-  })
-
   it("does not repeat the modal title and description inside the picker", () => {
     const registration = source("../src/reusable-prompts/ui/register.tsx")
     const invocationUi = source("../src/reusable-prompts/ui/invocation.tsx")
@@ -150,12 +139,5 @@ describe("reusable prompt GUI registration", () => {
     expect(registration).toContain("const useInCurrentChat = (prompt: PromptRecord) => beginPrompt(capturePromptOrigin(ctx.sessions.current()), prompt)")
     expect(registration).toContain(".then(changes.recordChanged, notifyHistoryFailure)")
     expect(registration).toContain("if (insertAndRecordUse(origin, prompt, text)) dialog.close()")
-  })
-
-  it("registers the per-user file store only in the GUI main entry", () => {
-    const gui = source("../src/gui.tsx")
-
-    expect(gui).toContain("reusablePromptsMain")
-    expect(gui).toMatch(/guiMainSetups[^\n]*reusablePromptsMain/)
   })
 })

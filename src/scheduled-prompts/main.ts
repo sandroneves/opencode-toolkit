@@ -141,7 +141,12 @@ async function inspectEndpointSession(client: Client, targetSessionID: string, i
 }
 
 type MainDependencies = {
-  storage: { value: ScheduledTask[]; set(value: ScheduledTask[]): void }
+  storage: {
+    value: ScheduledTask[]
+    set(value: ScheduledTask[]): void
+    import?(value: ScheduledTask[], preserved: unknown[]): void
+    hasUnrecognizedID?(id: string): boolean
+  }
   endpoints: Map<string, Client>
   timers?: { setInterval(callback: () => void, milliseconds: number): unknown; clearInterval(handle: unknown): void }
   now?: () => number
@@ -443,6 +448,26 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       deps.storage.set(next)
       tasks = next
     },
+    validateImportTasks: (records: readonly unknown[]) => {
+      if (disposed) throw new Error("scheduler is disposed")
+      if (!Array.isArray(records)) throw new TypeError("imported tasks")
+      if (inFlight.size > 0) throw new Error("tasks are in flight")
+
+      const ids = new Set<string>()
+      for (const record of records) {
+        const raw = record && typeof record === "object" && !Array.isArray(record)
+          ? record as Record<string, unknown>
+          : undefined
+        const id = typeof raw?.id === "string" && raw.id ? raw.id : undefined
+        if (!id || ids.has(id) || tasks.some((task) => task.id === id) || deps.storage.hasUnrecognizedID?.(id)) {
+          throw new TypeError("invalid imported task")
+        }
+        ids.add(id)
+        const shouldPause = raw.status === "active" || raw.status === undefined
+        const candidate = shouldPause ? { ...raw, status: "paused" } : raw
+        normalizeTask(candidate as TaskInput, now(), "restore")
+      }
+    },
     pause: ({ id, paused }: { id: string; paused: boolean }) => {
       assertAvailable(id)
       const task = tasks.find((item) => item.id === id)
@@ -469,6 +494,51 @@ export function createScheduledPromptsMain(deps: MainDependencies) {
       const next = tasks.map((item) => item === task ? updated : item)
       deps.storage.set(next)
       tasks = next
+    },
+    importTasks: (records: readonly unknown[]) => {
+      if (disposed) throw new Error("scheduler is disposed")
+      if (!Array.isArray(records)) throw new TypeError("imported tasks")
+      if (inFlight.size > 0) throw new Error("tasks are in flight")
+
+      const ids = new Set<string>()
+      const imported: ScheduledTask[] = []
+      const preserved: unknown[] = []
+      let paused = 0
+      for (const record of records) {
+        const raw = record && typeof record === "object" && !Array.isArray(record)
+          ? record as Record<string, unknown>
+          : undefined
+        const shouldPause = raw?.status === "active" || raw?.status === undefined
+        const candidate = raw && shouldPause ? { ...raw, status: "paused" } : raw
+        const id = typeof raw?.id === "string" && raw.id ? raw.id : undefined
+        if (!id) {
+          preserved.push(candidate ?? record)
+          continue
+        }
+        if (tasks.some((task) => task.id === id) || deps.storage.hasUnrecognizedID?.(id)) {
+          throw new Error("imported task ID conflicts with stored task")
+        }
+        if (ids.has(id)) {
+          preserved.push(candidate)
+          continue
+        }
+        ids.add(id)
+
+        try {
+          const normalized = normalizeTask(candidate as TaskInput, now(), "restore")
+          imported.push(normalized)
+          if (shouldPause && normalized.status === "paused") paused += 1
+        } catch {
+          // Preserve malformed source rows on disk, but never schedule them.
+          preserved.push(candidate)
+        }
+      }
+
+      const next = [...tasks, ...imported]
+      if (deps.storage.import) deps.storage.import(next, preserved)
+      else deps.storage.set(next)
+      tasks = next
+      return { imported: imported.length, preserved: preserved.length, paused }
     },
     runNow: async ({ id }: { id: string }) => {
       if (disposed) throw new Error("scheduler is disposed")
@@ -524,9 +594,22 @@ export function scheduledTaskStorage(store: {
 }) {
   const value: ScheduledTask[] = []
   const unrecognized: unknown[] = []
+  const ids = new Set<string>()
   for (const raw of store.value.tasks) {
     try {
-      value.push(normalizeTask(raw as TaskInput, Date.now(), "restore"))
+      const rawID = raw && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as { id?: unknown }).id
+        : undefined
+      if (typeof rawID === "string" && rawID) {
+        if (ids.has(rawID)) throw new TypeError("duplicate task ID")
+        ids.add(rawID)
+      }
+      const task = normalizeTask(raw as TaskInput, Date.now(), "restore")
+      if (typeof rawID !== "string" || !rawID) {
+        if (ids.has(task.id)) throw new TypeError("duplicate task ID")
+        ids.add(task.id)
+      }
+      value.push(task)
     } catch {
       // Keep incompatible records on disk, but never schedule them.
       unrecognized.push(raw)
@@ -535,6 +618,15 @@ export function scheduledTaskStorage(store: {
   return {
     value,
     set(tasks: ScheduledTask[]) { store.set({ tasks: [...tasks, ...unrecognized] }) },
+    import(tasks: ScheduledTask[], preserved: unknown[]) {
+      store.set({ tasks: [...tasks, ...unrecognized, ...preserved] })
+      unrecognized.push(...preserved)
+    },
+    hasUnrecognizedID(id: string) {
+      return unrecognized.some((record) =>
+        record && typeof record === "object" && !Array.isArray(record) &&
+        (record as { id?: unknown }).id === id)
+    },
   }
 }
 

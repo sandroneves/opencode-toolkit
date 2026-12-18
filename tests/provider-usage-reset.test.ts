@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ProviderUsageAccount } from "../src/provider-usage/rpc"
 import { findResetEvents, parseResetSnapshot, resetLabel, resetSnapshot } from "../src/provider-usage/reset-events"
@@ -66,12 +65,8 @@ describe("provider usage reset events", () => {
     expect(parseResetSnapshot(null)).toEqual({})
   })
 
-  it("retains the source reset labels and resilient local-storage refresh wiring", () => {
+  it("provides localized labels for reset windows", () => {
     expect(resetLabel("primary")).toBe("janela de 5 horas")
     expect(resetLabel("secondary")).toBe("janela semanal")
-    const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
-    expect(gui).toContain("parseResetSnapshot")
-    expect(gui).toContain("findResetEvents(previous, result.accounts)")
-    expect(gui).toContain("localStorage.setItem")
   })
 })

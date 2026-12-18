@@ -2,93 +2,149 @@
 
 ## Objective
 
-Preserve the user's existing scheduled tasks and run history when
-`opencode-scheduled-prompts` is replaced by the integrated
-`opencode-toolkit` plugin. The public plugin storage API is scoped to the
-current plugin namespace, so this one-time migration uses a local
-OpenCode database migration utility rather than assuming cross-plugin
-storage access.
+Preserve recognized local Toolkit files and integrated Toolkit GUI state during
+the move to native GUI storage. The Guided import flow is explicit,
+preview-first, backed up, and non-destructive. Import from the standalone
+`opencode-scheduled-prompts` plugin remains unavailable until authoritative
+evidence establishes its identity and schema.
 
 ## Tech Stack
 
-- TypeScript and Node.js 22.12 or newer.
-- SQLite access supported by the target Node runtime. Require an explicit
-  database path unless `OPENCODE_DB` is set; verify the file and schema
-  before any read or write.
+- Native GUI app helper and Node.js 22.12 or newer, launched by the host
+  Process service without a shell.
+- The user explicitly selects any legacy database source. Validate its schema
+  and exact namespace/key before reading; do not use `OPENCODE_DB` or guess a
+  platform path.
 - Existing scheduled-task normalization and validation logic.
 - Vitest for migration tests using temporary synthetic databases.
 
 ## Commands
 
-Proposed migration commands to add with the utility:
+The migration is a guided, user-run flow in the native GUI, not a standalone
+CLI. The app helper is invoked only through the approved Process capability.
+Local file operations stay within the host-provided Toolkit app data directory
+and selected source/backup paths.
 
-- Preview only: `npm run migrate:scheduled-prompts -- --dry-run`
-- Preview with an explicit DB: `npm run migrate:scheduled-prompts -- --database <database-path> --dry-run`
-- Apply after review and backup: `npm run migrate:scheduled-prompts -- --database <database-path> --apply --backup <backup-path>`
+- Preview: select a source and review the preview in the Guided Import panel.
+- Backup: create and verify a full copy of the user-selected SQLite database
+  and copies of the selected Toolkit prompt and meeting files before import.
+  Meeting files may contain transcripts. The backup can contain unrelated
+  OpenCode/plugin data; the UI warns the user to store it securely. Only the
+  verified Toolkit rows and recognized Toolkit files are imported.
+- Apply: explicit confirmation after successful preview and backup
+  verification; imported schedules stay paused and meeting capture stays
+  disarmed.
 - Tests: `npm test`
 - Typecheck: `npm run typecheck`
-- Build: `npm run build:gui`
+- GUI contract check: `npm run check:gui`
 
-The utility must require an explicit database path unless an
-`OPENCODE_DB` override is present. It must not guess a platform-specific
-default path from the analytics reader. Exact flags may be refined during
-the approved plan, while retaining dry-run-by-default and explicit apply.
+The helper accepts only user-selected and validated source paths; it does not
+discover a database by guessing. The standalone scheduled-plugin source
+identity, schema, key and payload remain unverified, so that import stays
+disabled until authoritative evidence identifies them.
 
 ## Project Structure
 
-- `scripts/migrate-scheduled-prompts.ts` — CLI, database discovery,
-  read-only preview, backup validation, guarded apply, and concise report.
-- `src/scheduled-prompts/migration.ts` — task payload validation,
-  idempotency checks, conflict handling, and migration result types.
-- `tests/scheduled-data-migration.test.ts` — synthetic SQLite fixture
-  tests for preview, backup, idempotency, conflict, rollback, and data
-  preservation.
+- `gui/prompt-meeting-ui.js` — preview, backup verification and explicit
+  confirmation UI.
+- `gui/app-setup.js` — app-local contract that mediates helper calls.
+- `gui/storage-helper.js` — fixed helper that validates source identity,
+  schema and data before import.
+- `tests/scheduled-prompts-import.test.ts` — synthetic SQLite fixture
+  tests for pausing and preserving imported scheduled-task records. SQLite
+  preview/backup/import tests live in `tests/storage-helper.test.ts`; app
+  orchestration and native Store recovery tests live in
+  `tests/native-app-setup.test.ts`.
 - Source and target namespace/key layout must be derived from the
   installed OpenCode database schema and package IDs, not guessed from
   plugin names alone.
+- Reject source task fields, nested task fields, and legacy Store-record
+  wrapper fields that this importer does not recognize rather than normalizing
+  them away. Meeting-settings payload properties are copied intact; preserve
+  unknown fields on the Toolkit-owned import journal wrapper.
 
 ## Code Style
 
-Follow existing TypeScript conventions. Separate database operations from
-task validation and make the apply operation transactional. Example
-control flow:
+Keep the helper as fixed package code and keep data on stdin. UI-facing results
+are content-free summaries. A read-only app-internal preflight may return only
+the verified Toolkit database rows to the app for scheduler validation; those
+rows never enter window UI, server RPCs, or logs. Separate source validation,
+backup verification, preflight, and copy operations; fail closed on
+unsupported schemas, malformed or duplicate tasks, unsafe paths, and
+conflicts. The UI requires a verified backup and explicit confirmation before
+the helper can apply an import. Before the first native Store write, the app
+persists a content-free pending journal entry tied to the complete source
+fingerprint. Imported tasks atomically retain that fingerprint and the
+normalization timestamp in their Store wrapper; after an abrupt restart, the
+app accepts only an exact normalized task-record match and exact imported
+settings/preferences, then resumes idempotent file copying and writes the
+completion marker last. Any mismatched populated Store remains a conflict.
+Caught errors roll back only when each Store still equals the value written by
+the import. Concurrent edits or failed rollback leave the pending journal
+intact and fail closed without overwriting changed data; retry requires the
+same source fingerprint and compatible destination state. Source files remain
+untouched.
 
-```ts
-const preview = await inspectMigration(database)
-if (options.dryRun) return summarize(preview)
-assertBackupVerified(options.backupPath)
-return await applyMigration(database, preview)
+The helper rejects static symlinks and validates paths around file access, but
+Node's path-based filesystem APIs do not provide the directory-handle-relative
+operations needed to make these checks race-free against another local process
+replacing an ancestor between check and use. This residual risk is not claimed
+to be eliminated; use stable, trusted paths and do not concurrently modify
+selected source/destination trees during import.
+
+```js
+await local.import.preview(selectedPaths)
+await local.import.backup(selectedPaths)
+await local.import.verify(selectedPaths)
+await local.import.import({ ...selectedPaths, confirmed: true })
 ```
 
 ## Testing Strategy
 
 - Use temporary synthetic SQLite databases; tests must not read or modify
   the user's OpenCode database.
-- Verify source records are read from the expected legacy namespace/key
-  and destination records are written to the verified Toolkit namespace.
-- Verify task IDs, prompts, schedules, target sessions, destinations,
-  statuses, next due times, persistent child IDs, and bounded run history
-  are preserved exactly where valid under the current task schema. Legacy
-  tasks with no server endpoint are assigned to the primary local endpoint,
-  as approved by the user; the dry-run must report that assignment.
-- Verify dry-run is the default and makes no database writes.
-- Verify apply requires an explicit flag and a verified backup path,
-  writes transactionally, leaves source data intact, and does not
+- Verify integrated legacy GUI records are read only from
+  `plugin.opencode-toolkit` keys `scheduled-tasks.v1` and
+  `meeting-capture.settings.v1`, plus the exact provider-preference key
+  defined by the verified schema.
+- Verify the standalone source reports unavailable until its package ID,
+  schema, and key are verified; never infer these values from its name.
+- Verify recognized prompt/meeting files copy under the native `PluginDataDir`
+  without disclosing their contents in previews or results.
+- Verify task IDs, prompts/references, schedules, target sessions, destinations,
+  statuses, next due times, persistent child IDs, and bounded run history are
+  preserved where valid under the current task schema; imported active tasks
+  remain paused.
+- Verify preview is read-only and makes no database writes.
+- Verify the internal read-only import-state preflight returns only the
+  verified Toolkit rows and writes no files or stores.
+- Verify apply requires explicit UI confirmation and a verified backup,
+  leaves source data intact, and does not
   overwrite a conflicting non-empty destination.
+- Verify malformed or duplicate task records fail before the helper copies
+  files or any native Store is changed.
+- Verify a content-free pending journal is written before native data Stores,
+  a matching partial import resumes after app restart, and a mismatched pending
+  Store fails closed.
+- Verify a caught late native Store write failure restores prior Store values
+  and the same import can be retried without a destination conflict.
+- Verify the preview and confirmation disclose that the backup contains the
+  entire selected SQLite database, selected prompt/meeting file copies, and
+  that meeting files may contain transcripts.
 - Verify a repeated migration reports already-migrated state without
   duplicating or changing tasks.
 - Verify malformed source data or unsupported database schema fails
   safely without writes.
-- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
+- Run `npm test`, `npm run typecheck`, and `npm run check:gui` after
   implementation. Do not run the migration against the user's real
   database as part of automated tests.
 
 ## Boundaries
 
-- Always: identify the actual database path, OpenCode version/schema,
-  source plugin ID, source key, and target key before apply; make a
-  recoverable backup; keep the source record intact; present a dry-run
-  summary before writes; require explicit apply confirmation.
+- Always: identify the actual selected database path, OpenCode version/schema,
+  source plugin ID, source key, and target store before apply; create and verify
+  a recoverable backup; keep the source intact; present a read-only preview
+  before writes; require explicit confirmation.
 - Ask first: inspect the user's local database contents, create a backup
   in a chosen location, write migration results, or perform plugin
   cutover. Confirm the database path, backup path, task counts, and
@@ -99,15 +155,16 @@ return await applyMigration(database, preview)
 
 ## Success Criteria
 
-- The user can preview the migration without modifying the database.
-- Apply imports valid tasks and history into the Toolkit namespace once,
-  preserves the legacy source value, assigns endpoint-less legacy tasks to
-  the primary local endpoint, and refuses unsafe conflicts.
-- A verified backup and transaction permit rollback if validation fails.
-- The migration report shows counts and outcome without exposing prompts,
-  task contents, credentials, or other private data.
-- Imported task data passes the integrated scheduler's normalization and
-  recovery checks before either standalone plugin is deactivated.
+- The user can preview supported files and integrated Toolkit state without
+  modifying the selected source or destination.
+- Apply copies recognized prompt/meeting files and imports validated integrated
+  task/settings/provider state once, preserves source data, pauses tasks,
+  disarms capture, and refuses unsafe conflicts.
+- A verified backup is available before explicit confirmation.
+- The migration report shows counts and outcome without exposing prompt,
+  meeting, or task contents, credentials, or other private data.
+- Imported task data passes the integrated scheduler's validation and recovery
+  checks before any separately authorized plugin cutover.
 
 ## Out of Scope (Deferred)
 
@@ -118,8 +175,10 @@ return await applyMigration(database, preview)
 
 ## Open Questions
 
-- The actual installed OpenCode database path, version, storage schema,
-  and source/target record keys must be verified read-only before planning
-  the implementation.
-- The user must approve a concrete backup destination and migration
-  preview before any database write.
+- The actual installed OpenCode database path remains user-selected and
+  uninspected by the agent. Integrated legacy schema/keys are verified from
+  source and synthetic fixtures only; no real database was read.
+- The standalone scheduled-plugin source is unknown; keep that import disabled
+  until authoritative source or explicit read-only discovery verifies it.
+- The user selects a concrete backup destination and reviews the preview before
+  importing real data.

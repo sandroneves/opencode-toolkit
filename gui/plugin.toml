@@ -1,0 +1,24 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "opencode-toolkit"
+name = "OpenCode Toolkit"
+version = "0.1.0"
+contract = "1.21"
+description = "Session management and productivity tools for OpenCode."
+entry = "init.js"
+app = "app.js"
+capabilities = ["process", "server-write"]
+
+[[stores]]
+name = "provider-usage.excluded-providers.v1"
+
+[[stores]]
+name = "provider-usage.reset-snapshot.v1"
+
+[[stores]]
+name = "scheduled-tasks.v1"
+
+[[stores]]
+name = "meeting-capture.settings.v1"
+
+[[stores]]
+name = "legacy-import.v1"

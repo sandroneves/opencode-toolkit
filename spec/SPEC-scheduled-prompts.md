@@ -9,16 +9,18 @@ history, and safe session-delivery behavior.
 
 ## Tech Stack
 
-- OpenCode GUI plugin API `@opencode/plugin` 2.5.1.
-- `effect` 4.1.0 schemas for the IPC contract unless the approved plan
-  justifies an equivalent existing Toolkit contract.
-- TypeScript, SolidJS, and Vite.
+- OpenCode native GUI contract `1.21`, authored against
+  `@opencode/plugin` 2.6.2.
+- Effect schemas describe domain data; native app/window contracts are
+  transport-neutral and exposed through the host Contracts service.
+- TypeScript for domain/scheduler logic; CommonJS JavaScript and host UI nodes
+  for the native GUI.
 - Node.js 22.12 or newer; npm.
 - Vitest for repository tests.
 
 ## Commands
 
-- Build: `npm run build:gui`
+- GUI contract check: `npm run check:gui`
 - Test: `npm test`
 - Typecheck: `npm run typecheck`
 
@@ -26,12 +28,13 @@ history, and safe session-delivery behavior.
 
 - `src/scheduled-prompts/` — task normalization, interval calculation,
   recovery, execution, session inspection, and scheduler runner.
-- `src/scheduled-prompts/contract.ts` — validated GUI/main IPC methods and
-  run events.
-- `src/scheduled-prompts/main.ts` — persistent task storage, validation,
-  timer lifecycle, dispatch, and completion observation.
-- `src/scheduled-prompts/ui/` — task panel, editor, settings page,
-  command-palette/slash command, and localized notifications.
+- `src/scheduled-prompts/contract.ts` and `core.ts` — schemas, normalization,
+  execution rules and domain behavior.
+- `gui/runtime/scheduled-prompts/` — checked-in CommonJS scheduler runtime.
+- `gui/app-setup.js` — app-lifetime scheduler and local task contract.
+- `gui/prompt-meeting-ui.js` — native scheduled-task panel and editor.
+- `src/scheduled-prompts/ui/` — retained legacy implementation/reference;
+  it is not the active native GUI entry.
 - `tests/` — schedule, eligibility, recovery, dispatch, storage, and UI
   contract tests adapted to Vitest.
 - `spec/SPEC-scheduled-data-migration.md` — separate specification for
@@ -40,9 +43,9 @@ history, and safe session-delivery behavior.
 
 ## Code Style
 
-Follow the Toolkit's TypeScript/SolidJS conventions. Keep scheduling and
-eligibility rules pure and testable separately from host APIs. Use a
-validated contract between GUI and main-process code. Example:
+Keep scheduling and eligibility rules pure and testable separately from host
+APIs. The app owns the scheduler lifetime and the window follows its local
+Contracts service. Example:
 
 ```ts
 const result = await runTask(task, dependencies, {
@@ -72,24 +75,23 @@ const result = await runTask(task, dependencies, {
 - Verify queue-vs-skip behavior; target, persistent-child, and
   new-child-per-run delivery; run-now; notifications; completion
   observation; and task history.
-- Verify the panel, settings entry, command-palette command, slash
-  command, and all new strings across the Toolkit's supported locale
-  catalog, including the source plugin's English, Portuguese, and Spanish
-  copy.
-- Verify the panel refresh action uses a compact, icon-only host button with
-  an accessible localized label/tooltip and retains its loading/disabled
-  state while refreshing.
+- Verify the panel, command-palette command, slash command, and all new strings
+  across the Toolkit's supported locale
+  catalogs (English, Brazilian and European Portuguese, Spanish, French,
+  German, Italian, Simplified Chinese, and Traditional Chinese).
+- Verify loading, retry, error, empty, busy, and success status is visible and
+  localizable in the native panel.
 - Mock host APIs and the timer; do not send live prompts to user sessions
   during automated tests.
-- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
+- Run `npm test`, `npm run typecheck`, and `npm run check:gui` after
   implementation. Desktop scheduling behavior still requires manual
   verification with a test task.
 
 ## Boundaries
 
 - Always: preserve existing task semantics and current local-time
-  scheduling behavior; keep scheduler execution in the OpenCode Desktop
-  main process; ensure timer/provider cleanup; fail closed if session
+  scheduling behavior; keep scheduler execution in the native app process;
+  ensure timer/provider cleanup; fail closed if session
   activity cannot be verified; store no transcript or prompt text in run
   history. Bind each task to the server endpoint that owns its selected
   session; resolve endpoint credentials at runtime and never persist or log
@@ -105,9 +107,8 @@ const result = await runTask(task, dependencies, {
 
 - Users can create, edit, pause/resume, run now, and delete scheduled
   prompts from the integrated GUI.
-- The panel's refresh action is a compact refresh icon button with an
-  accessible localized name and a loading state that prevents duplicate
-  refreshes.
+- The panel exposes a localized refresh/retry action with visible loading and
+  error feedback.
 - One-time local date/time and interval schedules (1–43,200 minutes) work
   with target, persistent-child, and new-child destinations.
 - Each task executes only against the server endpoint associated with its
@@ -121,7 +122,7 @@ const result = await runTask(task, dependencies, {
   history.
 - Existing task records and histories can be loaded into the Toolkit
   namespace by the separately specified migration before cutover.
-- Adapted tests, typecheck, and bundle build pass; the standalone
+- Adapted tests, typecheck, and native GUI contract check pass; the standalone
   scheduler is not required after migration is verified.
 
 ## Out of Scope (Deferred)
