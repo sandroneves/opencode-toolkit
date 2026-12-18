@@ -14,7 +14,9 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/index.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "tests/**/*.ts",
     "vite.config.ts"
   ]
 }

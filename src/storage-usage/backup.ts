@@ -114,11 +114,6 @@ export interface BackupPlanInput {
   selection: BackupSelection
   destination: string
   workspaceDirectory?: string | null
-  /**
-   * Allows a destination inside the workspace only after its relative path and
-   * symlink components have been validated by the storage RPC server.
-   */
-  allowValidatedWorkspaceDestination?: boolean
   /** Pre-rendered JSON documents (toolkit state / plugin manifest). */
   generated?: { relativePath: string; category: BackupCategoryId; content: string }[]
   fs?: BackupFs
@@ -133,19 +128,9 @@ function isInside(root: string, candidate: string): boolean {
   return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
 }
 
-function isStrictlyInside(root: string, candidate: string): boolean {
-  const relative = path.relative(path.resolve(root), path.resolve(candidate))
-  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
-}
-
 export async function validateBackupDestination(
   destination: string,
-  input: {
-    roots: HostRoots
-    workspaceDirectory?: string | null
-    allowValidatedWorkspaceDestination?: boolean
-    fs: BackupFs
-  },
+  input: { roots: HostRoots; workspaceDirectory?: string | null; fs: BackupFs },
 ): Promise<string[]> {
   const errors: string[] = []
   if (!destination || !path.isAbsolute(destination)) {
@@ -159,15 +144,9 @@ export async function validateBackupDestination(
     errors.push(isMissing(error) ? "destination-not-found" : "destination-unreadable")
   }
   for (const root of [input.roots.config, input.roots.cache, input.roots.data, input.roots.state]) {
-    const overlapsSource = isInside(root, resolved)
-      || (input.allowValidatedWorkspaceDestination === true && isInside(resolved, root))
-    if (overlapsSource) errors.push("destination-inside-source")
+    if (isInside(root, resolved)) errors.push("destination-inside-source")
   }
-  if (input.allowValidatedWorkspaceDestination === true) {
-    if (!input.workspaceDirectory || !isStrictlyInside(input.workspaceDirectory, resolved)) {
-      errors.push("destination-outside-workspace")
-    }
-  } else if (input.workspaceDirectory && isInside(input.workspaceDirectory, resolved)) {
+  if (input.workspaceDirectory && isInside(input.workspaceDirectory, resolved)) {
     errors.push("destination-inside-workspace")
   }
   return errors
@@ -219,7 +198,6 @@ export async function planBackup(input: BackupPlanInput): Promise<{ plan: Backup
   const errors = await validateBackupDestination(input.destination, {
     roots: input.roots,
     workspaceDirectory: input.workspaceDirectory,
-    allowValidatedWorkspaceDestination: input.allowValidatedWorkspaceDestination,
     fs,
   })
   const { roots, selection } = input

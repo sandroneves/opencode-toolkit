@@ -28,7 +28,6 @@ describe("scheduled prompt session picker and panel layout", () => {
   it("keeps scheduled-prompt management in the panel without registering Settings", () => {
     const register = source("../src/scheduled-prompts/ui/register.tsx")
     const panel = source("../src/scheduled-prompts/ui/panel.tsx")
-    expect(register).toContain("export function scheduledPromptsPanelKey")
     expect(register).toContain("ctx.add(Panel")
     expect(register).not.toContain("SettingsPage")
     expect(register).not.toContain("SettingsLayout")
@@ -46,6 +45,16 @@ describe("scheduled prompt session picker and panel layout", () => {
       /<UI\.Tooltip value=\{props\.t\("panel\.refresh"\)\}>[\s\S]*?<UI\.IconButton[\s\S]*?icon="refresh"[\s\S]*?label=\{props\.t\("panel\.refresh"\)\}[\s\S]*?size="small"[\s\S]*?busy=\{loading\(\)\}[\s\S]*?disabled=\{loading\(\)\}[\s\S]*?onClick=\{\(\) => void refresh\(\)\}[\s\S]*?\/>[\s\S]*?<\/UI\.Tooltip>/,
     )
     expect(header).not.toMatch(/<UI\.Button/)
+  })
+
+  it("adds scheduled prompts to the session Actions menu using its existing panel", () => {
+    const gui = source("../src/gui.tsx")
+    const register = source("../src/scheduled-prompts/ui/register.tsx")
+
+    expect(gui).toMatch(/label: t\("menu\.scheduledPrompts"\)[\s\S]*?onSelect: \(\) => ctx\.layout\.open\(scheduledPromptsPanelKey\(ctx\.id\), input\.session\)/)
+    expect(register).toContain("export function scheduledPromptsPanelKey")
+    expect(register).toContain("ctx.add(Panel")
+    expect(register).not.toContain("SettingsPage")
   })
 
   it("shows a count of every scheduled task and refreshes it with panel data", () => {

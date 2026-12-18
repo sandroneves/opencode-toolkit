@@ -4,24 +4,20 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./gui-experimental": "./gui/plugin.toml"
+    "./gui-experimental": "./dist/gui-experimental.cjs"
   },
   "files": [
-    "gui",
-    "src/index.ts",
-    "src/setup.ts",
-    "src/i18n.ts",
-    "src/provider-usage",
-    "src/storage-usage"
+    "dist",
+    "src"
   ],
   "scripts": {
-    "check:gui": "vitest run --environment node tests/native-gui-package.test.ts && tsc --noEmit -p gui/tsconfig.json",
+    "build:gui": "vite build",
     "test": "vitest run --environment node",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opencode/plugin": "2.6.2",
-    "@opencode/client": "2.6.2",
+    "@opencode/plugin": "2.5.1",
+    "@opencode/client": "2.5.1",
     "solid-js": "^1.9.0"
   },
   "devDependencies": {

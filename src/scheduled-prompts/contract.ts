@@ -1,5 +1,5 @@
+import { Ipc } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
-import { defineContractDescriptor } from "../contract-descriptor"
 
 const Run = Schema.Struct({
   at: Schema.Number, status: Schema.String, reason: Schema.String,
@@ -51,7 +51,7 @@ const Event = Schema.Struct({
   sessionID: Schema.optional(Schema.String),
 })
 export const ScheduledTasksStorageSchema = Schema.Struct({ tasks: Schema.Array(Schema.Unknown) })
-export const ScheduledPrompts = defineContractDescriptor({
+export const ScheduledPrompts = Ipc.define({
   id: "opencode-toolkit.scheduled-prompts",
   methods: {
     list: { output: Schema.Array(ScheduledTaskSchema) as any },

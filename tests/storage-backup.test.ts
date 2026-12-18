@@ -141,58 +141,6 @@ describe("planBackup", () => {
     expect(await validateBackupDestination(path.join(roots.data, "backup"), { roots, fs: fs as unknown as BackupFs })).toContain("destination-inside-source")
     expect(await validateBackupDestination(path.resolve("nowhere", "dest"), { roots, fs: fs as unknown as BackupFs })).toContain("destination-not-found")
   })
-
-  it("keeps workspace destinations blocked by default and permits only opted-in, non-overlapping selections", async () => {
-    const fs = fixtureFs()
-    const workspaceDirectory = path.resolve("backup-workspace")
-    const selectedDestination = path.join(workspaceDirectory, "selected")
-    fs.dirs.add(workspaceDirectory)
-    fs.dirs.add(selectedDestination)
-
-    expect(await validateBackupDestination(selectedDestination, {
-      roots, workspaceDirectory, fs: fs as unknown as BackupFs,
-    })).toContain("destination-inside-workspace")
-    await expect(planBackup({
-      roots,
-      selection: { config: false, secrets: false, data: false, toolkitState: false, pluginManifest: false, toolOutput: false, logs: false, pluginCache: false },
-      destination: selectedDestination,
-      workspaceDirectory,
-      fs: fs as unknown as BackupFs,
-    })).resolves.toMatchObject({ errors: expect.arrayContaining(["destination-inside-workspace"]) })
-    expect(await validateBackupDestination(selectedDestination, {
-      roots,
-      workspaceDirectory,
-      allowValidatedWorkspaceDestination: true,
-      fs: fs as unknown as BackupFs,
-    })).toEqual([])
-    await expect(planBackup({
-      roots,
-      selection: { config: false, secrets: false, data: false, toolkitState: false, pluginManifest: false, toolOutput: false, logs: false, pluginCache: false },
-      destination: selectedDestination,
-      workspaceDirectory,
-      allowValidatedWorkspaceDestination: true,
-      fs: fs as unknown as BackupFs,
-    })).resolves.toMatchObject({ errors: [] })
-
-    const destinationInsideSource = path.join(workspaceDirectory, "source", "backup")
-    fs.dirs.add(path.join(workspaceDirectory, "source"))
-    fs.dirs.add(destinationInsideSource)
-    expect(await validateBackupDestination(destinationInsideSource, {
-      roots: { ...roots, config: path.join(workspaceDirectory, "source") },
-      workspaceDirectory,
-      allowValidatedWorkspaceDestination: true,
-      fs: fs as unknown as BackupFs,
-    })).toContain("destination-inside-source")
-
-    const sourceInsideDestination = path.join(workspaceDirectory, "ancestor")
-    fs.dirs.add(sourceInsideDestination)
-    expect(await validateBackupDestination(sourceInsideDestination, {
-      roots: { ...roots, config: path.join(sourceInsideDestination, "config") },
-      workspaceDirectory,
-      allowValidatedWorkspaceDestination: true,
-      fs: fs as unknown as BackupFs,
-    })).toContain("destination-inside-source")
-  })
 })
 
 describe("executeBackup", () => {

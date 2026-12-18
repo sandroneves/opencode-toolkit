@@ -5,24 +5,21 @@
 Integrate the full behavior of `opencode-provider-usage` into the
 `opencode-toolkit` package so users can remove the standalone provider
 plugin after parity is verified. Provide provider quota/account status and
-local usage analytics in the Toolkit GUI: quota summaries in the composer pill
-and bottom strip, account status/actions in the provider panel, and detailed
-usage in its own panel. Keep credentials and usage data on their existing
-OpenCode/local storage paths.
+local usage analytics in the Toolkit GUI, available from the composer pill
+and a native session side panel. Keep credentials and usage data on their
+existing OpenCode/local storage paths.
 
 ## Tech Stack
 
-- OpenCode native GUI contract `1.21`, authored against
-  `@opencode/plugin` 2.6.2.
-- TypeScript for server/domain logic and CommonJS JavaScript with host-native
-  UI nodes for the GUI.
+- OpenCode GUI plugin API `@opencode/plugin` 2.5.1.
+- TypeScript, SolidJS, and Vite.
 - Node.js 22.12 or newer; npm.
 - Vitest for repository tests.
 - OpenCode's existing integrations and local SQLite database.
 
 ## Commands
 
-- GUI contract check: `npm run check:gui`
+- Build: `npm run build:gui`
 - Test: `npm test`
 - Typecheck: `npm run typecheck`
 
@@ -34,11 +31,10 @@ OpenCode/local storage paths.
   filtering.
 - `src/provider-usage/analytics-reader.ts` — read-only local OpenCode DB
   access.
-- `gui/provider-storage-ui.js` and `gui/window-ui.js` — native quota,
-  settings, analytics and storage surfaces.
-- `gui/locales/*.json` — host-loaded translation catalogs.
-- `src/provider-usage/ui/` — retained legacy implementation/reference; it is
-  not the active native GUI entry.
+- `src/provider-usage/ui/` — quota dashboard, composer summary/popover,
+  native session panel, analytics views, and styles.
+- `src/i18n.ts` — localized Toolkit strings, following the existing
+  Toolkit locale catalog.
 - `tests/` — adapter, privacy, analytics, formatting, reset-event, and
   localization tests, adapted to Vitest.
 
@@ -47,11 +43,9 @@ without changing the behavior or privacy boundaries in this spec.
 
 ## Code Style
 
-Keep quota adapters and analytics aggregation testable independently of the
-GUI. Native window code uses the documented `Server.RpcAsync` API. Provider
-Settings/analytics and storage operations target the app-local server;
-session-scoped quota reads and account activation target the owning session's
-validated server. Example result handling:
+Follow the Toolkit's TypeScript/SolidJS conventions. Keep quota adapters
+and analytics aggregation testable independently of the GUI. Example
+result handling:
 
 ```ts
 const accounts = await readProviderQuotaAccounts(integration)
@@ -81,14 +75,17 @@ return accounts.map((account) => ({
   (`today`, `24h`, `7d`, `30d`, `90d`, `all`), provider/session filters,
   token/cost totals, model breakdowns, and existing Toolkit locale
   behavior.
-- Verify the native quota summary, bottom strip, account panel, and detailed
-  usage panel remain independently available, and provider preferences affect
-  only the composer summary.
-- Verify account activation is explicit and recoverable, quota state is labeled,
-  and the bottom strip adapts to the available window width.
-- Verify simultaneous composer and panel rendering has unique analytics IDs
-  and keyboard-accessible analytics-table overflow.
-- Run `npm test`, `npm run typecheck`, and `npm run check:gui` after
+- Verify the native side panel exposes both `Cotas` and `Uso` from session
+  Actions, the right-side panel launcher, the `+` menu, and its dedicated
+  keyboard shortcut; keep the composer popover available independently.
+- Verify the native side panel fills its host-provided height without
+  inheriting the ComposerPill's height cap, and the shared refresh button
+  remains trailing and vertically centered in the tab row on both surfaces.
+- Verify Cotas/Uso tab labels are left-aligned and have a small leading
+  host icon without changing tab names or accessibility semantics.
+- Verify simultaneous composer-popover and side-panel rendering has unique
+  tab/analytics ARIA IDs and keyboard-accessible analytics-table overflow.
+- Run `npm test`, `npm run typecheck`, and `npm run build:gui` after
   implementation. Actual provider API behavior requires separate
   authenticated/manual verification and must not be claimed from mocked
   tests.
@@ -97,8 +94,8 @@ return accounts.map((account) => ({
 
 - Always: use OpenCode's configured integrations for credentials; keep
   local usage history read-only and local; preserve source behavior for
-  errors, unavailable quotas, and supported providers; translate visible GUI
-  strings in the native locale catalogs.
+  errors, unavailable quotas, and supported providers; translate new UI
+  strings using the Toolkit's locale system.
 - Ask first: change credential/environment configuration, make
   authenticated live provider requests for verification, or alter local
   database contents.
@@ -119,9 +116,12 @@ return accounts.map((account) => ({
 - The integrated quota UI covers all 23 source-supported providers and
   retains account state, quota windows, auth/error status, manual and
   automatic refresh, reset notifications, and account actions.
-- Quota summaries are available in the composer pill and bottom strip;
-  account status/actions and detailed usage are available in separate native
-  panels, with localized navigation commands and session-panel actions.
+- The complete quota and usage views are accessible from both the composer
+  pill popover and the native session side panel; Actions, side-panel
+  launcher/`+`, and the dedicated shortcut open the same side panel. Its
+  content adapts to the host block's available height, and refresh stays
+  trailing and vertically centered in the shared tab row. Tabs are left
+  aligned and show a host icon before each localized label.
 - The integrated usage view retains all source time ranges, session and
   provider filters, token/cost totals, activity, and model breakdowns.
 - Usage history is read-only and stays on the machine; credentials remain
@@ -137,19 +137,6 @@ return accounts.map((account) => ({
 - Migration of scheduled-task records; specified by
   `scheduled-data-migration`.
 - Provider-side API changes or repair of provider outages.
-
-## Native GUI migration parity follow-up
-
-During the 2026-12-17 cleanup of the retired legacy GUI source, source review
-identified missing native refresh/reset notifications and failover/session-model
-recovery. Update 016 Task 016-07 has since restored per-server refresh
-polling/event handling, persisted and localized reset notices, manual refresh
-in loaded provider Settings, and model-catalog/preset remount lifecycle with
-synthetic regression coverage. The remaining Task 016-08 gap is the automatic
-failover runtime, manual session-model recovery, and per-account/session
-exhaustion-episode guards. These remain requirements, not waived behavior.
-Complete the native runtime and regression tests before claiming provider
-failover parity; Desktop behavior remains separately unverified.
 
 ## Open Questions
 

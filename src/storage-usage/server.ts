@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process"
-import { randomUUID } from "node:crypto"
 import { promises as defaultFs } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
@@ -37,23 +36,6 @@ const SETTINGS_KEY = "storage.settings.v1"
 const SCHEDULE_KEY = "storage.schedule.v1"
 const AUDIT_KEY = "storage.audit.v1"
 const TOOLKIT_STATE_KEYS = [SETTINGS_KEY, SCHEDULE_KEY, AUDIT_KEY, "scheduled-tasks.v1"]
-const CLEANUP_PREVIEW_TTL_MS = 5 * 60 * 1000
-const BACKUP_DESTINATION_TTL_MS = 5 * 60 * 1000
-
-type StoredCleanupPreview = {
-  previewId: string
-  generatedAt: number
-  expiresAt: number
-  totalBytes: number
-  items: Map<string, CleanupPreview["items"][number]>
-}
-
-type StoredBackupDestination = {
-  destination: string
-  expiresAt: number
-  estimateRevision?: number
-  estimatedSelection?: BackupSelection
-}
 
 const defaultSqliteRunner: BackupRunner = {
   sqliteBackup: async (sourceDb, destDb) => {
@@ -134,46 +116,6 @@ function normalizeAuditRuns(value: unknown): AuditRecord[] {
   return runs.slice(-20)
 }
 
-function isAbsolutePath(value: string): boolean {
-  return path.isAbsolute(value)
-    || path.posix.isAbsolute(value)
-    || path.win32.isAbsolute(value)
-    || /^[A-Za-z]:/.test(value)
-}
-
-function isStrictlyInside(root: string, candidate: string): boolean {
-  const relative = path.relative(path.resolve(root), path.resolve(candidate))
-  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
-}
-
-const SAFE_BACKUP_ERRORS = new Set([
-  "destination-not-a-directory",
-  "destination-not-found",
-  "destination-unreadable",
-  "destination-inside-source",
-  "destination-inside-workspace",
-  "destination-outside-workspace",
-])
-const SAFE_BACKUP_WARNINGS = new Set([
-  "database-not-found",
-  "secrets-selected-but-auth-json-missing",
-])
-
-function sanitizeBackupMessage(value: string, allowed: ReadonlySet<string>, fallback: string): string {
-  return allowed.has(value) ? value : fallback
-}
-
-function sameBackupSelection(left: BackupSelection, right: BackupSelection): boolean {
-  return left.config === right.config
-    && left.secrets === right.secrets
-    && left.data === right.data
-    && left.toolkitState === right.toolkitState
-    && left.pluginManifest === right.pluginManifest
-    && left.toolOutput === right.toolOutput
-    && left.logs === right.logs
-    && left.pluginCache === right.pluginCache
-}
-
 export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
   const now = deps.now ?? (() => Date.now())
   const scanImpl = deps.scanImpl ?? ((roots: HostRoots) => scanStorage(roots, { now }))
@@ -187,9 +129,7 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
   let memorySchedule: StorageSchedule | undefined
   let memoryAudit: AuditRecord[] | undefined
   let cached: StorageSnapshotResult | undefined
-  let lastPreview: StoredCleanupPreview | undefined
-  let previewSequence = 0
-  const backupDestinations = new Map<string, StoredBackupDestination>()
+  let lastPreview: CleanupPreview | undefined
   const backupState: {
     running: boolean
     cancelled: boolean
@@ -239,7 +179,6 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     // Preserve server-owned fields the client cannot set.
     const previous = await scheduleRead()
     schedule.lastRunAt = previous.lastRunAt
-    schedule.previewSeen = { ...previous.previewSeen }
     memorySchedule = schedule
     await storeSet(SCHEDULE_KEY, schedule)
     return schedule
@@ -284,28 +223,10 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     )
   }
 
-  const cleanupPreview = async () => {
-    const requestId = ++previewSequence
+  const cleanupPreview = async (): Promise<CleanupPreview> => {
     lastPreview = undefined
-    let preview: CleanupPreview
-    try {
-      preview = await currentCandidates()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : ""
-      if (message === "cleanup-loaded-state-unavailable") throw new Error(message)
-      throw new Error("cleanup-preview-failed")
-    }
-    if (requestId !== previewSequence) throw new Error("cleanup-preview-superseded")
-    const previewId = randomUUID()
-    const items = preview.items.map(({ path: _path, ...item }) => ({ id: randomUUID(), ...item }))
-    const itemMap = new Map(preview.items.map((item, index) => [items[index].id, item]))
-    lastPreview = {
-      previewId,
-      generatedAt: preview.generatedAt,
-      expiresAt: now() + CLEANUP_PREVIEW_TTL_MS,
-      totalBytes: preview.totalBytes,
-      items: itemMap,
-    }
+    const preview = await currentCandidates()
+    lastPreview = preview
     // Record which categories the owner has now previewed (Phase 3 gate).
     const categories = new Set(preview.items.map((item) => item.category))
     if (categories.size) {
@@ -317,70 +238,32 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
         await storeSet(SCHEDULE_KEY, schedule)
       }
     }
-    return {
-      previewId,
-      generatedAt: preview.generatedAt,
-      totalBytes: preview.totalBytes,
-      items,
-    }
+    return preview
   }
 
-  const cleanupExecute = async (input: { previewId?: unknown; itemIds?: unknown }) => {
-    const preview = lastPreview
-    const rawItemIds = Array.isArray(input?.itemIds) ? input.itemIds : undefined
-    const itemIds = rawItemIds?.filter((id): id is string => typeof id === "string") ?? []
-    if (
-      !preview
-      || input?.previewId !== preview.previewId
-      || now() > preview.expiresAt
-      || itemIds.length === 0
-      || itemIds.length !== rawItemIds?.length
-      || new Set(itemIds).size !== itemIds.length
-      || itemIds.some(id => !preview.items.has(id))
-    ) {
+  const cleanupExecute = async (input: { paths?: unknown }) => {
+    const paths = Array.isArray(input?.paths) ? input.paths.filter((p): p is string => typeof p === "string") : []
+    if (!lastPreview || paths.length === 0) throw new Error("cleanup-execute-not-previewed")
+    const byPath = new Map(lastPreview.items.map((item) => [item.path, item]))
+    if (new Set(paths).size !== paths.length || paths.some(p => !byPath.has(p))) {
       throw new Error("cleanup-execute-not-previewed")
     }
-    const selected = itemIds.map(id => preview.items.get(id)!)
     // Consume consent before awaiting I/O. Recheck the entire selection before
-    // deleting anything; never extend it to newly eligible paths. IDs and
-    // paths from the old absolute-path RPC shape are not accepted here.
+    // deleting anything; never extend it to newly eligible paths.
     lastPreview = undefined
-    let current: CleanupPreview
-    try {
-      current = await currentCandidates()
-    } catch {
-      throw new Error("cleanup-review-changed")
-    }
+    const current = await currentCandidates()
     const eligible = new Map(current.items.map(item => [item.path, item]))
-    const rechecked = selected.map(before => {
-      const item = eligible.get(before.path)
+    const selected = paths.map(p => {
+      const before = byPath.get(p)!
+      const item = eligible.get(p)
       if (!item || item.category !== before.category || item.reason !== before.reason || item.bytes !== before.bytes) {
         throw new Error("cleanup-review-changed")
       }
       return item
     })
-    let result: Awaited<ReturnType<typeof executeCleanup>>
-    try {
-      result = await executeCleanup(rechecked, { fs: cleanupFs, roots: deps.roots })
-    } catch {
-      throw new Error("cleanup-execute-failed")
-    }
+    const result = await executeCleanup(selected, { fs: cleanupFs, roots: deps.roots })
     cached = undefined
-    const idsByPath = new Map(selected.map((item, index) => [item.path, itemIds[index]]))
-    return {
-      outcomes: result.outcomes.map(outcome => ({
-        id: idsByPath.get(outcome.path) ?? "unknown-item",
-        category: outcome.category,
-        status: outcome.status,
-        bytesFreed: outcome.bytesFreed,
-        ...(outcome.error
-          ? { error: outcome.error === "outside-host-roots" || outcome.error === "refused-symlink"
-            ? outcome.error
-            : "cleanup-item-failed" }
-          : {}),
-      })),
-      totalFreedBytes: result.totalFreedBytes,
-    }
+    return result
   }
 
   const runScheduledOnce = async (at?: number): Promise<AuditRecord | undefined> => {
@@ -457,163 +340,45 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     return generated
   }
 
-  const validateBackupDestinationPath = async (destination: string) => {
-    const workspace = deps.workspaceDirectory
-    if (!workspace || !isStrictlyInside(workspace, destination)) throw new Error("backup-destination-unsafe")
-    const relative = path.relative(path.resolve(workspace), path.resolve(destination))
-    let cursor = path.resolve(workspace)
-    const components = [cursor, ...relative.split(path.sep).filter(Boolean).map(segment => {
-      cursor = path.join(cursor, segment)
-      return cursor
-    })]
-    for (let index = 0; index < components.length; index++) {
-      let stat
-      try {
-        stat = await backupFs.lstat(components[index])
-      } catch {
-        throw new Error("backup-destination-unsafe")
-      }
-      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("backup-destination-unsafe")
-    }
-    const { errors } = await planBackup({
+  const backupEstimate = async (input: { selection?: unknown; destination?: unknown }) => {
+    const selection = normalizeBackupSelection(input?.selection)
+    const destination = typeof input?.destination === "string" ? input.destination : ""
+    const generated = await buildGenerated(selection)
+    const { plan, errors } = await planBackup({
       roots: deps.roots,
-      selection: normalizeBackupSelection({}),
+      selection,
       destination,
-      workspaceDirectory: workspace,
-      allowValidatedWorkspaceDestination: true,
-      generated: [],
+      workspaceDirectory: deps.workspaceDirectory,
+      generated,
       fs: backupFs,
     })
-    if (errors.length) throw new Error("backup-destination-unsafe")
-  }
-
-  const backupDestination = async (input: { workspaceRelativePath?: unknown }) => {
-    const rawPath = input?.workspaceRelativePath
-    if (typeof rawPath !== "string" || rawPath.length > 32_768) {
-      throw new Error("backup-destination-invalid")
-    }
-    const relativePath = rawPath.trim()
-    const segments = relativePath.split(/[\\/]/)
-    if (
-      !deps.workspaceDirectory
-      || !relativePath
-      || relativePath.includes("\0")
-      || isAbsolutePath(relativePath)
-      || segments.some(segment => segment === "..")
-    ) {
-      throw new Error("backup-destination-invalid")
-    }
-    let destination: string
-    try {
-      destination = path.resolve(deps.workspaceDirectory, relativePath)
-      await validateBackupDestinationPath(destination)
-    } catch {
-      throw new Error("backup-destination-unsafe")
-    }
-    const destinationId = randomUUID()
-    backupDestinations.set(destinationId, {
-      destination,
-      expiresAt: now() + BACKUP_DESTINATION_TTL_MS,
-    })
-    for (const [id, token] of backupDestinations) {
-      if (now() > token.expiresAt) backupDestinations.delete(id)
-    }
-    return { destinationId }
-  }
-
-  const getBackupDestination = (destinationId: unknown): StoredBackupDestination | undefined => {
-    if (typeof destinationId !== "string") return undefined
-    const destination = backupDestinations.get(destinationId)
-    if (!destination) return undefined
-    if (now() > destination.expiresAt) {
-      backupDestinations.delete(destinationId)
-      return undefined
-    }
-    return destination
-  }
-
-  const backupEstimate = async (input: { selection?: unknown; destinationId?: unknown }) => {
-    const token = getBackupDestination(input?.destinationId)
-    if (!token) {
-      return { estimatedBytes: 0, fileCount: 0, errors: ["backup-destination-invalid"], warnings: [] }
-    }
-    const estimateRevision = (token.estimateRevision ?? 0) + 1
-    token.estimateRevision = estimateRevision
-    token.estimatedSelection = undefined
-    const selection = normalizeBackupSelection(input?.selection)
-    try {
-      await validateBackupDestinationPath(token.destination)
-      const generated = await buildGenerated(selection)
-      const { plan, errors } = await planBackup({
-        roots: deps.roots,
-        selection,
-        destination: token.destination,
-        workspaceDirectory: deps.workspaceDirectory,
-        allowValidatedWorkspaceDestination: true,
-        generated,
-        fs: backupFs,
-      })
-      if (getBackupDestination(input?.destinationId) !== token || token.estimateRevision !== estimateRevision) {
-        return { estimatedBytes: 0, fileCount: 0, errors: ["backup-destination-invalid"], warnings: [] }
-      }
-      token.estimatedSelection = errors.length ? undefined : selection
-      return {
-        estimatedBytes: plan.estimatedBytes,
-        fileCount: plan.files.length + plan.generated.length,
-        errors: errors.map(error => sanitizeBackupMessage(error, SAFE_BACKUP_ERRORS, "backup-validation-failed")),
-        warnings: plan.warnings.map(warning => sanitizeBackupMessage(warning, SAFE_BACKUP_WARNINGS, "backup-warning")),
-      }
-    } catch {
-      return { estimatedBytes: 0, fileCount: 0, errors: ["backup-estimate-failed"], warnings: [] }
+    return {
+      estimatedBytes: plan.estimatedBytes,
+      fileCount: plan.files.length + plan.generated.length,
+      errors,
+      warnings: plan.warnings,
     }
   }
 
-  const backupStart = async (input: { selection?: unknown; destinationId?: unknown }) => {
+  const backupStart = async (input: { selection?: unknown; destination?: unknown }) => {
     if (backupState.running) return { started: false, error: "backup-already-running" }
-    const destinationId = input?.destinationId
-    const token = getBackupDestination(destinationId)
-    if (!token || typeof destinationId !== "string") {
-      return { started: false, error: "backup-destination-invalid" }
-    }
     const selection = normalizeBackupSelection(input?.selection)
-    if (!token.estimatedSelection) return { started: false, error: "backup-estimate-mismatch" }
-    if (!sameBackupSelection(token.estimatedSelection, selection)) {
-      return { started: false, error: "backup-selection-mismatch" }
-    }
-    let generated: Awaited<ReturnType<typeof buildGenerated>>
-    let plan: Awaited<ReturnType<typeof planBackup>>["plan"]
-    let errors: string[]
-    try {
-      await validateBackupDestinationPath(token.destination)
-      generated = await buildGenerated(selection)
-      const planned = await planBackup({
-        roots: deps.roots,
-        selection,
-        destination: token.destination,
-        workspaceDirectory: deps.workspaceDirectory,
-        allowValidatedWorkspaceDestination: true,
-        generated,
-        fs: backupFs,
-      })
-      plan = planned.plan
-      errors = planned.errors
-      await validateBackupDestinationPath(token.destination)
-    } catch {
-      return { started: false, error: "backup-validation-failed" }
-    }
-    if (errors.length) {
-      return { started: false, error: sanitizeBackupMessage(errors[0], SAFE_BACKUP_ERRORS, "backup-validation-failed") }
-    }
-    if (getBackupDestination(destinationId) !== token) {
-      return { started: false, error: "backup-destination-invalid" }
-    }
-    // A destination token is single-use only after the plan is valid.
-    backupDestinations.delete(destinationId)
+    const destination = typeof input?.destination === "string" ? input.destination : ""
+    const generated = await buildGenerated(selection)
+    const { plan, errors } = await planBackup({
+      roots: deps.roots,
+      selection,
+      destination,
+      workspaceDirectory: deps.workspaceDirectory,
+      generated,
+      fs: backupFs,
+    })
+    if (errors.length) return { started: false, error: errors[0] }
     backupState.running = true
     backupState.cancelled = false
     backupState.progress = undefined
     void executeBackup(
-      { plan, destination: token.destination, roots: deps.roots, selection, appVersion: deps.appVersion },
+      { plan, destination, roots: deps.roots, selection, appVersion: deps.appVersion },
       {
         fs: backupFs,
         runner: sqliteRunner,
@@ -626,7 +391,7 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     )
       .then((result) => {
         backupState.lastResult = {
-          folder: "",
+          folder: result.folder,
           status: result.manifest.status,
           cancelled: result.manifest.cancelled,
           totalBytes: result.manifest.totalBytes,
@@ -636,7 +401,7 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
       .catch((error: unknown) => {
         backupState.lastResult = {
           folder: "",
-          status: "failed",
+          status: `failed: ${error instanceof Error ? error.message : String(error)}`,
           cancelled: false,
           totalBytes: 0,
           fileCount: 0,
@@ -669,7 +434,6 @@ export function createStorageUsageHandlers(deps: StorageHandlersDeps) {
     scheduleWrite,
     scheduleHistory: async () => ({ runs: await auditRead() }),
     runScheduledOnce,
-    backupDestination,
     backupEstimate,
     backupStart,
     backupStatus,
@@ -769,13 +533,12 @@ export async function setupStorageUsage(ctx: Plugin.Context): Promise<() => Prom
     settingsRead: () => handlers.settingsRead(),
     settingsWrite: (input) => handlers.settingsWrite(input as { settings?: unknown }),
     cleanupPreview: () => handlers.cleanupPreview(),
-    cleanupExecute: (input) => handlers.cleanupExecute(input as { previewId?: unknown; itemIds?: unknown }),
+    cleanupExecute: (input) => handlers.cleanupExecute(input as { paths?: unknown }),
     scheduleRead: () => handlers.scheduleRead(),
     scheduleWrite: (input) => handlers.scheduleWrite(input as { schedule?: unknown }),
     scheduleHistory: () => handlers.scheduleHistory(),
-    backupDestination: (input) => handlers.backupDestination(input as { workspaceRelativePath?: unknown }),
-    backupEstimate: (input) => handlers.backupEstimate(input as { selection?: unknown; destinationId?: unknown }),
-    backupStart: (input) => handlers.backupStart(input as { selection?: unknown; destinationId?: unknown }),
+    backupEstimate: (input) => handlers.backupEstimate(input as { selection?: unknown; destination?: unknown }),
+    backupStart: (input) => handlers.backupStart(input as { selection?: unknown; destination?: unknown }),
     backupStatus: () => handlers.backupStatus(),
     backupCancel: () => handlers.backupCancel(),
   })

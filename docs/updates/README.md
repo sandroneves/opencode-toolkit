@@ -13,7 +13,7 @@ an update and is not listed here.
 - Update this registry whenever an update is created or its status, situation,
   or next action changes.
 
-**Next ID:** `017`
+**Next ID:** `016`
 
 ## Status values
 
@@ -100,9 +100,8 @@ must never be described as integral or fully verified in that state.
 | `013` | OpenCode Storage Monitor and Cleanup | `completed` | Phase 5 complete in local source: compact settings, cleanup and backup dialogs, fresh manual checks. Automated checks passed; Desktop and real operations unverified. | Owner validates the three blocks and two dialogs in Desktop. | [Plan](013-opencode-storage-monitor-cleanup/plan.md) · [Execution](013-opencode-storage-monitor-cleanup/execution.md) · [History](013-opencode-storage-monitor-cleanup/history.md) |
 | `014` | Side Panel, Prompt Surfaces, and Provider Panel Polish | `completed` | Local implementation and automated checks passed, including post-closeout storage-label, prompt-filter, and provider-footer fixes; Desktop layout, theme, and interaction validation remain unverified. The default parallel test run timed out in four quota-adapter tests; the isolated file and full one-worker suite passed. | Owner may run the Desktop validation cases for prompt filters, scheduled-cleanup labels, and provider footer anchoring; no install, commit, publish, or push was performed. | [Plan](014-side-panel-prompt-provider-polish/plan.md) · [Execution](014-side-panel-prompt-provider-polish/execution.md) · [History](014-side-panel-prompt-provider-polish/history.md) |
 | `015` | Teams Meeting Capture and Daily Project Panel | `in_progress` | Q7 is resolved. The visual follow-up strengthened prompt and capture/panel grouping; saved-prompt initialization now retries after failures and logs sanitized diagnostics for initialization and listing. Automated checks pass, but the reported Desktop failure's root cause and rendered UI remain unverified; live-capture spikes `015-02`–`015-07` are also open. | Owner validates saved-prompt loading/retry and the updated UI in Desktop, then reports any remaining gaps; continue separately gated live-capture work when prerequisites are available. | [Plan](015-teams-meeting-capture/plan.md) · [Execution](015-teams-meeting-capture/execution.md) · [History](015-teams-meeting-capture/history.md) |
-| `016` | Native OpenCode GUI Plugin Migration | `in_progress` | Tasks `016-07`–`016-10` and `016-12` have focused regression evidence, including provider-account and prompt-manager locale corrections across all nine native catalogs. Owner resolved provider routing in favor of the owning session server for session-scoped quota reads and account activation; global provider Settings/analytics and storage remain app-local. Task `016-11` remains dependent on the controller contract in the separate Update 015 session. Desktop/Process compatibility and real-data import remain unverified. | Reconcile the Update 015 controller boundary and implement `016-11`; then complete final Task `016-06` checks and record remaining Desktop/data limitations. No installation, reload, real-data import, commit, push, or publish. | [Plan](016-native-gui-plugin-migration/plan.md) · [Execution](016-native-gui-plugin-migration/execution.md) · [History](016-native-gui-plugin-migration/history.md) |
 
-Next available update ID: `017`.
+Next available update ID: `016`.
 
 ## Creating or closing an update
 

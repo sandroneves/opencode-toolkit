@@ -18,34 +18,26 @@ See [Installation and updates](docs/installation.md) for prerequisites,
 alternative installation methods, and update instructions. If installation
 doesn't work as expected, see [Troubleshooting](docs/troubleshooting.md).
 
-The GUI ships as the native `gui/plugin.toml` manifest and CommonJS modules;
-there is no GUI bundle to build. OpenCode must grant the declared `process`
-and `server-write` capabilities for local-file helpers and Toolkit server
-RPCs. The native source contract does not guarantee compatibility with every
-installed Desktop build.
-
 ## What it includes
 
 - Move the current session from the project submenu, session header, or command
   palette. The default shortcut is `mod+shift+m`.
-- Open Scheduled Prompts or the Saved Prompts manager directly from the session
-  action menu; manager navigation is separate from inserting a prompt with
-  `/prompt`.
 - Scheduled prompts can be searched by title or prompt text and filtered by
   their tags; their selector shares the reusable prompt manager's visible,
   right-aligned tag-filter behavior. Tags are organizational and do not change
   scheduling behavior. The editor separates chat and saved-prompt selection
   into distinct groups and keeps paired fields responsive.
 - Reusable personal Markdown prompts are implemented in this source tree for
-  the `/prompt` picker command and right-side manager, with title search and
-  tag filtering. Scheduled and saved prompt panels keep the selected “All
-  tags” option visible and align the tag selector to the right; controls stack
-  in narrow panels. Desktop runtime compatibility is pending validation; do
-  not treat these GUI paths as verified yet.
+  the composer pill, the selected `/prompt` menu item, and the right-side
+  manager, with title search and tag filtering. Both prompt panels keep the
+  selected “All tags” option visible and align the tag selector to the right;
+  controls stack in narrow panels. Desktop runtime compatibility is pending
+  validation; do not treat these GUI paths as verified yet. The editor gives
+  the prompt body a larger writing area, separated from variable guidance.
 - Provider quotas with per-account usage, optional automatic account switching
-  when a quota is exhausted, and quota-aware scheduled-prompt handling. Quota
-  summaries appear in the composer pill and bottom strip; account actions and
-  detailed usage are in separate panels. See
+  when a quota is exhausted, and quota-aware scheduled-prompt handling. Its
+  launcher shows the connected-account total; the side panel groups active
+  accounts and collapsible provider groups. See
   [Provider quotas and account failover](#provider-quotas-and-account-failover).
 - Follow the OpenCode interface language: English, Portuguese, Spanish, Italian,
   French, German, or Chinese (Simplified and Traditional). English is the
@@ -54,20 +46,13 @@ installed Desktop build.
   instead of storing their own text: one edit in the library updates every
   schedule, manual use, and meeting-capture artifact template that points
   to it, with the resolved revision recorded per run.
-- Meeting capture (experimental): manage settings and keep per-project meeting
-  records and a daily register
+- Meeting capture (experimental): arm recording for Teams meetings while
+  Desktop is open, keep per-project meeting records and a daily register
   (Feito / Em andamento / Pontos de atenção / À Fazer) in the **Reuniões**
-  panel. Capture settings and daily-panel content are arranged in distinct,
-  titled groups within that panel. Live capture helpers are capability-gated
-  pending on-machine feasibility spikes; see
-  [Meeting capture and daily project panel](docs/meeting-capture.md).
-- Guided local-data import previews recognized prompt/meeting files and
-  verified integrated Toolkit state before a verified backup and separate
-  confirmation are required. Imported tasks remain paused and capture remains
-  disarmed; standalone scheduled-plugin import stays unavailable until its
-  source identity and schema are verified.
-- **Provider and storage settings** contains storage policies and backup, in
-  addition to provider quota preferences and failover.
+  panel. Capture Settings and daily-panel content are arranged in distinct,
+  titled groups. Live capture helpers are capability-gated pending on-machine
+  feasibility spikes; see [Meeting capture and daily project panel](docs/meeting-capture.md).
+- **Settings > Toolkit** groups storage usage, cleanup policies and backup.
   Expand the inventory or retention rules, review eligible files in a cleanup
   dialog, schedule weekly maintenance, or open a separate backup dialog.
   See
@@ -75,7 +60,7 @@ installed Desktop build.
 
 ## Storage, cleanup, scheduling, and backup
 
-Open **Provider and storage settings** and use **Refresh** under **Storage**
+Open the Toolkit page in **Settings** and use **Refresh** under **Storage**
 to inventory host storage on demand. The summary shows occupied space, not
 the amount eligible for deletion. Expand the inventory for each plugin's cache key
 with its total size, generation count, leftover staging installs, and
@@ -109,15 +94,13 @@ run a manual preview for it). Runs are weekly (or on startup when due),
 capped per run, and recorded in the expandable history even after disabling
 the schedule. Manual selection never enables automatic deletion.
 
-**Backup.** Open the separate backup dialog. Select an existing folder in the
-workspace for this backup, pick **Complete** or customize categories
+**Backup.** Open the separate backup dialog. Enter an existing folder outside
+your OpenCode folders and workspace, pick **Complete** or customize categories
 (global configuration, sessions/projects data, Toolkit state, plugin
 installation manifest; tool output, logs, full plugin caches, and
 `auth.json` credentials are opt-in extras), then **Estimate** and **Start
 backup**. Changing the destination or categories requires a new estimate.
-The confirmation and result show the workspace-relative folder rather than an
-absolute path. Including credentials requires explicit acknowledgement. Each
-run creates a timestamped folder with SHA-256 checksums in
+Including credentials requires explicit acknowledgement. Each run creates a timestamped folder with SHA-256 checksums in
 `manifest.json` (written last, `complete` or `partial`). Treat backup
 folders that include `auth.json` as sensitive.
 
@@ -136,10 +119,7 @@ made with the service stopped for a guaranteed-consistent database.
 - Git on `PATH` when installing from GitHub. A source-archive option is
   documented in the [installation guide](docs/installation.md).
 
-The native OpenCode GUI plugin API is experimental and may change between
-releases. The current source targets GUI contract `1.21` using
-`@opencode/plugin` and `@opencode/client` `2.6.2`; those declarations are not
-proof that the installed Desktop build supports it.
+The OpenCode GUI plugin API is experimental and may change between releases.
 
 ## Move a session
 
@@ -156,11 +136,11 @@ move project files.
 
 ## Prompts salvos (saved prompts)
 
-The native source implementation adds a personal prompt library shared across
-chats. Prompts are Markdown files under the Toolkit app's
-`App.PluginDataDir()/prompts/` directory, with a YAML front matter title and
-tags. Manage them from the right-side panel or the session action menu. Invoke
-the picker with the Toolkit **Insert a saved prompt** `/prompt` command or use
+The source implementation adds a personal prompt library shared across chats.
+Prompts are Markdown files under the Desktop `userData/opencode-toolkit/prompts`
+directory, with a YAML front matter title and tags. Manage them from the
+right-side panel; choose a saved prompt from
+the composer pill, select the Toolkit entry in the `/prompt` slash menu, or use
 the manager's **Use** action. Search by title and filter by tag; when the panel
 widens, the search expands while the tag filter stays at the right edge.
 Launcher counts continue to show the full library total, not the filtered
@@ -176,8 +156,7 @@ deferred Desktop validation gate is completed.
 
 ## Scheduled prompts
 
-Scheduled prompts can be managed from the right-side panel or opened directly
-from the session action menu. Add or remove
+Scheduled prompts can be managed from the right-side panel. Add or remove
 organizational tags in the editor; they appear on prompt cards. Search by title
 or prompt text and filter by one tag. Filtering changes only the visible
 results; toolbar and launcher counts continue to show the total scheduled
@@ -198,10 +177,11 @@ not been verified.
 
 ## Provider quotas and account failover
 
-The Toolkit shows quota summaries in the composer pill and bottom strip, with
-account status/actions in the provider panel and local history in a separate
-detailed-usage panel. In **Provider and storage settings**, each provider can
-opt in to automatic
+The Toolkit summarizes provider quotas per account in the composer pill and
+side panel. The side panel separates active accounts into an **In use** group
+and lists all connected accounts in collapsible provider groups. Its status and
+action footer stays at the panel bottom while the account area scrolls above it.
+In **Settings > Toolkit**, each provider can opt in to automatic
 account switching: when an account's quota is confirmed exhausted (fresh
 provider-reported limit or zero window — never a generic `429` or unknown
 reading), the next eligible account is activated for future requests. Accounts
@@ -212,15 +192,10 @@ therefore affect other sessions using the same integration; isolated
 per-session account binding is not available, and in-flight work is never
 replayed.
 
-Quota views load from the server associated with their session, then refresh
-every two minutes while that server's quota data is in use. Session idle and
-successful-execution events are coalesced; credential updates refresh
-immediately. When a fresh response confirms a quota-window reset, the Toolkit
-stores only server/account reset timestamps and shows a localized provider and
-window notice, without account identity or prompt content.
-
-The native panel layout and bottom strip still require Desktop validation,
-including both themes and narrow/zoomed layouts.
+Provider footer anchoring, group and tab appearance still require Desktop
+validation, including both themes and narrow/zoomed layouts.
+The quota heading uses the same neutral title/subtitle and divider treatment
+as the detailed usage view.
 
 If no account is eligible, the same per-provider policy applies: stop with a
 quota notice (default), ask which exact provider/model to use, or prepare a
@@ -233,43 +208,20 @@ for the detailed behavior and boundaries.
 
 ## Meeting capture and the daily project panel
 
-With OpenCode Desktop open, open the **Reuniões** side panel for the current
-project. Its capture-settings group holds the current settings. The panel also
-shows today's register per person, open commitments, and the meeting timeline.
-Records
+With OpenCode Desktop open, arm meeting capture in **Settings > Toolkit**
+and open the **Reuniões** side panel for the current project: today's
+register per person, open commitments, and the meeting timeline. Records
 (their transcripts, artifacts, and daily registers) accumulate per project
-under `App.PluginDataDir()/meetings/` on this machine, with short configurable
+under the plugin's meetings folder on this machine, with short configurable
 audio retention. Artifact prompts are saved prompts referenced by meeting
 type (daily, minutes, process detail) — edit them once in the Prompts
 salvos library and every future generation uses the new text; speaker
 attributions remain provisional until confirmed.
 
-The host supplies the app data directory; Toolkit does not choose or expose an
-absolute profile path. Existing files under the legacy Desktop `userData`
-location are not moved automatically. Use the guided import panel for
-recognized Toolkit data; the standalone scheduled-prompts import remains
-disabled until its source identity and schema are verified. Imported tasks
-remain paused and meeting capture remains disarmed.
-The preview shows supported file and Toolkit-record counts without contents.
-Its verified SQLite backup is a copy of the entire selected OpenCode database,
-which can include unrelated plugin data. The backup also contains copies of
-the selected Toolkit prompt and meeting files; meeting files may contain
-transcripts. Choose a trusted destination and store the backup securely. Only
-the verified Toolkit records shown in the preview are imported. Keep the
-selected source and destination paths stable while the operation runs; path
-checks cannot prevent a concurrent local process from replacing an ancestor
-path. An interrupted import can be retried with the same source and database
-after backup verification; the app resumes only when the destination still
-matches its pending import and stops without overwriting changed data. A
-different source remains blocked until the pending import is resolved. If its
-original source cannot be recovered, the app has no safe in-app reset; stop and
-seek maintainer help rather than editing the pending Store data manually.
-
 Live Teams capture (UIA call detection, two-track audio, screen keyframes)
-is gated behind on-machine feasibility spikes that have not run yet. The
-native GUI does not start or validate capture helpers; saved paths or an armed
-setting are not proof that capture works. See
-[Meeting capture and daily project panel](docs/meeting-capture.md)
+is gated behind on-machine feasibility spikes that have not run yet, so
+unconfigured helpers report unavailable with a reason instead of recording
+anything. See [Meeting capture and daily project panel](docs/meeting-capture.md)
 for setup, data layout, retention, and limitations. Desktop runtime
 compatibility for the new surfaces is pending owner validation. Capture
 Settings and the daily Reuniões panel use distinct titled groups, with

@@ -108,6 +108,21 @@ test("260 px composer budget shows three provider summaries and counts the selec
   assert.match(quotaPillSummary(visible, 156, "en"), /\+\d+/)
 })
 
+test("settings registers one Toolkit page and distinguishes loading, empty data, and query errors", () => {
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+
+  assert.match(gui, /Store\.global/)
+  assert.match(gui, /ctx\.add\(SettingsPage/)
+  assert.match(settings, /SettingsLayout/)
+  assert.match(settings, /SettingsSection/)
+  assert.match(settings, /SettingsRow/)
+  assert.match(settings, /ui\.Switch/)
+  assert.match(settings, /Carregando provedores/)
+  assert.match(settings, /Nenhum provedor com cotas/)
+  assert.match(settings, /Não foi possível carregar provedores/)
+})
+
 test("best-first account order ranks available, unknown, then exhausted accounts", () => {
   const order = bestFirstAccountOrder([
     account({ id: "exhausted", label: "A exhausted", limitReached: true, primary: { remainingPercent: 0 } }),
@@ -151,17 +166,6 @@ test("best-first account order prioritizes Plus accounts before Free within avai
   ])
 })
 
-test("pending preset provider helper is case-insensitive and idempotent", () => {
-  let pending: ReadonlySet<string> = new Set()
-  pending = withPendingPresetProvider(pending, "OpenAI", true)
-  assert.equal(isPendingPresetProvider(pending, "openai"), true)
-  assert.equal(isPendingPresetProvider(pending, "anthropic"), false)
-
-  pending = withPendingPresetProvider(pending, "OPENAI", false)
-  assert.equal(isPendingPresetProvider(pending, "openai"), false)
-  assert.equal(withPendingPresetProvider(pending, "openai", false), pending)
-})
-
 test("settings exposes a truthful quota-failover section driven by the saved policy", () => {
   const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
 
@@ -190,6 +194,143 @@ test("settings exposes a truthful quota-failover section driven by the saved pol
   assert.match(settings, /decodeFailoverModelValue/)
   assert.match(settings, /pendingPreset/)
   assert.match(settings, /effectiveMode\(provider\.id, policy\(\)\) === "preset"/)
+})
+
+test("gui wires failover persistence and manual session-model recovery with explicit credential activation", () => {
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  assert.match(gui, /failoverRead\(\{\}\)/)
+  assert.match(gui, /failoverWrite\(\{ policy \}\)/)
+  assert.match(gui, /loadFailoverPolicies\(\)/)
+  assert.match(gui, /model\.list\(\{ types: \["chat"\] \}\)/)
+  assert.match(gui, /decideProviderFailover\(/)
+
+  const prepare = gui.slice(gui.indexOf("const prepareFailover"), gui.indexOf("const renderProviderUsage"))
+  assert.ok(prepare.length > 0, "expected a prepareFailover handler")
+  assert.ok(
+    prepare.indexOf("ctx.sessions.current()") < prepare.indexOf("await loadFailoverModels"),
+    "session, screen and visit must be captured before any await",
+  )
+  assert.match(prepare, /const visit = session\?\.visit/)
+  assert.match(prepare, /routeStillMatches\(\)/)
+  assert.match(prepare, /dialogs\.confirm\(/)
+  assert.match(prepare, /dialogs\.select\(/)
+  assert.match(prepare, /applyFailoverModel\(composer,/)
+  assert.match(prepare, /supportsCredentialActivation\(candidate\)/)
+  assert.match(prepare, /await activate\(candidate\)/)
+  assert.doesNotMatch(prepare, /composer\.send\(|composer\.insert\(|composer\.setText\(/)
+})
+
+test("gui runs automatic failover once per episode behind session and activation guards", () => {
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  // The refresh success path triggers automation only after publishing usage.
+  const refresh = gui.slice(gui.indexOf("const refresh ="), gui.indexOf("const refreshAll"))
+  assert.ok(
+    refresh.indexOf("setUsage(result)") < refresh.indexOf("tryAutoFailover(result.accounts)"),
+    "automatic failover must run after a successful refresh publishes usage",
+  )
+
+  assert.match(gui, /const autoFailoverApplied = new Set<string>\(\)/)
+  assert.match(gui, /let autoFailoverInFlight = false/)
+
+  const prune = gui.slice(gui.indexOf("const pruneAutoFailoverEpisodes"), gui.indexOf("const tryAutoFailover"))
+  assert.match(prune, /episodeKey\.split\("\\0"\)/)
+  assert.match(prune, /accountQuotaState\(source, now\(\)\) !== "exhausted"/)
+  assert.match(prune, /autoFailoverApplied\.delete\(episodeKey\)/)
+
+  const auto = gui.slice(gui.indexOf("const tryAutoFailover"), gui.indexOf("const failoverActionFor"))
+  assert.ok(auto.length > 0, "expected a tryAutoFailover handler")
+  assert.match(auto, /if \(stopped \|\| autoFailoverInFlight \|\| failoverBusy\(\)\) return/)
+  assert.match(auto, /if \(stopped \|\| autoFailoverInFlight \|\| refreshing\(\) \|\| failoverBusy\(\)\) return/)
+  assert.match(auto, /await loadFailoverPoliciesOnce\(\)/)
+  assert.match(auto, /pruneAutoFailoverEpisodes\(accounts\)/)
+  assert.match(auto, /decideProviderFailover\(\{[\s\S]*?nowSec: now\(\),[\s\S]*?\}\)/)
+  assert.match(auto, /decision\.supported !== false/)
+  assert.match(auto, /policy\.accountSwitchEnabled/)
+  assert.match(auto, /supportsCredentialActivation\(sourceAccount\)/)
+  assert.ok(
+    auto.indexOf("autoFailoverApplied.add(episodeKey)") < auto.indexOf("await activate(candidate)"),
+    "same-account episodes must be marked before activating",
+  )
+  assert.match(auto, /await activate\(candidate\)\s*break/)
+  assert.match(auto, /composer\.model\(\)\?\.providerID\?\.trim\(\)\.toLowerCase\(\) !== decision\.providerID/)
+  assert.match(auto, /const session = ctx\.sessions\.current\(\)/)
+  assert.match(auto, /session\.key/)
+  assert.match(auto, /destination\.providerID.*destination\.modelID/)
+  assert.ok(
+    auto.indexOf("autoFailoverApplied.add(episodeKey)") < auto.indexOf("await loadFailoverModels(session.server.client, true)"),
+    "preset episodes must be marked before loading models",
+  )
+  assert.match(auto, /composerStillRouted\(\)/)
+  assert.match(auto, /applyFailoverModel\(composer, destination, models, providerLabel\)/)
+  assert.equal((auto.match(/dialogs\.select\(/g) ?? []).length, 1, "ask mode should open one select per pass")
+  assert.ok(
+    auto.indexOf("models.length === 0") < auto.indexOf("dialogs.select("),
+    "ask mode must not open the dialog when no models are available",
+  )
+  assert.doesNotMatch(auto, /composer\.send\(|composer\.insert\(|composer\.setText\(/)
+  // The shared model applier serves the manual and both automatic flows.
+  assert.ok((gui.match(/applyFailoverModel\(composer,/g) ?? []).length >= 3)
+  assert.match(gui, /"Trocar de conta"/)
+})
+
+test("pending preset choice survives a Settings remount because the GUI setup owns the state", () => {
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  // The lifted signal lives in the GUI setup, outside the page component.
+  assert.match(gui, /const \[pendingPresetProviders, setPendingPresetProviders\] = createSignal<ReadonlySet<string>>\(new Set\(\)\)/)
+  assert.match(gui, /pendingPresetProviders=\{pendingPresetProviders\}/)
+  assert.match(gui, /onPendingPresetProviderChange=\{setPendingPresetProvider\}/)
+  assert.match(settings, /pendingPresetProviders\?\./)
+  assert.match(settings, /props\.onPendingPresetProviderChange\(providerID, pending\)/)
+
+  // Simulate the lifecycle: the first mount marks "preset" for OpenAI, then
+  // the host remounts the page (new component instance, same lifted state in
+  // the GUI setup). The remounted instance must still resolve to "preset",
+  // so the destination row does not disappear when its Select is opened.
+  let lifted: ReadonlySet<string> = new Set()
+  const guiSetter = (providerID: string, pending: boolean) => {
+    lifted = withPendingPresetProvider(lifted, providerID, pending)
+  }
+  guiSetter("OpenAI", true)
+  const remountedPendingPreset = () => lifted
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "openai"), true)
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "anthropic"), false)
+
+  // Picking a destination (or switching the mode away) clears the pending
+  // flag; marking is case-insensitive and idempotent.
+  guiSetter("OPENAI", false)
+  assert.equal(isPendingPresetProvider(remountedPendingPreset(), "openai"), false)
+  assert.equal(withPendingPresetProvider(lifted, "openai", false), lifted)
+})
+
+test("Settings render does not load failover models; loading happens on mount/setup and on preset choice", () => {
+  const settings = readFileSync(new URL("../src/provider-usage/ui/settings.tsx", import.meta.url), "utf8")
+  const gui = readFileSync(new URL("../src/gui.tsx", import.meta.url), "utf8")
+
+  const render = gui.slice(gui.indexOf("ctx.add(SettingsPage"), gui.indexOf("ctx.add(ComposerPill"))
+  assert.ok(render.length > 0, "expected a SettingsPage registration")
+  // Registering the onFailoverModelsRequested callback in JSX is fine; it is
+  // only invoked from the mount hook / preset choice. The render body itself
+  // must not call the loader (previously: `void loadFailoverModels(...)`).
+  const renderWithoutCallback = render.replace(
+    /onFailoverModelsRequested=\{\(\) => void loadFailoverModels\(currentModelClient\(\)\)\}/,
+    "",
+  )
+  assert.doesNotMatch(renderWithoutCallback, /loadFailoverModels|currentModelClient/, "render must not trigger a model load")
+
+  // The catalog is requested from the component mount hook and when the
+  // user chooses preset without a destination, plus once at GUI setup.
+  assert.match(settings, /onMount\(\(\) => props\.onFailoverModelsRequested\?\.\(\)\)/)
+  assert.match(settings, /markPendingPreset\(providerID, true\)\s*props\.onFailoverModelsRequested\?\.\(\)/)
+  assert.match(gui, /onFailoverModelsRequested=\{\(\) => void loadFailoverModels\(currentModelClient\(\)\)\}/)
+  const setupKick = gui.indexOf("void loadFailoverModels(currentModelClient())", gui.indexOf("void loadFailoverPoliciesOnce()"))
+  assert.ok(setupKick > 0, "setup should preload failover models outside render")
+  // An empty catalog from a fallback client must not be cached as loaded.
+  assert.match(gui, /failoverModelsLoaded = models\.length > 0/)
+  assert.match(gui, /failoverModelsClient === client/)
 })
 
 test("failover model options are deduped by exact provider and model ID", () => {

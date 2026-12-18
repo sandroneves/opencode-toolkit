@@ -4,8 +4,7 @@ import type { CaptureSettingsView, HelperHealthView, SettingsProps } from "./typ
 /**
  * Presentational Toolkit Settings section for meeting capture (Update 015,
  * task 015-17). All data arrives via props; user intent leaves via callbacks.
- * Legacy Solid presentation module; the current native GUI uses its own
- * implementation under `gui/` and does not compose this component.
+ * IPC/store wiring belongs to the orchestrator in `src/gui.tsx`.
  *
  * Why native controls: the fixed presentational props carry no host `ui`
  * object, so `ctx.ui` controls (Button/TextInput/Select/Switch) cannot be

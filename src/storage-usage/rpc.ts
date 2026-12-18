@@ -136,25 +136,24 @@ const cleanupCategorySchema = { type: "string", enum: ["staging", "generations",
 const cleanupItemSchema = {
   type: "object",
   properties: {
-    id: { type: "string" },
+    path: { type: "string" },
     category: cleanupCategorySchema,
     reason: { type: "string" },
     bytes: { type: "number" },
     ageMs: { type: "number" },
   },
-  required: ["id", "category", "reason", "bytes", "ageMs"],
+  required: ["path", "category", "reason", "bytes", "ageMs"],
   additionalProperties: false,
 } as const
 
 const cleanupPreviewSchema = {
   type: "object",
   properties: {
-    previewId: { type: "string" },
     generatedAt: { type: "number" },
     totalBytes: { type: "number" },
     items: { type: "array", items: cleanupItemSchema },
   },
-  required: ["previewId", "generatedAt", "totalBytes", "items"],
+  required: ["generatedAt", "totalBytes", "items"],
   additionalProperties: false,
 } as const
 
@@ -267,11 +266,8 @@ export const StorageUsage = {
     cleanupExecute: {
       input: {
         type: "object",
-        properties: {
-          previewId: { type: "string" },
-          itemIds: { type: "array", items: { type: "string" } },
-        },
-        required: ["previewId", "itemIds"],
+        properties: { paths: { type: "array", items: { type: "string" } } },
+        required: ["paths"],
         additionalProperties: false,
       },
       output: {
@@ -282,13 +278,13 @@ export const StorageUsage = {
             items: {
               type: "object",
               properties: {
-                id: { type: "string" },
+                path: { type: "string" },
                 category: cleanupCategorySchema,
                 status: { type: "string", enum: ["deleted", "skipped-locked", "failed", "missing"] },
                 bytesFreed: { type: "number" },
                 error: { type: "string" },
               },
-              required: ["id", "category", "status", "bytesFreed"],
+              required: ["path", "category", "status", "bytesFreed"],
               additionalProperties: false,
             },
           },
@@ -328,25 +324,11 @@ export const StorageUsage = {
         additionalProperties: false,
       },
     },
-    backupDestination: {
-      input: {
-        type: "object",
-        properties: { workspaceRelativePath: { type: "string", maxLength: 32768 } },
-        required: ["workspaceRelativePath"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: { destinationId: { type: "string" } },
-        required: ["destinationId"],
-        additionalProperties: false,
-      },
-    },
     backupEstimate: {
       input: {
         type: "object",
-        properties: { selection: backupSelectionSchema, destinationId: { type: "string" } },
-        required: ["selection", "destinationId"],
+        properties: { selection: backupSelectionSchema, destination: { type: "string" } },
+        required: ["selection", "destination"],
         additionalProperties: false,
       },
       output: {
@@ -364,8 +346,8 @@ export const StorageUsage = {
     backupStart: {
       input: {
         type: "object",
-        properties: { selection: backupSelectionSchema, destinationId: { type: "string" } },
-        required: ["selection", "destinationId"],
+        properties: { selection: backupSelectionSchema, destination: { type: "string" } },
+        required: ["selection", "destination"],
         additionalProperties: false,
       },
       output: {

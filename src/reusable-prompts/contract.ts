@@ -1,5 +1,5 @@
+import { Ipc } from "@opencode/plugin/gui/main"
 import { Schema } from "effect"
-import { defineContractDescriptor } from "../contract-descriptor"
 import { isCanonicalTimestamp } from "./core"
 import type { PromptDraft, PromptLibrarySnapshot, PromptRecord } from "./types"
 
@@ -44,7 +44,7 @@ const PromptUpdateSchema = Schema.Struct({
   draft: PromptDraftSchema,
 })
 
-export const ReusablePrompts = defineContractDescriptor({
+export const ReusablePrompts = Ipc.define({
   id: "opencode-toolkit.reusable-prompts",
   methods: {
     list: { output: PromptLibrarySnapshotSchema as any },

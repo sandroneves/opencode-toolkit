@@ -1,22 +1,13 @@
 import { batch, createSignal } from "solid-js"
 import type { BackupProgress, BackupSelection } from "../backup"
-import type { CleanupItem, CleanupPreview, CleanupResult } from "../cleanup"
+import type { CleanupPreview, CleanupResult } from "../cleanup"
 import type { BackupEstimate, BackupLastResult } from "./storage-settings"
 
-type RpcCleanupItem = Omit<CleanupItem, "path"> & { id: string }
-type RpcCleanupPreview = { previewId: string; generatedAt: number; totalBytes: number; items: RpcCleanupItem[] }
-type RpcCleanupOutcome = Omit<CleanupResult["outcomes"][number], "path"> & { id: string }
-type RpcCleanupResult = { outcomes: RpcCleanupOutcome[]; totalFreedBytes: number }
-type UiCleanupPreview = Omit<CleanupPreview, "items"> & {
-  previewId: string
-  items: (CleanupItem & { id: string })[]
-}
-type BackupInput = { selection: BackupSelection; destinationId: string }
+type BackupInput = { selection: BackupSelection; destination: string }
 type BackupStatus = { running: boolean; progress?: BackupProgress; lastResult?: BackupLastResult }
 export interface StorageOperationsRpc {
-  cleanupPreview(input: {}): Promise<RpcCleanupPreview>
-  cleanupExecute(input: { previewId: string; itemIds: string[] }): Promise<RpcCleanupResult>
-  backupDestination(input: { workspaceRelativePath: string }): Promise<{ destinationId: string }>
+  cleanupPreview(input: {}): Promise<CleanupPreview>
+  cleanupExecute(input: { paths: string[] }): Promise<CleanupResult>
   backupEstimate(input: BackupInput): Promise<BackupEstimate>
   backupStart(input: BackupInput): Promise<{ started: boolean; error?: string }>
   backupStatus(input: {}): Promise<BackupStatus>
@@ -26,7 +17,7 @@ export interface StorageOperationsRpc {
 /** Owned by GUI setup, not a dialog: dismissing a view never cancels an operation. */
 export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () => void, reloadSchedule: () => void) {
   let disposed = false
-  const [preview, setPreview] = createSignal<UiCleanupPreview>()
+  const [preview, setPreview] = createSignal<CleanupPreview>()
   const [result, setResult] = createSignal<CleanupResult>()
   const [phase, setPhase] = createSignal<"idle" | "preview" | "execute" | "error">("idle")
   const busy = () => phase() === "preview" || phase() === "execute"
@@ -38,15 +29,8 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
     try {
       const next = await rpc.cleanupPreview({})
       if (disposed) return
-      // The legacy view still keys rows by `path`; carry only the opaque ID in
-      // that local field. The native GUI uses IDs; old absolute-path clients
-      // are intentionally unsupported.
-      const view = {
-        ...next,
-        items: next.items.map(({ id, ...item }) => ({ ...item, id, path: id })),
-      }
       batch(() => {
-        setPreview(view)
+        setPreview(next)
         setPhase("idle")
       })
       reloadSchedule()
@@ -55,19 +39,15 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
     }
   }
 
-  async function onExecute(itemIds: string[]) {
+  async function onExecute(paths: string[]) {
     const review = preview()
-    if (disposed || busy() || !review || !itemIds.length) return
-    const allowed = new Set(review.items.map(item => item.id))
-    if (new Set(itemIds).size !== itemIds.length || itemIds.some(id => !allowed.has(id))) return
+    if (disposed || busy() || !review || !paths.length) return
+    const allowed = new Set(review.items.map(item => item.path))
+    if (new Set(paths).size !== paths.length || paths.some(path => !allowed.has(path))) return
     setPhase("execute")
     setPreview(undefined)
     try {
-      const response = await rpc.cleanupExecute({ previewId: review.previewId, itemIds })
-      const outcome: CleanupResult = {
-        totalFreedBytes: response.totalFreedBytes,
-        outcomes: response.outcomes.map(({ id, ...item }) => ({ ...item, path: id })),
-      }
+      const outcome = await rpc.cleanupExecute({ paths })
       if (disposed) return
       batch(() => {
         setResult(outcome)
@@ -83,7 +63,7 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
   const [estimate, setEstimate] = createSignal<BackupEstimate>()
   const [backupError, setBackupError] = createSignal(false)
   const [pending, setPending] = createSignal<"estimate" | "start" | "cancel">()
-  let validated: (BackupInput & { workspaceRelativePath: string }) | undefined
+  let validated: BackupInput | undefined
   let revision = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let pollId = 0
@@ -109,24 +89,16 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
     if (pending() === "estimate") setPending(undefined)
     if (!pending()) setBackupError(false)
   }
-  async function onEstimate(selection: BackupSelection, workspaceRelativePath: string) {
+  async function onEstimate(selection: BackupSelection, destination: string) {
     if (disposed || pending() || status()?.running) return
     onResetEstimate()
     const id = revision
-    const normalizedPath = workspaceRelativePath.trim()
-    if (!isWorkspaceRelativePath(normalizedPath)) {
-      setBackupError(true)
-      return
-    }
+    const input = { selection: { ...selection }, destination }
     setPending("estimate")
     try {
-      const { destinationId } = await rpc.backupDestination({ workspaceRelativePath: normalizedPath })
-      if (disposed || id !== revision) return
-      if (!destinationId) throw new Error("backup-destination-invalid")
-      const input = { selection: { ...selection }, destinationId }
       const next = await rpc.backupEstimate(input)
       if (disposed || id !== revision) return
-      if (!next.errors.length) validated = { ...input, workspaceRelativePath: normalizedPath }
+      if (!next.errors.length) validated = input
       setEstimate(next)
     } catch {
       if (!disposed && id === revision) setBackupError(true)
@@ -134,21 +106,15 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
       if (!disposed && id === revision) setPending(undefined)
     }
   }
-  async function onStart(selection: BackupSelection, workspaceRelativePath: string) {
+  async function onStart(selection: BackupSelection, destination: string) {
     const input = validated
-    if (
-      disposed
-      || pending()
-      || status()?.running
-      || !input
-      || input.workspaceRelativePath !== workspaceRelativePath.trim()
-    ) return
+    if (disposed || pending() || status()?.running || !input || input.destination !== destination) return
     if ((Object.keys(input.selection) as (keyof BackupSelection)[]).some(k => input.selection[k] !== selection[k])) return
     setPending("start")
     onResetEstimate()
     setBackupError(false)
     try {
-      const response = await rpc.backupStart({ selection: input.selection, destinationId: input.destinationId })
+      const response = await rpc.backupStart(input)
       if (disposed) return
       if (response.started) setStatus({ running: true })
       else setBackupError(true)
@@ -186,11 +152,4 @@ export function createStorageOperations(rpc: StorageOperationsRpc, refresh: () =
       clearTimeout(timer)
     },
   }
-}
-
-function isWorkspaceRelativePath(value: string): boolean {
-  if (!value || value.includes("\0") || value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:/.test(value)) {
-    return false
-  }
-  return !value.split(/[\\/]/).some(segment => segment === "..")
 }

@@ -17,7 +17,7 @@ From the repository root:
 
 ```sh
 npm install
-npm run check:gui
+npm run build:gui
 npm test
 npm run typecheck
 ```
@@ -26,15 +26,9 @@ The repository defines these scripts:
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check:gui` | Validate the native manifest/package layout and type-check GUI JavaScript against the SDK declarations. |
+| `npm run build:gui` | Build the GUI plugin bundle. |
 | `npm test` | Run the automated test suite. |
 | `npm run typecheck` | Run TypeScript type checking without emitting files. |
-
-The native GUI is CommonJS source under `gui/`, loaded from `gui/plugin.toml`;
-there is no GUI bundling or watch-build step. Local prompt and meeting file
-operations use the app's `PluginDataDir` and the fixed helper launched through
-the host Process service. Tests use synthetic data; they do not touch the
-active OpenCode profile.
 
 ## Load the source checkout in OpenCode
 
@@ -48,9 +42,11 @@ location; on Windows, forward slashes are valid:
 }
 ```
 
-Run the checks above after changes. Loading this checkout into Desktop is a
-separate manual compatibility check; the source contract and type-check do not
-prove that a particular Desktop build discovers or loads the manifest.
+Rebuild after changes. For watch mode, run:
+
+```sh
+npx vite build --watch
+```
 
 For GitHub installation and update options, see
 [Installation and updates](installation.md).
